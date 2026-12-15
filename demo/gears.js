@@ -1,37 +1,42 @@
-// Involute spur gear pair, drawn entirely in 2D.
-import { Figure, palette, withAlpha, label, line, circle, fadeWindow, labelSize, gearOutline, PRESSURE_ANGLE as PRESSURE } from 'naz.js/explain';
-
-function drawGear( ctx, g, x, y, angle, scale, fill, ink ) {
-
-	ctx.save();
-	ctx.translate( x, y );
-	ctx.rotate( angle );
-	ctx.beginPath();
-	ctx.moveTo( g.pts[ 0 ] * scale, g.pts[ 1 ] * scale );
-	for ( let i = 2; i < g.pts.length; i += 2 ) ctx.lineTo( g.pts[ i ] * scale, g.pts[ i + 1 ] * scale );
-	ctx.closePath();
-	ctx.moveTo( g.rf * 0.35 * scale, 0 );
-	ctx.arc( 0, 0, g.rf * 0.35 * scale, 0, Math.PI * 2, true ); // bore, cut out with even-odd
-	ctx.fillStyle = fill;
-	ctx.fill( 'evenodd' );
-	ctx.lineWidth = 1.5;
-	ctx.strokeStyle = ink;
-	ctx.stroke();
-	// a spoke mark makes the rotation readable
-	line( ctx, g.rf * 0.35 * scale, 0, g.rf * 0.8 * scale, 0, ink, 2 );
-	ctx.restore();
-
-}
+// A pair of machined involute spur gears on keyed shafts, with the line of action drawn over them.
+import { Scene, OrthographicCamera, Group, Quaternion, Euler, Vector3 } from 'naz.js';
+import { Figure, ArcBall, inkedMesh, palette, withAlpha, label, fadeWindow, labelSize, project, parts, PRESSURE_ANGLE as PRESSURE } from 'naz.js/explain';
 
 export function gearsFigure( container, sliderEl ) {
 
-	const N1 = 12, N2 = 20, m = 1;
-	const g1 = gearOutline( N1, m ), g2 = gearOutline( N2, m );
+	const P = palette();
+	const N1 = 12, N2 = 20, m = 1, T = 3.2;
+	const part = ( g, color ) => inkedMesh( g, { color, cap: 'none' } );
+
+	const scene = new Scene();
+	const root = new Group();
+	scene.add( root );
+
+	const geo1 = parts.spurGearGeometry( { teeth: N1, module: m, thickness: T } ), geo2 = parts.spurGearGeometry( { teeth: N2, module: m, thickness: T } );
+	const g1 = geo1.userData.gear, g2 = geo2.userData.gear;
+	const a = g1.rp + g2.rp, x1 = - a / 2 - ( g2.ra - g1.ra ) / 2, x2 = x1 + a;
+
+	const wheels = [[ geo1, x1, P.c1 ], [ geo2, x2, P.c2 ]].map( ( [ geo, x, color ] ) => {
+
+		const wheel = new Group();
+		wheel.add( part( geo, color ), part( parts.keyedShaftGeometry( { radius: geo.userData.bore, length: T * 3.4, keyLength: T * 1.3 } ), '#D2D2D2' ) );
+		wheel.position.x = x;
+		root.add( wheel );
+		return wheel;
+
+	} );
+
+	const camera = new OrthographicCamera( - 1, 1, 1, - 1, 1, 400 );
+	camera.position.set( 0, 0, 200 );
+	const control = new ArcBall( { quaternion: new Quaternion().setFromEuler( new Euler( - 0.42, 0.36, 0.04 ) ) } );
+	const v = new Vector3(), front = T / 2 + 0.02;
+	const at = ( f, x, y ) => project( root.localToWorld( v.set( x, y, front ) ), camera, f.width, f.height );
 
 	const fig = new Figure( container, {
 		aspect: 2,
 		animated: true,
-		label: 'Two meshing involute gears with their line of action',
+		control,
+		label: 'Two meshing involute gears on keyed shafts, with their line of action',
 		params: { speed: 0.4, angle: 0 },
 		update( f, dt ) {
 
@@ -40,38 +45,59 @@ export function gearsFigure( container, sliderEl ) {
 		},
 		draw( f, ctx ) {
 
-			const P = palette();
-			const W = f.width, H = f.height;
-			const room = labelSize( 18 ) * 2.4; // space under the gears for their labels
-			const scale = Math.min( W / ( ( g1.ra + g2.ra ) * 2 + 4 ), ( H - room ) / ( g2.ra * 2 + 1 ) );
-			const a = g1.rp + g2.rp;
-			const cx1 = W / 2 - ( a * scale ) / 2 - ( g2.ra - g1.ra ) * scale * 0.35;
-			const cx2 = cx1 + a * scale;
-			const cy = ( H - room ) / 2 + 4;
+			const half = g2.ra + 2.6, aspect = f.width / f.height;
+			camera.left = - half * aspect;
+			camera.right = half * aspect;
+			camera.top = half;
+			camera.bottom = - half;
+			camera.updateProjectionMatrix();
 
-			const phi1 = f.params.angle;
-			const phi2 = Math.PI + Math.PI / N2 - phi1 * N1 / N2;
+			wheels[ 0 ].rotation.z = f.params.angle;
+			wheels[ 1 ].rotation.z = Math.PI + Math.PI / N2 - f.params.angle * N1 / N2; // keeps the teeth in mesh
+			root.quaternion.copy( control.quaternion );
+			root.updateMatrixWorld( true );
+			f.renderScene( scene, camera );
 
-			// pitch circles
+			// pitch circles, drawn on the gears' front faces
 			ctx.setLineDash( [ 4, 5 ] );
-			circle( ctx, cx1, cy, g1.rp * scale, null, withAlpha( P.ink, 0.35 ), 1 );
-			circle( ctx, cx2, cy, g2.rp * scale, null, withAlpha( P.ink, 0.35 ), 1 );
+			ctx.lineWidth = 1.2;
+			ctx.strokeStyle = withAlpha( P.ink, 0.45 );
+			for ( const [ x, r ] of [[ x1, g1.rp ], [ x2, g2.rp ]] ) {
+
+				ctx.beginPath();
+				for ( let i = 0; i <= 72; i ++ ) {
+
+					const p = at( f, x + r * Math.cos( i / 72 * Math.PI * 2 ), r * Math.sin( i / 72 * Math.PI * 2 ) );
+					i === 0 ? ctx.moveTo( p.x, p.y ) : ctx.lineTo( p.x, p.y );
+
+				}
+
+				ctx.stroke();
+
+			}
+
 			ctx.setLineDash( [] );
 
-			drawGear( ctx, g1, cx1, cy, phi1, scale, P.c1, P.ink );
-			drawGear( ctx, g2, cx2, cy, phi2, scale, P.c2, P.ink );
-
 			// line of action: tangent to both base circles, through the pitch point
-			const px = cx1 + g1.rp * scale;
-			const dx = Math.sin( PRESSURE ), dy = Math.cos( PRESSURE );
-			const L = Math.min( H * 0.45, ( g1.rb + g2.rb ) * scale * 0.5 );
-			line( ctx, px - dx * L, cy - dy * L, px + dx * L, cy + dy * L, P.c3, 2 );
-			circle( ctx, px, cy, 4, P.c3 );
+			const px = x1 + g1.rp, dx = Math.sin( PRESSURE ), dy = Math.cos( PRESSURE ), L = ( g1.rb + g2.rb ) * 0.36;
+			const p0 = at( f, px - dx * L, - dy * L ), p1 = at( f, px + dx * L, dy * L ), pitch = at( f, px, 0 );
+			ctx.strokeStyle = P.c5;
+			ctx.lineWidth = 2;
+			ctx.beginPath();
+			ctx.moveTo( p0.x, p0.y );
+			ctx.lineTo( p1.x, p1.y );
+			ctx.stroke();
+			ctx.fillStyle = P.c5;
+			ctx.beginPath();
+			ctx.arc( pitch.x, pitch.y, 3.5, 0, Math.PI * 2 );
+			ctx.fill();
 
 			const s = labelSize( 18 );
-			label( ctx, `${ N1 } teeth`, cx1, cy + g1.ra * scale + s, { color: P.c1, size: s } );
-			label( ctx, `${ N2 } teeth`, cx2, cy + g2.ra * scale + s, { color: P.c2, size: s } );
-			label( ctx, 'line of action', px + dx * L + 6, cy + dy * L - 4, { color: P.c3, size: s * 0.85, align: 'left', alpha: fadeWindow( f.params.speed, - 1, 0.9, 0.2 ) } );
+			const below = ( x, r ) => at( f, x, - r * 1.02 );
+			const b1 = below( x1, g1.ra ), b2 = below( x2, g2.ra );
+			label( ctx, `${ N1 } teeth`, b1.x, b1.y + s * 1.7, { color: P.c1, size: s } );
+			label( ctx, `${ N2 } teeth`, b2.x, b2.y + s * 1.7, { color: P.c2, size: s } );
+			label( ctx, 'line of action', p1.x + 8, p1.y - 6, { color: P.c5, size: s * 0.85, align: 'left', alpha: fadeWindow( f.params.speed, - 1, 0.9, 0.2 ) } );
 
 		}
 	} );
