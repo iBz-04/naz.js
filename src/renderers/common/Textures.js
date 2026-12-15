@@ -157,7 +157,7 @@ class Textures extends DataMap {
 		let textureNeedsUpdate = false;
 
 		const hasArrayDepthTexture = depthTexture !== undefined && depthTexture.image !== undefined && depthTexture.image.depth > 1;
-		const useArrayDepth = size.depth > 1 && ( renderTarget.useArrayDepthTexture || renderTarget.multiview || hasArrayDepthTexture );
+		const useArrayDepth = size.depth > 1 && ( renderTarget.useArrayDepthTexture || hasArrayDepthTexture );
 
 		if ( depthTexture === undefined && useDepthTexture ) {
 

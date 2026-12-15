@@ -1607,18 +1607,6 @@ ${ flowData.code }
 	}
 
 	/**
-	 * Enables multiview.
-	 */
-	enableMultiview() {
-
-		this.enableExtension( 'GL_OVR_multiview2', 'require', 'fragment' );
-		this.enableExtension( 'GL_OVR_multiview2', 'require', 'vertex' );
-
-		this.builtins[ 'vertex' ].push( 'layout(num_views = 2) in' );
-
-	}
-
-	/**
 	 * Registers a transform in context of Transform Feedback.
 	 *
 	 * @param {string} varyingName - The varying name.

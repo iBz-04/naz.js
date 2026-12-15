@@ -41,8 +41,7 @@ class RenderTarget extends EventDispatcher {
 	 * @property {number} [samples=0] - The MSAA samples count.
 	 * @property {number} [count=1] - Defines the number of color attachments. Use `0` for a depth-only render target (WebGPURenderer).
 	 * @property {number} [depth=1] - The texture depth.
-	 * @property {boolean} [multiview=false] - Whether this target is used for multiview rendering (WebGL OVR_multiview2 extension).
-	 * @property {boolean} [useArrayDepthTexture=false] - Whether to create the depth texture as an array texture for per-layer depth testing. This is separate from multiview so layered render targets can use array depth without the multiview extension.
+	 * @property {boolean} [useArrayDepthTexture=false] - Whether to create the depth texture as an array texture for per-layer depth testing.
 	 */
 
 	/**
@@ -72,7 +71,6 @@ class RenderTarget extends EventDispatcher {
 			samples: 0,
 			count: 1,
 			depth: 1,
-			multiview: false,
 			useArrayDepthTexture: false
 		}, options );
 
@@ -262,17 +260,7 @@ class RenderTarget extends EventDispatcher {
 		this.samples = options.samples;
 
 		/**
-		 * Whether this target is used in multiview rendering.
-		 *
-		 * @type {boolean}
-		 * @default false
-		 */
-		this.multiview = options.multiview;
-
-		/**
 		 * Whether to create the depth texture as an array texture for per-layer depth testing.
-		 * This is separate from multiview so layered render targets can use array depth without
-		 * the multiview extension.
 		 *
 		 * @type {boolean}
 		 * @default false
@@ -477,7 +465,6 @@ class RenderTarget extends EventDispatcher {
 		}
 
 		this.samples = source.samples;
-		this.multiview = source.multiview;
 		this.useArrayDepthTexture = source.useArrayDepthTexture;
 
 		return this;

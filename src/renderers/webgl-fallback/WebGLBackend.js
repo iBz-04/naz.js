@@ -254,7 +254,6 @@ class WebGLBackend extends Backend {
 		this.extensions.get( 'WEBGL_multisampled_render_to_texture' );
 		this.extensions.get( 'WEBGL_render_shared_exponent' );
 		this.extensions.get( 'WEBGL_multi_draw' );
-		this.extensions.get( 'OVR_multiview2' );
 		this.extensions.get( 'EXT_clip_control' );
 
 		this.disjoint = this.extensions.get( 'EXT_disjoint_timer_query_webgl2' );
@@ -1120,7 +1119,7 @@ class WebGLBackend extends Backend {
 
 		}
 
-		if ( renderObject.camera.isArrayCamera === true && renderObject.camera.cameras.length > 0 && renderObject.camera.isMultiViewCamera === false ) {
+		if ( renderObject.camera.isArrayCamera === true && renderObject.camera.cameras.length > 0 ) {
 
 			const cameraData = this.get( renderObject.camera );
 			const cameras = renderObject.camera.cameras;
@@ -2193,7 +2192,6 @@ class WebGLBackend extends Backend {
 			let msaaFb = renderTargetContextData.msaaFrameBuffer;
 			let depthRenderbuffer = renderTargetContextData.depthRenderbuffer;
 			const multisampledRTTExt = this.extensions.get( 'WEBGL_multisampled_render_to_texture' );
-			const multiviewExt = this.extensions.get( 'OVR_multiview2' );
 			const useMultisampledRTT = this._useMultisampledExtension( renderTarget );
 
 			let samples = renderTarget.samples;
@@ -2258,11 +2256,7 @@ class WebGLBackend extends Backend {
 
 						const attachment = gl.COLOR_ATTACHMENT0 + i;
 
-						if ( renderTarget.multiview ) {
-
-							multiviewExt.framebufferTextureMultisampleMultiviewOVR( gl.FRAMEBUFFER, attachment, textureData.textureGPU, 0, samples, 0, 2 );
-
-						} else if ( textureData.glTextureType === gl.TEXTURE_2D_ARRAY || textureData.glTextureType === gl.TEXTURE_3D ) {
+						if ( textureData.glTextureType === gl.TEXTURE_2D_ARRAY || textureData.glTextureType === gl.TEXTURE_3D ) {
 
 							const layer = descriptor.activeCubeFace;
 							const mipLevel = descriptor.activeMipmapLevel;
@@ -2297,29 +2291,21 @@ class WebGLBackend extends Backend {
 
 					const textureData = this.get( descriptor.depthTexture );
 
-					if ( renderTarget.multiview ) {
+					if ( descriptor.depthTexture.isArrayTexture ) {
 
-						multiviewExt.framebufferTextureMultisampleMultiviewOVR( gl.FRAMEBUFFER, depthStyle, textureData.textureGPU, 0, samples, 0, 2 );
+						const layer = descriptor.activeCubeFace;
+
+						gl.framebufferTextureLayer( gl.FRAMEBUFFER, depthStyle, textureData.textureGPU, 0, layer );
+
+					} else if ( descriptor.depthTexture.isCubeTexture ) {
+
+						const cubeFace = descriptor.activeCubeFace;
+
+						gl.framebufferTexture2D( gl.FRAMEBUFFER, depthStyle, gl.TEXTURE_CUBE_MAP_POSITIVE_X + cubeFace, textureData.textureGPU, 0 );
 
 					} else {
 
-						if ( descriptor.depthTexture.isArrayTexture ) {
-
-							const layer = descriptor.activeCubeFace;
-
-							gl.framebufferTextureLayer( gl.FRAMEBUFFER, depthStyle, textureData.textureGPU, 0, layer );
-
-						} else if ( descriptor.depthTexture.isCubeTexture ) {
-
-							const cubeFace = descriptor.activeCubeFace;
-
-							gl.framebufferTexture2D( gl.FRAMEBUFFER, depthStyle, gl.TEXTURE_CUBE_MAP_POSITIVE_X + cubeFace, textureData.textureGPU, 0 );
-
-						} else {
-
-							gl.framebufferTexture2D( gl.FRAMEBUFFER, depthStyle, gl.TEXTURE_2D, textureData.textureGPU, 0 );
-
-						}
+						gl.framebufferTexture2D( gl.FRAMEBUFFER, depthStyle, gl.TEXTURE_2D, textureData.textureGPU, 0 );
 
 					}
 
@@ -2352,7 +2338,7 @@ class WebGLBackend extends Backend {
 
 				// rebind textures
 
-				if ( useMultisampledRTT || renderTarget.multiview ) {
+				if ( useMultisampledRTT ) {
 
 					state.bindFramebuffer( gl.FRAMEBUFFER, fb );
 
@@ -2362,19 +2348,7 @@ class WebGLBackend extends Backend {
 
 						const textureData = this.get( descriptor.textures[ 0 ] );
 
-						if ( renderTarget.multiview ) {
-
-							multiviewExt.framebufferTextureMultisampleMultiviewOVR( gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, textureData.textureGPU, 0, samples, 0, 2 );
-
-						} else if ( useMultisampledRTT ) {
-
-							multisampledRTTExt.framebufferTexture2DMultisampleEXT( gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, textureData.textureGPU, 0, samples );
-
-						} else {
-
-							gl.framebufferTexture2D( gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, textureData.textureGPU, 0 );
-
-						}
+						multisampledRTTExt.framebufferTexture2DMultisampleEXT( gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, textureData.textureGPU, 0, samples );
 
 					}
 
@@ -2384,25 +2358,13 @@ class WebGLBackend extends Backend {
 
 					const textureData = this.get( descriptor.depthTexture );
 
-					if ( renderTarget.multiview ) {
-
-						multiviewExt.framebufferTextureMultisampleMultiviewOVR( gl.FRAMEBUFFER, depthStyle, textureData.textureGPU, 0, samples, 0, 2 );
-
-					} else if ( useMultisampledRTT ) {
-
-						multisampledRTTExt.framebufferTexture2DMultisampleEXT( gl.FRAMEBUFFER, depthStyle, gl.TEXTURE_2D, textureData.textureGPU, 0, samples );
-
-					} else {
-
-						gl.framebufferTexture2D( gl.FRAMEBUFFER, depthStyle, gl.TEXTURE_2D, textureData.textureGPU, 0 );
-
-					}
+					multisampledRTTExt.framebufferTexture2DMultisampleEXT( gl.FRAMEBUFFER, depthStyle, gl.TEXTURE_2D, textureData.textureGPU, 0, samples );
 
 				}
 
 			}
 
-			if ( samples > 0 && useMultisampledRTT === false && ! renderTarget.multiview ) {
+			if ( samples > 0 && useMultisampledRTT === false ) {
 
 				if ( msaaFb === undefined ) {
 
@@ -2686,12 +2648,6 @@ class WebGLBackend extends Backend {
 	 * @return {boolean} Whether to use the `WEBGL_multisampled_render_to_texture` extension for MSAA or not.
 	 */
 	_useMultisampledExtension( renderTarget ) {
-
-		if ( renderTarget.multiview === true ) {
-
-			return true;
-
-		}
 
 		return renderTarget.samples > 0 && this.extensions.has( 'WEBGL_multisampled_render_to_texture' ) === true && renderTarget._autoAllocateDepthBuffer !== false;
 
