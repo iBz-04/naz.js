@@ -1,10 +1,7 @@
 // The site's plates, drawn as engravings: black ink hatching on white paper,
 // labels in the text face, proportioned like the illustrations of a printed book.
-import {
-	Scene, PerspectiveCamera, CylinderGeometry, BoxGeometry, TorusGeometry, SphereGeometry, LatheGeometry,
-	ExtrudeGeometry, Shape, Path, Group, Vector2, Vector3
-} from 'naz.js';
-import { Figure, Orbit, engraved, EngravingMaterial, gearOutline, project, label } from 'naz.js/explain';
+import { Scene, PerspectiveCamera, CylinderGeometry, BoxGeometry, SphereGeometry, LatheGeometry, Group, Vector2, Vector3 } from 'naz.js';
+import { Figure, Orbit, engraved, EngravingMaterial, parts, project, label } from 'naz.js/explain';
 
 const INK = '#111111';
 const TYPE = { family: '"Baskervville", Georgia, serif', style: 'italic', weight: 400, color: INK, halo: 4, haloColor: '#ffffff' };
@@ -13,50 +10,30 @@ const labelSize = ( f ) => Math.max( 14, Math.min( 20, f.width / 26 ) );
 
 // --- preface: a pair of meshing spur gears --------------------------------------------------------
 
-function gearGeometry( teeth, module, thickness ) {
-
-	const g = gearOutline( teeth, module, 8 );
-	const shape = new Shape();
-	shape.moveTo( g.pts[ 0 ], g.pts[ 1 ] );
-	for ( let i = 2; i < g.pts.length; i += 2 ) shape.lineTo( g.pts[ i ], g.pts[ i + 1 ] );
-	shape.closePath();
-	const bore = new Path();
-	bore.absarc( 0, 0, g.rf * 0.22, 0, Math.PI * 2, true );
-	shape.holes.push( bore );
-	// lightening holes between hub and rim, as cast gears have
-	const holes = teeth > 14 ? 5 : 0;
-	for ( let k = 0; k < holes; k ++ ) {
-
-		const a = k * Math.PI * 2 / holes, r = g.rf * 0.58, h = new Path();
-		h.absarc( r * Math.cos( a ), r * Math.sin( a ), g.rf * 0.17, 0, Math.PI * 2, true );
-		shape.holes.push( h );
-
-	}
-
-	const geo = new ExtrudeGeometry( shape, { depth: thickness, bevelEnabled: false, curveSegments: 24 } );
-	geo.translate( 0, 0, - thickness / 2 );
-	return { geo, g };
-
-}
-
 export function gearsEngraving( container ) {
 
 	const scene = new Scene();
 	const N1 = 12, N2 = 20, m = 0.32;
-	const a = gearGeometry( N1, m, 0.55 ), b = gearGeometry( N2, m, 0.55 );
-	const opts = { hatch: 'around', axis: [ 0, 0, 1 ], density: 150, crossAxis: [ 1, - 1, 0 ], crossDensity: 9, threshold: 40, line: 1.1, silhouettes: false }; // flat parts: crease lines outline them fully
-	const g1 = engraved( a.geo, opts ), g2 = engraved( b.geo, opts );
+	// machined gears: toothed rim, thinner web with lightening holes, keyed hub
+	const geoA = parts.spurGearGeometry( { teeth: N1, module: m, thickness: 0.62 } ), geoB = parts.spurGearGeometry( { teeth: N2, module: m, thickness: 0.62 } );
+	const a = { g: geoA.userData.gear }, b = { g: geoB.userData.gear };
+	const opts = { hatch: 'around', axis: [ 0, 0, 1 ], density: 150, crossAxis: [ 1, - 1, 0 ], crossDensity: 9, threshold: 40, line: 1.1 };
+	const g1 = engraved( geoA, opts ), g2 = engraved( geoB, opts );
 	const d = a.g.rp + b.g.rp;
 	g1.position.x = - d * N1 / ( N1 + N2 ) - 0.15;
 	g2.position.x = g1.position.x + d;
-	const axle1 = engraved( new CylinderGeometry( a.g.rf * 0.22, a.g.rf * 0.22, 1.5, 32 ).rotateX( Math.PI / 2 ), { hatch: 'around', axis: [ 0, 0, 1 ], density: 24 } );
-	const axle2 = engraved( new CylinderGeometry( b.g.rf * 0.22 * N2 / N1 * 0.6, b.g.rf * 0.22 * N2 / N1 * 0.6, 1.5, 32 ).rotateX( Math.PI / 2 ), { hatch: 'around', axis: [ 0, 0, 1 ], density: 24 } );
-	axle1.position.copy( g1.position );
-	axle2.position.copy( g2.position );
+	const axle = ( geo ) => engraved( parts.keyedShaftGeometry( { radius: geo.userData.bore, length: 1.9, keyLength: 0.8 } ), { hatch: 'around', axis: [ 0, 0, 1 ], density: 24, line: 1.1 } );
+	const axle1 = axle( geoA ), axle2 = axle( geoB );
 
 	const left = g1.position.x - a.g.ra, right = g2.position.x + b.g.ra;
-	const train = new Group();
-	train.add( g1, g2, axle1, axle2 );
+	const train = new Group(), wheel1 = new Group(), wheel2 = new Group();
+	wheel1.add( g1, axle1 );
+	wheel2.add( g2, axle2 );
+	wheel1.position.copy( g1.position );
+	wheel2.position.copy( g2.position );
+	g1.position.set( 0, 0, 0 );
+	g2.position.set( 0, 0, 0 );
+	train.add( wheel1, wheel2 );
 	train.position.x = - ( left + right ) / 2;
 	const root = new Group();
 	root.add( train );
@@ -76,8 +53,8 @@ export function gearsEngraving( container ) {
 			camera.aspect = f.width / f.height;
 			camera.updateProjectionMatrix();
 			const t = f.time * 0.6;
-			g1.rotation.z = t;
-			g2.rotation.z = Math.PI + Math.PI / N2 - t * N1 / N2; // keeps the teeth in mesh
+			wheel1.rotation.z = t;
+			wheel2.rotation.z = Math.PI + Math.PI / N2 - t * N1 / N2; // keeps the teeth in mesh
 			root.updateMatrixWorld( true );
 			f.renderScene( scene, camera );
 
@@ -91,8 +68,8 @@ export function gearsEngraving( container ) {
 
 			};
 
-			cap( g1, a.g, '12 teeth' );
-			cap( g2, b.g, '20 teeth' );
+			cap( wheel1, a.g, '12 teeth' );
+			cap( wheel2, b.g, '20 teeth' );
 
 		}
 	} );
@@ -111,13 +88,16 @@ export function armillaryEngraving( container ) {
 	tilt.rotation.z = 23.4 * Math.PI / 180;
 	tilt.add( globe );
 
-	const ringOpts = { axis: [ 0, 1, 0 ], density: 40, tone: 1.2, threshold: 80, line: 1 };
-	const meridian = engraved( new TorusGeometry( 1.25, 0.045, 12, 160 ), ringOpts );
-	const horizon = engraved( new TorusGeometry( 1.32, 0.06, 12, 160 ).rotateX( Math.PI / 2 ), ringOpts );
-	const equator = engraved( new TorusGeometry( 1.18, 0.035, 10, 160 ).rotateX( Math.PI / 2 ), ringOpts );
-	const ecliptic = engraved( new TorusGeometry( 1.18, 0.05, 10, 160 ).rotateX( Math.PI / 2 ).rotateZ( 23.4 * Math.PI / 180 ), ringOpts );
-	const tropicN = engraved( new TorusGeometry( 1.08, 0.025, 8, 140 ).rotateX( Math.PI / 2 ).translate( 0, 0.47, 0 ), ringOpts );
-	const tropicS = engraved( new TorusGeometry( 1.08, 0.025, 8, 140 ).rotateX( Math.PI / 2 ).translate( 0, - 0.47, 0 ), ringOpts );
+	// the rings of a real armillary are flat brass bands: wide ones lie in their own plane, like the
+	// horizon and the ecliptic, and tall ones stand on edge, like the meridian and the equator
+	const band = ( radius, across, tall ) => parts.revolve( [[ radius - across / 2, - tall / 2 ], [ radius + across / 2, - tall / 2 ], [ radius + across / 2, tall / 2 ], [ radius - across / 2, tall / 2 ], [ radius - across / 2, - tall / 2 ]], 160 );
+	const ringOpts = { axis: [ 0, 1, 0 ], density: 40, tone: 1.2, threshold: 50, line: 1 };
+	const meridian = engraved( band( 1.25, 0.07, 0.11 ).rotateX( Math.PI / 2 ), ringOpts );
+	const horizon = engraved( band( 1.36, 0.2, 0.035 ), ringOpts );
+	const equator = engraved( band( 1.18, 0.035, 0.1 ), ringOpts );
+	const ecliptic = engraved( band( 1.17, 0.03, 0.16 ).rotateZ( 23.4 * Math.PI / 180 ), ringOpts );
+	const tropicN = engraved( band( 1.08, 0.03, 0.05 ).translate( 0, 0.47, 0 ), ringOpts );
+	const tropicS = engraved( band( 1.08, 0.03, 0.05 ).translate( 0, - 0.47, 0 ), ringOpts );
 	const spin = new Group();
 	spin.add( equator, ecliptic, tropicN, tropicS );
 	const axis = engraved( new CylinderGeometry( 0.025, 0.025, 2.9, 12 ), { hatch: 'around', density: 12 } );
