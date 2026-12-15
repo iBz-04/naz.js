@@ -16,7 +16,8 @@
       "naz.js": "../../src/Naz.js",
       "naz.js/addons/": "../../examples/jsm/",
       "naz.js/explain": "../../examples/jsm/explain/index.js",
-      "naz.js/explain/sim": "../../examples/jsm/explain/sim/index.js"
+      "naz.js/explain/sim": "../../examples/jsm/explain/sim/index.js",
+      "naz.js/explain/sky": "../../examples/jsm/explain/sky/index.js"
     }
   }
   </script>
@@ -34,7 +35,8 @@
         <li><a href="getting-started.html"><span>II.</span>Getting started</a></li>
         <li><a href="figures.html"><span>III.</span>Figures</a></li>
         <li><a href="simulations.html" aria-current="page"><span>IV.</span>Simulations</a></li>
-        <li><a href="examples.html"><span>V.</span>Examples</a></li>
+        <li><a href="sky.html"><span>V.</span>Sky</a></li>
+        <li><a href="examples.html"><span>VI.</span>Examples</a></li>
       </ol>
     </nav>
     <article>
@@ -56,7 +58,7 @@ new Figure( document.getElementById( &#x27;gas2d&#x27; ), {
     for ( let i = 0; i &lt; gas.count; i ++ ) {
       const x = f.width / 2 + gas.position[ 2 * i ] * s;
       const y = f.height / 2 - gas.position[ 2 * i + 1 ] * s;
-      ctx.fillStyle = gas.lastHit[ i ] &lt; 0.04 ? P.c1 : P.c3;
+      ctx.fillStyle = gas.lastHit[ i ] &lt; 0.12 ? P.c1 : P.c3;
       ctx.beginPath();
       ctx.arc( x, y, gas.radius * s, 0, 2 * Math.PI );
       ctx.fill();
@@ -87,7 +89,7 @@ new Figure( document.getElementById( &#x27;gas2d&#x27; ), {
         <dt>AudioEngine</dt>
         <dd>This class starts sound on the first tap or click, plays tones, custom waveforms and sampled buffers through a limiter, and produces the Doppler shift of a moving source from a changing delay.</dd>
       </dl>
-      <p class="next"><a href="examples.html">Continue with Examples</a></p>
+      <p class="next"><a href="sky.html">Continue with Sky</a></p>
     </article>
   </div>
   <script type="module">
@@ -113,7 +115,7 @@ new Figure( document.getElementById( 'gas2d' ), {
 
 			const x = f.width / 2 + gas.position[ 2 * i ] * s;
 			const y = f.height / 2 - gas.position[ 2 * i + 1 ] * s;
-			ctx.fillStyle = gas.lastHit[ i ] < 0.04 ? P.c1 : P.c3;
+			ctx.fillStyle = gas.lastHit[ i ] < 0.12 ? P.c1 : P.c3;
 			ctx.beginPath();
 			ctx.arc( x, y, gas.radius * s, 0, 2 * Math.PI );
 			ctx.fill();
