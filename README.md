@@ -1,6 +1,7 @@
 # naz
 
-naz (Narrative, Animation, Z-depth) is a JavaScript 3D engine for interactive technical articles. It runs in the browser on WebGL 2 and WebGPU, and adds an explanation layer (figures, sliders, arcball and orbit cameras with inertia, draggable handles, labelled 2D overlays, cutaway and ink-outline materials) and a simulation layer (incompressible flow on the GPU with streak lines, hard-sphere gas, orbits, self-gravitating fluid, vibrating strings and chains, diffusion, boundary layers, Web Audio).
+naz.js is a JavaScript 3D engine for interactive engineering breakdowns, It runs in the browser on WebGL 2 and WebGPU.
+I created this because i wanted to understand abstract engineering and physical systems visually and in a systematic manner.
 
 <p align="center">
   <img src="demo/media/fluid.gif" width="100%" alt="Air flowing past a tilted plate: a vortex street with streak lines, simulated on the GPU"><br>
@@ -9,7 +10,7 @@ naz (Narrative, Animation, Z-depth) is a JavaScript 3D engine for interactive te
 
 <p align="center">
   <img src="demo/media/figures.gif" width="100%" alt="Left: a crank, connecting rod and piston in a hatched cutaway cylinder. Right: gas molecules colliding in a box with a live pressure graph"><br>
-  <sub><b>Engine cutaway</b> · labelled 3D parts &nbsp;&nbsp;|&nbsp;&nbsp; <b>Gas in a box</b> · hard-sphere collisions and wall pressure</sub>
+  <sub><b>Engine cutaway</b> · labelled 3D parts &nbsp;&nbsp;|&nbsp;&nbsp; <b>Gas</b> · hard-sphere collisions and pressure</sub>
 </p>
 
 ## Quick start
