@@ -1,0 +1,28 @@
+/* naz colours in printer's inks, so live figures sit with the engraved frames. */
+:root {
+  --naz-c0: #b8902a;
+  --naz-c1: #9a3a22;
+  --naz-c2: #2f6152;
+  --naz-c3: #22436a;
+  --naz-c4: #7a4e68;
+  --naz-c5: #5a1a2e;
+  --naz-ink: #111;
+  --naz-text: #222;
+  --naz-muted: #777;
+  --naz-paper: #fff;
+}
+
+.hero .naz-figure__surface,
+.chapter-art .naz-figure__surface {
+  cursor: grab;
+}
+
+.chapter-art.naz-figure {
+  max-width: 24rem;
+}
+
+/* Figures here are illustrations that run on their own: no play buttons. */
+.hero .naz-button,
+.chapter-art .naz-button {
+  display: none;
+}
