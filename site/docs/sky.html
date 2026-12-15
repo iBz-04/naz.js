@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sky · naz documentation</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&display=swap">
+  <link rel="stylesheet" href="../../examples/jsm/explain/explain.css">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="docs.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "naz.js": "../../src/Naz.js",
+      "naz.js/addons/": "../../examples/jsm/",
+      "naz.js/explain": "../../examples/jsm/explain/index.js",
+      "naz.js/explain/sim": "../../examples/jsm/explain/sim/index.js",
+      "naz.js/explain/sky": "../../examples/jsm/explain/sky/index.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header class="running-head">
+    <a class="mark" href="../index.html">naz</a>
+    <span class="section">Documentation</span>
+  </header>
+  <div class="docs">
+    <nav class="docs-nav" aria-label="Documentation contents">
+      <h2>Contents</h2>
+      <ol>
+        <li><a href="index.html"><span>I.</span>Overview</a></li>
+        <li><a href="getting-started.html"><span>II.</span>Getting started</a></li>
+        <li><a href="figures.html"><span>III.</span>Figures</a></li>
+        <li><a href="simulations.html"><span>IV.</span>Simulations</a></li>
+        <li><a href="sky.html" aria-current="page"><span>V.</span>Sky</a></li>
+        <li><a href="examples.html"><span>VI.</span>Examples</a></li>
+      </ol>
+    </nav>
+    <article>
+      <h1><small>Part V</small>Sky</h1>
+      <p>The module <code>naz.js/explain/sky</code> places the Sun and the Moon for any time and place, draws a physically based sky around them, shades the Moon the way its dusty surface really reflects light, scatters stars across the night, and works out the geometry of eclipses.</p>
+      <h2>A day in the sky</h2>
+      <p>An <code>Atmosphere</code> computes how air, haze and ozone scatter sunlight into lookup tables on the GPU, after which the sky for any height of the Sun takes a fraction of a millisecond to update, and <code>skyAt</code> supplies that height for a real date and place.</p>
+      <pre><code>import { Scene, PerspectiveCamera, Vector3 } from &#x27;naz.js&#x27;;
+import { Figure, getStage, label } from &#x27;naz.js/explain&#x27;;
+import { Atmosphere, createStarField, skyAt, horizonDirection } from &#x27;naz.js/explain/sky&#x27;;
+
+const atmosphere = new Atmosphere( { renderer: getStage().renderer } );
+const sun = new Vector3();
+const scene = new Scene();
+scene.add( atmosphere.createSky( { sunDirection: sun, exposure: 14 } ) );
+const stars = createStarField();
+scene.add( stars );
+const camera = new PerspectiveCamera( 75, 2, 0.01, 10 );
+
+const day = new Figure( document.getElementById( &#x27;day&#x27; ), {
+  aspect: 2,
+  params: { hour: 0.3 },
+  draw( f, ctx ) {
+    // London on the longest day of 2026, the slider running from midnight to midnight
+    const time = new Date( Date.UTC( 2026, 5, 21 ) + f.params.hour * 86400000 );
+    const sky = skyAt( time, 51.48, 0 );
+    horizonDirection( sky.sun.altitude, sky.sun.azimuth, sun );
+    atmosphere.setSunElevation( sky.sun.altitude * Math.PI / 180 );
+    stars.setVisibility( ( - 4 - sky.sun.altitude ) / 8 );
+    camera.aspect = f.width / f.height;
+    camera.updateProjectionMatrix();
+    camera.lookAt( sun.x, 0.35, sun.z );
+    f.renderScene( scene, camera );
+    const hhmm = time.toISOString().slice( 11, 16 );
+    label( ctx, `${ hhmm } UTC, the Sun at ${ sky.sun.altitude.toFixed( 1 ) }°`, 16, 24, { align: &#x27;left&#x27;, color: &#x27;#fff&#x27;, haloColor: &#x27;rgba(0,0,0,0.4)&#x27; } );
+  }
+} );
+
+day.slider( document.getElementById( &#x27;day_sl0&#x27; ), &#x27;hour&#x27;, { label: &#x27;Time of day&#x27; } );</code></pre>
+      <figure class="example">
+        <div id="day"></div>
+        <div id="day_sl0"></div>
+        <figcaption><span>Figure 5</span> shows the sky over London on the longest day of 2026, which turns from night through a red dawn to a blue noon and back as you move the slider.</figcaption>
+      </figure>
+      <h2>The phases of the Moon</h2>
+      <p>A <code>MoonMaterial</code> can shade a sphere either with the reflectance of lunar dust, under which the full Moon looks almost evenly bright to its edge, or as an ideal matte surface that darkens towards the edge like a chalk ball, and comparing the two shows why the real Moon looks flat when it is full.</p>
+      <pre><code>import { Scene, PerspectiveCamera, SphereGeometry, Mesh, Vector3 } from &#x27;naz.js&#x27;;
+import { Figure, label } from &#x27;naz.js/explain&#x27;;
+import { MoonMaterial } from &#x27;naz.js/explain/sky&#x27;;
+
+const sun = new Vector3();
+const material = new MoonMaterial( { sunDirection: sun } );
+const scene = new Scene();
+scene.add( new Mesh( new SphereGeometry( 1, 96, 64 ), material ) );
+const camera = new PerspectiveCamera( 24, 2, 0.1, 50 );
+camera.position.set( 0, 0, 6 );
+
+const phases = new Figure( document.getElementById( &#x27;phases&#x27; ), {
+  aspect: 2,
+  params: { day: 0.5, model: 0 },
+  onParam( f, key, value ) {
+    if ( key === &#x27;model&#x27; ) material.setModel( value === 0 ? &#x27;hapke&#x27; : &#x27;lambert&#x27; );
+  },
+  draw( f, ctx ) {
+    // the angle between the Sun and the Moon seen from Earth grows by about 12.2 degrees a day
+    const elongation = f.params.day * 2 * Math.PI;
+    sun.set( - Math.sin( elongation ), 0, - Math.cos( elongation ) );
+    camera.aspect = f.width / f.height;
+    camera.updateProjectionMatrix();
+    ctx.fillStyle = &#x27;#0c0c10&#x27;; // a night sky behind the Moon, so its dark side reads as dark
+    ctx.fillRect( 0, 0, f.width, f.height );
+    f.renderScene( scene, camera );
+    const days = ( f.params.day * 29.53 ).toFixed( 1 );
+    label( ctx, `${ days } days after new Moon`, f.width / 2, f.height - 18, { color: &#x27;#ddd&#x27;, haloColor: &#x27;rgba(0,0,0,0.5)&#x27; } );
+  }
+} );
+
+phases.slider( document.getElementById( &#x27;phases_sl0&#x27; ), &#x27;day&#x27;, { label: &#x27;Days into the lunar month&#x27; } );
+phases.segmented( document.getElementById( &#x27;phases_seg0&#x27; ), &#x27;model&#x27;, [ &#x27;Moon-like&#x27;, &#x27;Matte&#x27; ] );</code></pre>
+      <figure class="example">
+        <div id="phases"></div>
+        <div id="phases_sl0"></div>
+        <div id="phases_seg0"></div>
+        <figcaption><span>Figure 6</span> follows the Moon through a lunar month, and the switch underneath changes the surface between lunar dust and a matte material.</figcaption>
+      </figure>
+      <h2>Eclipses</h2>
+      <p>The function <code>solarEclipse</code> takes the apparent radii of the Sun and the Moon and the distance between their centres, and it returns the type of eclipse along with how much of the Sun is covered, while <code>shadowCones</code> gives the length and width of the umbra and penumbra behind any body.</p>
+      <pre><code>import { Figure, palette, label, circle } from &#x27;naz.js/explain&#x27;;
+import { solarEclipse } from &#x27;naz.js/explain/sky&#x27;;
+
+const P = palette();
+
+const eclipse = new Figure( document.getElementById( &#x27;eclipse&#x27; ), {
+  aspect: 2.4,
+  params: { offset: 0.35 },
+  draw( f, ctx ) {
+    const R = f.height * 0.3, r = R * 1.03;
+    const sep = ( f.params.offset - 0.5 ) * 4.4 * R;
+    const cx = f.width / 2, cy = f.height / 2;
+    circle( ctx, cx, cy, R, P.c0 );
+    circle( ctx, cx + sep, cy, r, P.ink );
+    const e = solarEclipse( R, r, Math.abs( sep ) );
+    label( ctx, `${ e.type }, ${ ( e.obscuration * 100 ).toFixed( 0 ) } % of the Sun covered`, cx, f.height - 16, { color: P.text } );
+  }
+} );
+
+eclipse.slider( document.getElementById( &#x27;eclipse_sl0&#x27; ), &#x27;offset&#x27;, { label: &#x27;Position of the Moon&#x27; } );</code></pre>
+      <figure class="example">
+        <div id="eclipse"></div>
+        <div id="eclipse_sl0"></div>
+        <figcaption><span>Figure 7</span> slides the Moon across the Sun, and because the Moon here appears slightly larger than the Sun the eclipse becomes total when the two line up.</figcaption>
+      </figure>
+      <h2>Positions and orbits</h2>
+      <dl>
+        <dt>sunPosition( jd ), moonPosition( jd )</dt>
+        <dd>These functions return ecliptic longitude, latitude and distance, accurate to about a hundredth of a degree for the Sun and a few tenths of a degree for the Moon.</dd>
+        <dt>skyAt( date, latitude, longitude )</dt>
+        <dd>This function returns the altitude and azimuth of the Sun and the Moon for an observer, together with the fraction of the Moon that is lit.</dd>
+        <dt>siderealTime( jd ), eclipticToEquatorial, equatorialToHorizon</dt>
+        <dd>These functions carry positions between the frames of reference that astronomy uses, so that a star field can be turned to match the sky at any moment.</dd>
+        <dt>eccentricAnomaly( M, e ), orbitPosition( a, e, M )</dt>
+        <dd>These functions solve Kepler's equation and place a body on an elliptical orbit, which is all an orbit figure needs.</dd>
+      </dl>
+      <p class="next"><a href="examples.html">Continue with Examples</a></p>
+    </article>
+  </div>
+  <script type="module">
+import { Scene, PerspectiveCamera, Vector3 } from 'naz.js';
+import { Figure, getStage, label } from 'naz.js/explain';
+import { Atmosphere, createStarField, skyAt, horizonDirection } from 'naz.js/explain/sky';
+
+const atmosphere = new Atmosphere( { renderer: getStage().renderer } );
+const sun = new Vector3();
+const scene = new Scene();
+scene.add( atmosphere.createSky( { sunDirection: sun, exposure: 14 } ) );
+const stars = createStarField();
+scene.add( stars );
+const camera = new PerspectiveCamera( 75, 2, 0.01, 10 );
+
+const day = new Figure( document.getElementById( 'day' ), {
+	aspect: 2,
+	params: { hour: 0.3 },
+	draw( f, ctx ) {
+
+		// London on the longest day of 2026, the slider running from midnight to midnight
+		const time = new Date( Date.UTC( 2026, 5, 21 ) + f.params.hour * 86400000 );
+		const sky = skyAt( time, 51.48, 0 );
+		horizonDirection( sky.sun.altitude, sky.sun.azimuth, sun );
+		atmosphere.setSunElevation( sky.sun.altitude * Math.PI / 180 );
+		stars.setVisibility( ( - 4 - sky.sun.altitude ) / 8 );
+		camera.aspect = f.width / f.height;
+		camera.updateProjectionMatrix();
+		camera.lookAt( sun.x, 0.35, sun.z );
+		f.renderScene( scene, camera );
+		const hhmm = time.toISOString().slice( 11, 16 );
+		label( ctx, `${ hhmm } UTC, the Sun at ${ sky.sun.altitude.toFixed( 1 ) }°`, 16, 24, { align: 'left', color: '#fff', haloColor: 'rgba(0,0,0,0.4)' } );
+
+	}
+} );
+
+day.slider( document.getElementById( 'day_sl0' ), 'hour', { label: 'Time of day' } );
+  </script>
+  <script type="module">
+import { Scene, PerspectiveCamera, SphereGeometry, Mesh, Vector3 } from 'naz.js';
+import { Figure, label } from 'naz.js/explain';
+import { MoonMaterial } from 'naz.js/explain/sky';
+
+const sun = new Vector3();
+const material = new MoonMaterial( { sunDirection: sun } );
+const scene = new Scene();
+scene.add( new Mesh( new SphereGeometry( 1, 96, 64 ), material ) );
+const camera = new PerspectiveCamera( 24, 2, 0.1, 50 );
+camera.position.set( 0, 0, 6 );
+
+const phases = new Figure( document.getElementById( 'phases' ), {
+	aspect: 2,
+	params: { day: 0.5, model: 0 },
+	onParam( f, key, value ) {
+
+		if ( key === 'model' ) material.setModel( value === 0 ? 'hapke' : 'lambert' );
+
+	},
+	draw( f, ctx ) {
+
+		// the angle between the Sun and the Moon seen from Earth grows by about 12.2 degrees a day
+		const elongation = f.params.day * 2 * Math.PI;
+		sun.set( - Math.sin( elongation ), 0, - Math.cos( elongation ) );
+		camera.aspect = f.width / f.height;
+		camera.updateProjectionMatrix();
+		ctx.fillStyle = '#0c0c10'; // a night sky behind the Moon, so its dark side reads as dark
+		ctx.fillRect( 0, 0, f.width, f.height );
+		f.renderScene( scene, camera );
+		const days = ( f.params.day * 29.53 ).toFixed( 1 );
+		label( ctx, `${ days } days after new Moon`, f.width / 2, f.height - 18, { color: '#ddd', haloColor: 'rgba(0,0,0,0.5)' } );
+
+	}
+} );
+
+phases.slider( document.getElementById( 'phases_sl0' ), 'day', { label: 'Days into the lunar month' } );
+phases.segmented( document.getElementById( 'phases_seg0' ), 'model', [ 'Moon-like', 'Matte' ] );
+  </script>
+  <script type="module">
+import { Figure, palette, label, circle } from 'naz.js/explain';
+import { solarEclipse } from 'naz.js/explain/sky';
+
+const P = palette();
+
+const eclipse = new Figure( document.getElementById( 'eclipse' ), {
+	aspect: 2.4,
+	params: { offset: 0.35 },
+	draw( f, ctx ) {
+
+		const R = f.height * 0.3, r = R * 1.03;
+		const sep = ( f.params.offset - 0.5 ) * 4.4 * R;
+		const cx = f.width / 2, cy = f.height / 2;
+		circle( ctx, cx, cy, R, P.c0 );
+		circle( ctx, cx + sep, cy, r, P.ink );
+		const e = solarEclipse( R, r, Math.abs( sep ) );
+		label( ctx, `${ e.type }, ${ ( e.obscuration * 100 ).toFixed( 0 ) } % of the Sun covered`, cx, f.height - 16, { color: P.text } );
+
+	}
+} );
+
+eclipse.slider( document.getElementById( 'eclipse_sl0' ), 'offset', { label: 'Position of the Moon' } );
+  </script>
+</body>
+</html>
