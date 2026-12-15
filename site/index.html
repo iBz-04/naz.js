@@ -109,51 +109,20 @@
     <h3 id="installation">Installation</h3>
     <pre><code>npm install naz.js</code></pre>
     <h3 id="first-figure">A first figure</h3>
-    <p>
-      A figure is a container in your page, a draw function, and whatever
-      parameters the reader may change.
-    </p>
     <pre><code>import { Figure } from 'naz.js/explain';
 
-const fig = new Figure( document.getElementById( 'wave' ), {
+new Figure( document.getElementById( 'plate' ), {
   aspect: 2,
-  animated: true,
-  params: { frequency: 0.5 },
   draw( f, ctx ) {
-    const k = 2 + f.params.frequency * 8;
-    ctx.beginPath();
-    for ( let x = 0; x &lt;= f.width; x += 2 ) {
-      const y = f.height / 2 + Math.sin( x / f.width * k * Math.PI - f.time * 4 ) * f.height / 3;
-      x === 0 ? ctx.moveTo( x, y ) : ctx.lineTo( x, y );
-    }
+    ctx.arc( f.width / 2, f.height / 2, f.height / 3, 0, 2 * Math.PI );
     ctx.stroke();
   }
-} );
-
-fig.slider( document.getElementById( 'wave_sl0' ), 'frequency' );</code></pre>
-    <h3 id="figures">Figures: <code>naz.js/explain</code></h3>
+} );</code></pre>
     <p>
-      <code>Figure</code> and the shared <code>Stage</code>;
-      <code>Slider</code> and <code>SegmentedControl</code>;
-      <code>ArcBall</code>, <code>Orbit</code> and draggable
-      <code>Handle</code>s; overlay drawing (labels, arrows, projection of 3D
-      points); and illustrative materials: headlight shading, ink outlines,
-      hatched cutaways and engraving.
-    </p>
-    <h3 id="simulations">Simulations: <code>naz.js/explain/sim</code></h3>
-    <p>
-      <code>FluidGrid</code> and <code>FlowMarkers</code> for flow on the GPU;
-      <code>ParticleGas</code> for molecules; <code>NBody</code> for orbits;
-      <code>SPH</code> for self-gravitating fluid; <code>Chain</code> and
-      <code>ModalString</code> for vibration; <code>Diffusion1D</code> and
-      <code>BoundaryLayer</code>; and <code>AudioEngine</code> for sound.
-    </p>
-    <h3 id="from-source">From source</h3>
-    <pre><code>npm install &amp;&amp; npm run build
-npm start</code></pre>
-    <p>
-      Then open the <a href="../demo/index.html">figure demos</a> and the
-      <a href="../demo/sim.html">simulation demos</a>.
+      <code>naz.js/explain</code> holds the figure kit: sliders, cameras,
+      handles, labels and engraved or inked materials.
+      <code>naz.js/explain/sim</code> holds the physics: flow, gases, orbits,
+      planets, strings and sound.
     </p>
   </section>
 
