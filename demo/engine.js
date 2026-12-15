@@ -1,6 +1,6 @@
 // A four-cylinder engine without its block and head: crank train, valve train and timing drive, all running in step.
-import { Scene, OrthographicCamera, Group, Quaternion, Euler, Vector3, Mesh, CylinderGeometry, Color } from 'naz.js';
-import { Figure, ArcBall, Section, HeadlightMaterial, inkedMesh, palette, parts, label, labelSize, project, fadeWindow, smoothstep } from 'naz.js/explain';
+import { Scene, OrthographicCamera, Group, Quaternion, Euler, Vector3, Color } from 'naz.js';
+import { Figure, ArcBall, Section, GasVolume, Spray, inkedMesh, palette, parts, label, labelSize, project, fadeWindow, smoothstep } from 'naz.js/explain';
 
 const THROW = 43, ROD = 142, BORE = 86, DECK = 221;
 const VALVE_X = 17.5, VALVE_Y = ( BORE / 2 - VALVE_X ) * Math.tan( 20 * Math.PI / 180 ); // head centre, on the pent roof
@@ -9,6 +9,58 @@ const DEG = Math.PI / 180;
 // where each cylinder is in its four-stroke cycle relative to the first, for the firing order 1-3-4-2
 const CYCLE = [ 0, - 540 * DEG, - 180 * DEG, - 360 * DEG ];
 const INTAKE_PEAK = 108 * DEG, EXHAUST_PEAK = 612 * DEG;
+const ROOF = BORE / 2 * Math.tan( TILT ); // height of the pent roof's ridge above the deck
+const FULL = Math.PI * 4, IGNITION = Math.PI * 2 - 0.4; // the spark comes about 23 degrees before the piston tops out
+
+const AIR = new Color( '#3C8BE0' ), MIXTURE = new Color( '#C9A227' ), EMBER = new Color( '#E0701F' ), SMOKE = new Color( '#4A4A4A' );
+
+/**
+ * Sets a cylinder's gas for a point in its four-stroke cycle: air drawn in and thinning as
+ * the cylinder fills, mixture thickening as it is squeezed, a flame front that spreads from
+ * the plug, and smoke pushed out.
+ */
+function breathe( gas, cycle, crown, time ) {
+
+	const stroke = cycle / Math.PI, s = stroke % 1;
+	gas.position.y = crown;
+	gas.height = DECK + ROOF - crown;
+	gas.flameCentre.set( 0, DECK + 12 - crown, 0 );
+	gas.burnt.copy( SMOKE );
+	let density, flame = - 100, heat = 0;
+	if ( stroke < 1 ) {
+
+		gas.charge.copy( AIR ).lerp( MIXTURE, 0.55 * smoothstep( 0.25, 0.9, s ) );
+		density = 0.006 + 0.008 * s;
+
+	} else if ( stroke < 2 ) {
+
+		gas.charge.copy( AIR ).lerp( MIXTURE, 0.55 + 0.45 * smoothstep( 0, 0.5, s ) );
+		density = 0.014 + 0.03 * s * s;
+
+	} else if ( stroke < 3 ) {
+
+		gas.charge.copy( MIXTURE );
+		gas.burnt.copy( EMBER ).lerp( SMOKE, smoothstep( 0.25, 0.95, s ) ); // the burnt gas cools as it expands
+		density = 0.034 - 0.02 * smoothstep( 0, 0.9, s );
+
+	} else {
+
+		gas.charge.copy( SMOKE );
+		density = 0.01 * ( 1 - smoothstep( 0.1, 0.95, s ) ) + 0.0015;
+
+	}
+
+	if ( cycle > IGNITION && stroke < 3 ) {
+
+		const burn = ( cycle - IGNITION ) / 1.5;
+		flame = 4 + 170 * burn * burn;
+		heat = 1 - smoothstep( Math.PI * 2 + 0.9, Math.PI * 3, cycle );
+
+	} else if ( stroke >= 3 ) flame = 1e4;
+
+	gas.set( density, flame, heat, time );
+
+}
 
 export function engineFigure( container, angleEl ) {
 
@@ -95,7 +147,11 @@ export function engineFigure( container, angleEl ) {
 		plug.position.set( 0, DECK + 14, z );
 		root.add( plug );
 
-		return { piston, rod, phase: shaft.phases[ i ] };
+		const gas = new GasVolume( { radius: BORE / 2 - 0.3 } );
+		gas.position.z = z;
+		root.add( gas );
+
+		return { piston, rod, gas, phase: shaft.phases[ i ], cycle: CYCLE[ i ] };
 
 	} );
 
@@ -183,6 +239,7 @@ export function engineFigure( container, angleEl ) {
 				c.rod.position.x = k.x;
 				c.rod.position.y = k.y;
 				c.rod.rotation.z = k.lean;
+				breathe( c.gas, ( ( theta + c.cycle ) % FULL + FULL ) % FULL, k.pin + 36, f.time );
 
 			}
 
@@ -335,12 +392,18 @@ export function cutawayFigure( container, angleEl, cutEl ) {
 
 	}
 
-	// --- the gas: a translucent column between the piston crown and the head
-	const gasMaterial = new HeadlightMaterial( { color: '#4A90D6', opacity: 0.4, cap: 'flat', capColor: '#4A90D6', clippingPlanes: [ section.plane ] } );
-	gasMaterial.depthWrite = false;
-	const gas = new Mesh( new CylinderGeometry( BORE / 2 - 0.3, BORE / 2 - 0.3, 1, 64 ).translate( 0, 0.5, 0 ), gasMaterial );
+	// --- the gas in the cylinder, and a port injector aimed at the back of the intake valve
+	const gas = new GasVolume( { radius: BORE / 2 - 0.3, cut: section.plane } );
 	root.add( gas );
-	const air = new Color( '#4A90D6' ), mixture = new Color( '#D8B230' ), flame = new Color( '#F28A2E' ), smoke = new Color( '#555555' ), tone = new Color();
+
+	const injectorG = parts.injectorGeometry();
+	const injector = new Group();
+	injector.add( part( injectorG.body, steel ), part( injectorG.coil, '#3B4048' ) );
+	injector.position.set( 58, DECK + 40, 0 );
+	injector.rotation.z = - 62 * DEG;
+	const spray = new Spray( { reach: 40, spread: 8 } );
+	injector.add( spray );
+	root.add( injector );
 
 	const camera = new OrthographicCamera( - 1, 1, 1, - 1, 1, 4000 );
 	camera.position.set( 0, 0, 2000 );
@@ -388,37 +451,10 @@ export function cutawayFigure( container, angleEl, cutEl ) {
 			const travel = ( ( theta * 20 / pitch ) % 1 + 1 ) % 1, shown = Math.floor( travel * BELT_PHASES ) % BELT_PHASES;
 			for ( let i = 0; i < BELT_PHASES; i ++ ) belts[ i ].visible = i === shown;
 
-			// gas colour and density follow the stroke: fresh air, compressed mixture, flame, smoke
 			const stroke = theta / Math.PI, s = stroke % 1;
-			let alpha;
-			if ( stroke < 1 ) {
-
-				tone.copy( air ).lerp( mixture, smoothstep( 0.3, 1, s ) * 0.5 );
-				alpha = 0.12 + 0.2 * s;
-
-			} else if ( stroke < 2 ) {
-
-				tone.copy( air ).lerp( mixture, 0.5 + 0.5 * smoothstep( 0, 0.6, s ) );
-				alpha = 0.32 + 0.3 * s;
-
-			} else if ( stroke < 3 ) {
-
-				tone.copy( flame ).lerp( smoke, smoothstep( 0.35, 1, s ) );
-				alpha = 0.75 - 0.35 * s;
-
-			} else {
-
-				tone.copy( smoke );
-				alpha = 0.4 * ( 1 - smoothstep( 0.2, 1, s ) ) + 0.08;
-
-			}
-
-			gasMaterial.uniforms.color.value.copy( tone );
-			gasMaterial.uniforms.capColor.value.copy( tone );
-			gasMaterial.uniforms.opacity.value = alpha;
-			gas.position.y = k.pin + 36;
-			gas.scale.y = Math.max( 0.01, DECK - gas.position.y );
+			breathe( gas, theta, k.pin + 36, f.time );
 			gas.visible = f.params.cut > 0.5;
+			spray.progress = ( stroke - 0.2 ) / 0.5 * 1.5; // fuel goes in while the intake valve is open
 
 			root.quaternion.copy( control.quaternion );
 			root.position.set( 0, 0, 0 );
