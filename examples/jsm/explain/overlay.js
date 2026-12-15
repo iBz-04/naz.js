@@ -351,3 +351,115 @@ export function coil( ctx, x0, y0, x1, y1, { turns = 10, radius = 14, wire = 4, 
 	ctx.restore();
 
 }
+
+/**
+ * Draws a curve of evenly spaced samples in a box, with a zero line, an optional shaded
+ * area under it, named divisions along the bottom and a cursor that reports the value under it.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} x - Left of the plotting box, px.
+ * @param {number} y - Top of the box.
+ * @param {number} w
+ * @param {number} h
+ * @param {Object} o
+ * @param {ArrayLike<number>} o.values - Samples spread evenly from the left edge to the right.
+ * @param {number} [o.min] - Value at the bottom; defaults to the smallest sample (or 0 if all are positive).
+ * @param {number} [o.max] - Value at the top; defaults to the largest sample.
+ * @param {string} [o.color]
+ * @param {number} [o.lineWidth=2]
+ * @param {boolean} [o.fill=false] - Shade between the curve and zero.
+ * @param {number} [o.cursor] - Position of the cursor, 0 to 1 across the box.
+ * @param {function(number):string} [o.format] - Text for the value under the cursor.
+ * @param {Array<string>} [o.divisions] - Names for equal spans along the bottom, such as the four strokes.
+ * @param {string} [o.title] - Written at the top left.
+ * @param {boolean} [o.frame=true] - Draw the zero line and division marks; pass false to add a second curve to a box already drawn.
+ * @return {{value: number, x: number, y: number}} The sample under the cursor and where it was drawn.
+ */
+export function plot( ctx, x, y, w, h, { values, min, max, color = palette().c3, lineWidth = 2, fill = false, cursor, format, divisions, title, frame = true } = {} ) {
+
+	const n = values.length, P = palette();
+	if ( min === undefined || max === undefined ) {
+
+		let lo = Infinity, hi = - Infinity;
+		for ( let i = 0; i < n; i ++ ) {
+
+			if ( values[ i ] < lo ) lo = values[ i ];
+			if ( values[ i ] > hi ) hi = values[ i ];
+
+		}
+
+		if ( min === undefined ) min = Math.min( 0, lo );
+		if ( max === undefined ) max = hi + ( hi - min ) * 0.08;
+
+	}
+
+	const px = ( i ) => x + w * i / ( n - 1 ), py = ( v ) => y + h - h * ( v - min ) / ( max - min ), zero = py( Math.max( min, Math.min( max, 0 ) ) );
+	ctx.save();
+	ctx.lineJoin = 'round';
+	ctx.lineCap = 'round';
+
+	if ( frame ) {
+
+		if ( divisions ) {
+
+			const size = labelSize( 14 );
+			for ( let i = 0; i < divisions.length; i ++ ) {
+
+				const x0 = x + w * i / divisions.length;
+				if ( i > 0 ) line( ctx, x0, y, x0, y + h, withAlpha( P.ink, 0.12 ), 1 );
+				label( ctx, divisions[ i ], x0 + w / divisions.length / 2, y + h + size, { color: P.muted, size, weight: 400, halo: 0 } );
+
+			}
+
+		}
+
+		line( ctx, x, zero, x + w, zero, withAlpha( P.ink, 0.3 ), 1 );
+		if ( title ) label( ctx, title, x, y - labelSize( 16 ) * 0.2, { color, size: labelSize( 16 ), align: 'left', baseline: 'bottom', halo: 0 } );
+
+	}
+
+	ctx.beginPath();
+	for ( let i = 0; i < n; i ++ ) i === 0 ? ctx.moveTo( px( i ), py( values[ i ] ) ) : ctx.lineTo( px( i ), py( values[ i ] ) );
+	if ( fill ) {
+
+		ctx.save();
+		ctx.lineTo( x + w, zero );
+		ctx.lineTo( x, zero );
+		ctx.closePath();
+		ctx.fillStyle = withAlpha( color, 0.16 );
+		ctx.fill();
+		ctx.restore();
+		ctx.beginPath();
+		for ( let i = 0; i < n; i ++ ) i === 0 ? ctx.moveTo( px( i ), py( values[ i ] ) ) : ctx.lineTo( px( i ), py( values[ i ] ) );
+
+	}
+
+	ctx.lineWidth = lineWidth;
+	ctx.strokeStyle = color;
+	ctx.stroke();
+
+	const out = { value: 0, x: 0, y: 0 };
+	if ( cursor !== undefined ) {
+
+		const t = Math.max( 0, Math.min( 1, cursor ) ) * ( n - 1 ), i = Math.min( n - 2, Math.floor( t ) );
+		out.value = values[ i ] + ( values[ i + 1 ] - values[ i ] ) * ( t - i );
+		out.x = x + w * t / ( n - 1 );
+		out.y = py( out.value );
+		line( ctx, out.x, y, out.x, y + h, withAlpha( P.ink, 0.35 ), 1 );
+		ctx.fillStyle = color;
+		ctx.beginPath();
+		ctx.arc( out.x, out.y, 4.5, 0, Math.PI * 2 );
+		ctx.fill();
+		if ( format ) {
+
+			const right = out.x < x + w * 0.75;
+			label( ctx, format( out.value ), out.x + ( right ? 9 : - 9 ), Math.max( y + 10, out.y - 12 ), { color, size: labelSize( 16 ), align: right ? 'left' : 'right' } );
+
+		}
+
+	}
+
+	ctx.restore();
+	return out;
+
+}
