@@ -160,7 +160,6 @@ export { ShapeUtils } from './extras/ShapeUtils.js';
 export { TextureUtils } from './extras/TextureUtils.js';
 export { createCanvasElement, setConsoleFunction, getConsoleFunction, log, warn, error, warnOnce } from './utils.js';
 export * from './constants.js';
-export * from './Naz.Legacy.js';
 
 if ( typeof __NAZ_DEVTOOLS__ !== 'undefined' ) {
 
