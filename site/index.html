@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>naz</title>
+  <meta name="description" content="naz (Narrative, Animation, Z-depth): a JavaScript 3D engine for interactive technical articles.">
+  <meta property="og:site_name" content="naz">
+  <meta property="og:title" content="naz">
+  <meta property="og:description" content="A JavaScript 3D engine for interactive technical articles.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&display=swap">
+  <link rel="stylesheet" href="../examples/jsm/explain/explain.css">
+  <link rel="stylesheet" href="bookplate-border.css">
+  <link rel="stylesheet" href="meander-border.css">
+  <link rel="stylesheet" href="library-frame.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="site.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "naz.js": "../src/Naz.js",
+      "naz.js/addons/": "../examples/jsm/",
+      "naz.js/explain": "../examples/jsm/explain/index.js",
+      "naz.js/explain/sim": "../examples/jsm/explain/sim/index.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <svg class="svg-defs" aria-hidden="true">
+    <defs>
+      <path id="brace-top"
+        d="M10.5 18C10.5 6.5 13 1 23 1V2.4C16 2.6 13.5 7 13.5 18Z"/>
+      <path id="brace-mid"
+        d="M10.5 0C10.5 9 8 13 1 13.4V14.6C8 15 10.5 19 10.5 28H13.5C13.5 19 11 15 4.5 14C11 13 13.5 9 13.5 0Z"/>
+      <path id="brace-bot"
+        d="M10.5 0C10.5 11.5 13 17 23 17V15.6C16 15.4 13.5 11 13.5 0Z"/>
+      <rect id="brace-stem" x="10.5" y="0" width="3" height="10"/>
+    </defs>
+  </svg>
+  <header>
+    <div class="hero" id="hero"></div>
+    <hgroup class="masthead">
+      <h1 class="wordmark">naz</h1>
+      <p class="subtitle">
+        The <span>Engine</span><br>
+        for <span>Narrative</span>,<br>
+        <span>Animation</span><br>
+        and <span>Z-depth</span>
+      </p>
+    </hgroup>
+  </header>
+  <section class="intro bookplate bookplate-ornaments">
+    <section class="motto" aria-label="Motto">
+      <div class="set">
+        <span class="sr-only">{ </span>
+        <span class="brace" aria-hidden="true">
+          <svg class="brace-cap" viewBox="0 0 24 18"><use href="#brace-top"/></svg>
+          <svg class="brace-stem" viewBox="0 0 24 10" preserveAspectRatio="none"><use href="#brace-stem"/></svg>
+          <svg class="brace-mid" viewBox="0 0 24 28"><use href="#brace-mid"/></svg>
+          <svg class="brace-stem" viewBox="0 0 24 10" preserveAspectRatio="none"><use href="#brace-stem"/></svg>
+          <svg class="brace-cap" viewBox="0 0 24 18"><use href="#brace-bot"/></svg>
+        </span>
+        <span class="set-items">
+          <span class="set-line">drag, slide,</span>
+          <span class="set-line">press play</span>
+        </span>
+        <span class="brace brace-close" aria-hidden="true">
+          <svg class="brace-cap" viewBox="0 0 24 18"><use href="#brace-top"/></svg>
+          <svg class="brace-stem" viewBox="0 0 24 10" preserveAspectRatio="none"><use href="#brace-stem"/></svg>
+          <svg class="brace-mid" viewBox="0 0 24 28"><use href="#brace-mid"/></svg>
+          <svg class="brace-stem" viewBox="0 0 24 10" preserveAspectRatio="none"><use href="#brace-stem"/></svg>
+          <svg class="brace-cap" viewBox="0 0 24 18"><use href="#brace-bot"/></svg>
+        </span>
+        <span class="sr-only"> }</span>
+      </div>
+      <p class="motto-caption">and understand</p>
+    </section>
+    <nav class="toc" aria-labelledby="toc-heading">
+      <h2 id="toc-heading">Table of Contents</h2>
+      <ol>
+        <li><a class="toc-entry" href="#preface"><span class="toc-title">Preface</span><span class="toc-leader" aria-hidden="true"></span><span class="toc-page">v</span></a></li>
+        <li><a class="toc-entry" href="#demonstrations"><span class="toc-title">Demonstrations</span><span class="toc-leader" aria-hidden="true"></span><span class="toc-page">1</span></a></li>
+        <li><a class="toc-entry" href="#principles"><span class="toc-title">Principles</span><span class="toc-leader" aria-hidden="true"></span><span class="toc-page">9</span></a></li>
+        <li><a class="toc-entry" href="#guidebook"><span class="toc-title">Guidebook</span><span class="toc-leader" aria-hidden="true"></span><span class="toc-page">27</span></a></li>
+      </ol>
+    </nav>
+  </section>
+  <section id="preface" class="chapter" aria-labelledby="preface-heading">
+    <h2 id="preface-heading">Preface</h2>
+    <div class="chapter-art" id="preface-art"></div>
+    <div class="chapter-body">
+      <p>
+        The best technical writing lets the reader take the machine apart.
+        Turn the crank and the piston moves; push the wall and the pressure
+        rises; let go of the string and you hear it ring. naz is the engine
+        for writing that way.
+      </p>
+      <p>
+        A page can hold dozens of live figures. They all draw through one GPU
+        context, each repaints only when something in it changes, and only the
+        figures on screen do any work, so a long article stays light on a
+        phone.
+      </p>
+      <p>
+        Around the 3D engine sit two layers: <strong>figures</strong>, with the
+        sliders, cameras, handles, labels and illustrative materials an
+        explanation needs; and <strong>simulations</strong>, the physics that
+        makes those figures behave like the real thing.
+      </p>
+    </div>
+  </section>
+  <section id="demonstrations" class="field-reports meander" aria-labelledby="demonstrations-heading">
+    <h2 id="demonstrations-heading">Demonstrations</h2>
+    <p><a href="../demo/index.html">Figures</a> &middot; <a href="../demo/sim.html">Simulations</a></p>
+  </section>
+  <section id="principles" class="chapter chapter-art-right" aria-labelledby="principles-heading">
+    <h2 id="principles-heading">Principles</h2>
+    <div class="chapter-body">
+      <p>
+        <strong>One context, many figures.</strong> Every figure renders into a
+        corner of a single shared canvas that only grows, then copies its
+        pixels into its own place in the page. Mixed sizes cost nothing.
+      </p>
+      <p>
+        <strong>Work only when it shows.</strong> Figures paint on demand.
+        Off-screen figures neither run nor redraw, and a heavy simulation runs
+        only while it is the most visible one.
+      </p>
+      <p>
+        <strong>Physics you can check.</strong> The flow solver matches
+        Poiseuille flow to 0.2 % and the decay of a Taylor–Green vortex to
+        0.1 %; orbits keep the Kepler period; the boundary layer follows
+        Blasius. Each figure steps on simulated time, so it behaves the same
+        at 60 and 120 frames per second.
+      </p>
+    </div>
+    <div class="chapter-art" id="principles-art"></div>
+  </section>
+  <section id="guidebook" class="guidebook library" aria-labelledby="guidebook-heading">
+    <h2 id="guidebook-heading">Guidebook</h2>
+    <h3 id="installation">Installation</h3>
+    <pre><code>npm install naz.js</code></pre>
+    <h3 id="first-figure">A first figure</h3>
+    <p>
+      A figure is a container in your page, a draw function, and whatever
+      parameters the reader may change.
+    </p>
+    <pre><code>import { Figure } from 'naz.js/explain';
+
+const fig = new Figure( document.getElementById( 'wave' ), {
+  aspect: 2,
+  animated: true,
+  params: { frequency: 0.5 },
+  draw( f, ctx ) {
+    const k = 2 + f.params.frequency * 8;
+    ctx.beginPath();
+    for ( let x = 0; x &lt;= f.width; x += 2 ) {
+      const y = f.height / 2 + Math.sin( x / f.width * k * Math.PI - f.time * 4 ) * f.height / 3;
+      x === 0 ? ctx.moveTo( x, y ) : ctx.lineTo( x, y );
+    }
+    ctx.stroke();
+  }
+} );
+
+fig.slider( document.getElementById( 'wave_sl0' ), 'frequency' );</code></pre>
+    <h3 id="figures">Figures: <code>naz.js/explain</code></h3>
+    <p>
+      <code>Figure</code> and the shared <code>Stage</code>;
+      <code>Slider</code> and <code>SegmentedControl</code>;
+      <code>ArcBall</code>, <code>Orbit</code> and draggable
+      <code>Handle</code>s; overlay drawing (labels, arrows, projection of 3D
+      points); and illustrative materials: headlight shading, ink outlines,
+      hatched cutaways.
+    </p>
+    <h3 id="simulations">Simulations: <code>naz.js/explain/sim</code></h3>
+    <p>
+      <code>FluidGrid</code> and <code>FlowMarkers</code> for flow on the GPU;
+      <code>ParticleGas</code> for molecules; <code>NBody</code> for orbits;
+      <code>SPH</code> for self-gravitating fluid; <code>Chain</code> and
+      <code>ModalString</code> for vibration; <code>Diffusion1D</code> and
+      <code>BoundaryLayer</code>; and <code>AudioEngine</code> for sound.
+    </p>
+    <h3 id="from-source">From source</h3>
+    <pre><code>npm install &amp;&amp; npm run build
+npm start</code></pre>
+    <p>
+      Then open the <a href="../demo/index.html">figure demos</a> and the
+      <a href="../demo/sim.html">simulation demos</a>.
+    </p>
+  </section>
+  <footer class="colophon" aria-label="Colophon">
+    <p class="colophon-note">Set in Baskervville. Every figure on this page is live.</p>
+    <nav class="colophon-links" aria-label="Project links">
+      <a href="https://github.com/iBz-04/naz.js">GitHub</a>
+      <span aria-hidden="true">&middot;</span>
+      <a href="../demo/index.html">Demos</a>
+      <span aria-hidden="true">&middot;</span>
+      <a href="https://github.com/iBz-04/naz.js/blob/main/LICENSE">License</a>
+    </nav>
+  </footer>
+  <script type="module" src="site.js"></script>
+</body>
+</html>
