@@ -98,22 +98,31 @@ const P = palette();
 const gas = new ParticleGas( { count: 400, dimensions: 2, radius: 0.02, min: [ - 1.6, - 1 ], max: [ 1.6, 1 ] } );
 
 new Figure( document.getElementById( 'gas2d' ), {
-  aspect: 1.6,
-  animated: true,
-  fixedStep: 1 / 240,
-  step( f, h ) { gas.step( h ); },
-  draw( f, ctx ) {
-    const s = f.height / 2.1;
-    for ( let i = 0; i < gas.count; i ++ ) {
-      const x = f.width / 2 + gas.position[ 2 * i ] * s;
-      const y = f.height / 2 - gas.position[ 2 * i + 1 ] * s;
-      ctx.fillStyle = gas.lastHit[ i ] < 0.04 ? P.c1 : P.c3;
-      ctx.beginPath();
-      ctx.arc( x, y, gas.radius * s, 0, 2 * Math.PI );
-      ctx.fill();
-    }
-    ctx.strokeRect( f.width / 2 - 1.6 * s, f.height / 2 - s, 3.2 * s, 2 * s );
-  }
+	aspect: 1.6,
+	animated: true,
+	fixedStep: 1 / 240,
+	step( f, h ) {
+
+		gas.step( h );
+
+	},
+	draw( f, ctx ) {
+
+		const s = f.height / 2.1;
+		for ( let i = 0; i < gas.count; i ++ ) {
+
+			const x = f.width / 2 + gas.position[ 2 * i ] * s;
+			const y = f.height / 2 - gas.position[ 2 * i + 1 ] * s;
+			ctx.fillStyle = gas.lastHit[ i ] < 0.04 ? P.c1 : P.c3;
+			ctx.beginPath();
+			ctx.arc( x, y, gas.radius * s, 0, 2 * Math.PI );
+			ctx.fill();
+
+		}
+
+		ctx.strokeRect( f.width / 2 - 1.6 * s, f.height / 2 - s, 3.2 * s, 2 * s );
+
+	}
 } );
   </script>
 </body>

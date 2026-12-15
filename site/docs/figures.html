@@ -103,15 +103,17 @@ const P = palette();
 const tip = new Handle( { x: 0.7, y: 0.18 } );
 
 const fig = new Figure( document.getElementById( 'vector' ), {
-  aspect: 2.5,
-  draw( f, ctx ) {
-    const o = { x: f.width * 0.25, y: f.height * 0.7 };
-    const p = tip.px( f );
-    arrow( ctx, o.x, o.y, p.x, p.y, P.c3 );
-    const length = Math.hypot( p.x - o.x, p.y - o.y ) / f.height;
-    label( ctx, `length ${ length.toFixed( 2 ) }`, ( o.x + p.x ) / 2, ( o.y + p.y ) / 2 - 18, { color: P.c3 } );
-    drawHandle( ctx, tip, f, P.c3 );
-  }
+	aspect: 2.5,
+	draw( f, ctx ) {
+
+		const o = { x: f.width * 0.25, y: f.height * 0.7 };
+		const p = tip.px( f );
+		arrow( ctx, o.x, o.y, p.x, p.y, P.c3 );
+		const length = Math.hypot( p.x - o.x, p.y - o.y ) / f.height;
+		label( ctx, `length ${ length.toFixed( 2 ) }`, ( o.x + p.x ) / 2, ( o.y + p.y ) / 2 - 18, { color: P.c3 } );
+		drawHandle( ctx, tip, f, P.c3 );
+
+	}
 } );
 
 fig.addHandle( tip );

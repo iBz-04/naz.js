@@ -118,21 +118,26 @@ new Figure( document.getElementById( &#x27;knot&#x27; ), {
 import { Figure } from 'naz.js/explain';
 
 const wave = new Figure( document.getElementById( 'wave' ), {
-  aspect: 2.5,
-  animated: true,
-  params: { frequency: 0.4 },
-  draw( f, ctx ) {
-    const k = 1 + f.params.frequency * 5;
-    ctx.beginPath();
-    for ( let x = 0; x <= f.width; x += 2 ) {
-      const phase = x / f.width * k * 2 * Math.PI - f.time * 3;
-      const y = f.height / 2 + Math.sin( phase ) * f.height / 3;
-      if ( x === 0 ) ctx.moveTo( x, y );
-      else ctx.lineTo( x, y );
-    }
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  }
+	aspect: 2.5,
+	animated: true,
+	params: { frequency: 0.4 },
+	draw( f, ctx ) {
+
+		const k = 1 + f.params.frequency * 5;
+		ctx.beginPath();
+		for ( let x = 0; x <= f.width; x += 2 ) {
+
+			const phase = x / f.width * k * 2 * Math.PI - f.time * 3;
+			const y = f.height / 2 + Math.sin( phase ) * f.height / 3;
+			if ( x === 0 ) ctx.moveTo( x, y );
+			else ctx.lineTo( x, y );
+
+		}
+
+		ctx.lineWidth = 2;
+		ctx.stroke();
+
+	}
 } );
 
 wave.slider( document.getElementById( 'wave_sl0' ), 'frequency', { label: 'Frequency' } );
@@ -150,14 +155,16 @@ camera.position.set( 0, 0, 8 );
 const control = new ArcBall();
 
 new Figure( document.getElementById( 'knot' ), {
-  aspect: 1.6,
-  control,
-  draw( f ) {
-    camera.aspect = f.width / f.height;
-    camera.updateProjectionMatrix();
-    scene.children[ 0 ].quaternion.copy( control.quaternion );
-    f.renderScene( scene, camera );
-  }
+	aspect: 1.6,
+	control,
+	draw( f ) {
+
+		camera.aspect = f.width / f.height;
+		camera.updateProjectionMatrix();
+		scene.children[ 0 ].quaternion.copy( control.quaternion );
+		f.renderScene( scene, camera );
+
+	}
 } );
   </script>
 </body>
