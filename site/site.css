@@ -95,7 +95,6 @@
 /* --- chapters and plates -------------------------------------------------------------------- */
 
 .chapter h2 small,
-.demonstrations h2 small,
 .guidebook h2 small {
   display: block;
   margin-bottom: 0.45em;
@@ -129,44 +128,4 @@
 /* Plates run on their own: no play buttons. */
 .plate .naz-button {
   display: none;
-}
-
-/* --- demonstrations: a plate beside the text, inside the bookplate frame --------------------- */
-
-.demonstrations {
-  box-sizing: border-box;
-  margin: 0 calc(24 * var(--bookplate-unit)) clamp(5rem, 10vw, 9rem);
-  display: grid;
-  grid-template-columns: minmax(12rem, 22rem) minmax(0, 30rem);
-  justify-content: center;
-  align-items: center;
-  gap: clamp(2rem, 6vw, 6rem);
-  font-size: clamp(1.05rem, 1.4vw, 1.25rem);
-  line-height: 1.75;
-}
-
-.demonstrations h2 {
-  margin: 0 0 1.1em;
-  font-weight: 400;
-  font-size: clamp(1.4rem, 2.4vw, 1.85rem);
-  letter-spacing: 0.08em;
-}
-
-.demonstrations p {
-  margin: 0;
-}
-
-.demonstrations p + p {
-  margin-top: 1em;
-}
-
-.demonstrations a {
-  color: inherit;
-  text-underline-offset: 0.18em;
-}
-
-@media (max-width: 48rem) {
-  .demonstrations {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }

@@ -1,104 +1,15 @@
-// The site's three plates, drawn as engravings: black ink hatching on white paper,
+// The site's plates, drawn as engravings: black ink hatching on white paper,
 // labels in the text face, proportioned like the illustrations of a printed book.
 import {
 	Scene, PerspectiveCamera, CylinderGeometry, BoxGeometry, TorusGeometry, SphereGeometry, LatheGeometry,
-	ExtrudeGeometry, Shape, Path, Group, Plane, Vector2, Vector3, Quaternion, Euler, Mesh
+	ExtrudeGeometry, Shape, Path, Group, Vector2, Vector3
 } from 'naz.js';
-import { Figure, ArcBall, Orbit, engraved, EngravingMaterial, gearOutline, project, label, line } from 'naz.js/explain';
+import { Figure, Orbit, engraved, EngravingMaterial, gearOutline, project, label } from 'naz.js/explain';
 
 const INK = '#111111';
 const TYPE = { family: '"Baskervville", Georgia, serif', style: 'italic', weight: 400, color: INK, halo: 4, haloColor: '#ffffff' };
 
-function tag( ctx, p, text, dx, size ) {
-
-	if ( ! p.visible ) return;
-	const x1 = p.x + dx * 0.78;
-	line( ctx, p.x, p.y, x1, p.y, INK, 0.9 );
-	label( ctx, text, p.x + dx, p.y, Object.assign( { size, align: dx > 0 ? 'left' : 'right' }, TYPE ) );
-
-}
-
 const labelSize = ( f ) => Math.max( 14, Math.min( 20, f.width / 26 ) );
-
-// --- masthead: crank, connecting rod and piston in a cut-away cylinder ------------------------
-
-export function engineEngraving( container ) {
-
-	const scene = new Scene();
-	const crankR = 1.0, rodL = 3.2, boreR = 0.95, pistonH = 1.0, wristOffset = 0.25;
-	const boreBottom = rodL - crankR + wristOffset - pistonH / 2 - 0.1;
-	const boreTop = rodL + crankR + wristOffset + pistonH / 2 + 0.6;
-	const boreLen = boreTop - boreBottom;
-	const cut = new Plane( new Vector3( 0, 0, - 1 ), 0 );
-
-	const wall = new Group();
-	const wallOpts = { hatch: 'around', axis: [ 0, 1, 0 ], density: 110, crossDensity: 9, cap: true, clippingPlanes: [ cut ], threshold: 60 };
-	const outer = engraved( new CylinderGeometry( boreR + 0.25, boreR + 0.25, boreLen, 96, 1, true ), wallOpts );
-	const inner = new Mesh( flipped( new CylinderGeometry( boreR, boreR, boreLen, 96, 1, true ) ), outer.mesh.material );
-	wall.add( outer, inner );
-	wall.position.y = ( boreTop + boreBottom ) / 2;
-
-	const piston = engraved( new CylinderGeometry( boreR - 0.02, boreR - 0.02, pistonH, 72 ), { hatch: 'around', density: 80, crossDensity: 10, tone: 1.1 } );
-	const rod = engraved( new BoxGeometry( 0.28, rodL, 0.22 ), { axis: [ 1, 0, 0.6 ], density: 26, tone: 1.15 } );
-
-	const crank = new Group();
-	const web = engraved( new BoxGeometry( 0.5, crankR + 0.5, 0.3 ), { axis: [ 1, 1, 0 ], density: 22, tone: 1.2 } );
-	web.position.y = crankR / 2;
-	const pin = engraved( new CylinderGeometry( 0.16, 0.16, 0.6, 32 ).rotateX( Math.PI / 2 ), { hatch: 'around', axis: [ 0, 0, 1 ], density: 28 } );
-	pin.position.y = crankR;
-	const shaft = engraved( new CylinderGeometry( 0.22, 0.22, 1.2, 40 ).rotateX( Math.PI / 2 ), { hatch: 'around', axis: [ 0, 0, 1 ], density: 36 } );
-	crank.add( web, pin, shaft );
-
-	const root = new Group();
-	root.add( wall, piston, rod, crank );
-	root.position.y = - ( boreTop - crankR - 0.3 ) / 2 + 0.55;
-	scene.add( root );
-
-	const camera = new PerspectiveCamera( 24, 1, 0.1, 100 );
-	camera.position.set( 0, 0, 15.5 );
-	const control = new ArcBall( { quaternion: new Quaternion().setFromEuler( new Euler( 0.3, - 0.65, 0 ) ) } );
-
-	function pose( theta ) {
-
-		const px = crankR * Math.sin( theta ), py = crankR * Math.cos( theta );
-		const pistonY = py + Math.sqrt( rodL * rodL - px * px );
-		crank.rotation.z = - theta;
-		piston.position.set( 0, pistonY + wristOffset, 0 );
-		rod.position.set( px / 2, ( py + pistonY ) / 2, 0.28 );
-		rod.rotation.z = Math.atan2( px, pistonY - py );
-
-	}
-
-	return new Figure( container, {
-		aspect: 0.97,
-		animated: true,
-		control,
-		label: 'Engraving of a crank turning a connecting rod that drives a piston in a cut-away cylinder',
-		params: { angle: 0.6 },
-		update( f, dt ) {
-
-			f.params.angle = ( f.params.angle + dt * 0.9 ) % ( Math.PI * 2 );
-
-		},
-		draw( f, ctx ) {
-
-			camera.aspect = f.width / f.height;
-			camera.updateProjectionMatrix();
-			root.quaternion.copy( control.quaternion );
-			pose( f.params.angle );
-			root.updateMatrixWorld( true );
-			f.renderScene( scene, camera );
-
-			const s = labelSize( f );
-			const at = ( obj, v ) => project( obj.localToWorld( v.clone() ), camera, f.width, f.height );
-			tag( ctx, at( piston, new Vector3( boreR, 0, 0 ) ), 'piston', f.width * 0.13, s );
-			tag( ctx, at( rod, new Vector3( - 0.14, 0, 0 ) ), 'connecting rod', - f.width * 0.13, s );
-			tag( ctx, at( crank, new Vector3( 0.3, crankR * 0.35, 0 ) ), 'crank', f.width * 0.2, s );
-
-		}
-	} );
-
-}
 
 // --- preface: a pair of meshing spur gears --------------------------------------------------------
 
@@ -250,24 +161,6 @@ export function armillaryEngraving( container ) {
 
 		}
 	} );
-
-}
-
-/** Reverses winding and normals so a surface faces the other way. */
-function flipped( g ) {
-
-	const idx = g.index.array;
-	for ( let i = 0; i < idx.length; i += 3 ) {
-
-		const t = idx[ i + 1 ];
-		idx[ i + 1 ] = idx[ i + 2 ];
-		idx[ i + 2 ] = t;
-
-	}
-
-	const n = g.attributes.normal.array;
-	for ( let i = 0; i < n.length; i ++ ) n[ i ] = - n[ i ];
-	return g;
 
 }
 
