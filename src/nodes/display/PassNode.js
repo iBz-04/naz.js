@@ -11,7 +11,6 @@ import { Vector2 } from '../../math/Vector2.js';
 import { Vector4 } from '../../math/Vector4.js';
 import { DepthTexture } from '../../textures/DepthTexture.js';
 import { RenderTarget } from '../../core/RenderTarget.js';
-import { warn } from '../../utils.js';
 
 const _size = /*@__PURE__*/ new Vector2();
 
@@ -545,36 +544,6 @@ class PassNode extends Node {
 	getResolutionScale() {
 
 		return this._resolutionScale;
-
-	}
-
-	/**
-	 * Sets the resolution for the pass.
-	 * The resolution is a factor that is multiplied with the renderer's width and height.
-	 *
-	 * @param {number} resolution - The resolution to set. A value of `1` means full resolution.
-	 * @return {PassNode} A reference to this pass.
-	 * @deprecated since r181. Use {@link PassNode#setResolutionScale `setResolutionScale()`} instead.
-	 */
-	setResolution( resolution ) { // @deprecated, r181
-
-		warn( 'PassNode: .setResolution() is deprecated. Use .setResolutionScale() instead.' );
-
-		return this.setResolutionScale( resolution );
-
-	}
-
-	/**
-	 * Gets the current resolution of the pass.
-	 *
-	 * @return {number} The current resolution. A value of `1` means full resolution.
-	 * @deprecated since r181. Use {@link PassNode#getResolutionScale `getResolutionScale()`} instead.
-	 */
-	getResolution() { // @deprecated, r181
-
-		warn( 'PassNode: .getResolution() is deprecated. Use .getResolutionScale() instead.' );
-
-		return this.getResolutionScale();
 
 	}
 
