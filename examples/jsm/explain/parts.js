@@ -143,8 +143,16 @@ export function extrude( shape, depth, { chamfer = 0, curveSegments = 32 } = {} 
 
 }
 
-/** Annular sector in the XY plane, from angle `a0` to `a1`. */
-function sector( rInner, rOuter, a0, a1 ) {
+/**
+ * Annular sector in the XY plane, from angle `a0` to `a1`: the outline of a ring segment such as a bearing shell.
+ *
+ * @param {number} rInner
+ * @param {number} rOuter
+ * @param {number} a0 - Radians.
+ * @param {number} a1
+ * @return {Shape}
+ */
+export function sector( rInner, rOuter, a0, a1 ) {
 
 	const s = new Shape();
 	s.absarc( 0, 0, rOuter, a0, a1, false );
@@ -154,7 +162,15 @@ function sector( rInner, rOuter, a0, a1 ) {
 
 }
 
-function circlePath( x, y, r ) {
+/**
+ * A circular hole for a shape.
+ *
+ * @param {number} x
+ * @param {number} y
+ * @param {number} r
+ * @return {Path}
+ */
+export function circlePath( x, y, r ) {
 
 	const p = new Path();
 	p.absarc( x, y, r, 0, TAU, true );
@@ -181,8 +197,15 @@ function inkCircleXY( out, x, y, z, r, n = 48 ) {
 
 }
 
-/** Merges solids into one part and attaches the ink lines drawn where they meet. */
-function assemble( pieces, ink = [], seams = false ) {
+/**
+ * Merges solids into one part and attaches the ink lines drawn where they meet.
+ *
+ * @param {Array<BufferGeometry>} pieces - Solids made with `revolve`, `extrude` or `finish`.
+ * @param {Array<number>} [ink] - Extra line segments, as endpoint coordinates.
+ * @param {boolean} [seams=false] - The pieces are laid face to face and share corners: leave their joints out of the outline.
+ * @return {BufferGeometry}
+ */
+export function assemble( pieces, ink = [], seams = false ) {
 
 	const g = pieces.length === 1 ? pieces[ 0 ] : mergeGeometries( pieces );
 	if ( pieces.length > 1 ) for ( const p of pieces ) p.dispose();
@@ -968,7 +991,13 @@ export function injectorGeometry() {
 
 // --- single-cylinder block ----------------------------------------------------
 
-function polygon( points ) {
+/**
+ * A closed shape through a list of [ x, y ] points.
+ *
+ * @param {Array<Array<number>>} points
+ * @return {Shape}
+ */
+export function polygon( points ) {
 
 	const s = new Shape();
 	points.forEach( ( [ x, y ], i ) => i === 0 ? s.moveTo( x, y ) : s.lineTo( x, y ) );
