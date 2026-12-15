@@ -5,7 +5,7 @@
  * @module explain/materials
  */
 
-import { BackSide, Color, DoubleSide, FrontSide, EdgesGeometry, Float32BufferAttribute, ShaderMaterial, UniformsLib, UniformsUtils, Vector2, Mesh } from 'naz.js';
+import { BackSide, Color, DoubleSide, FrontSide, EdgesGeometry, ShaderMaterial, UniformsLib, UniformsUtils, Vector2, Mesh } from 'naz.js';
 import { LineSegments2 } from 'naz.js/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'naz.js/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'naz.js/addons/lines/LineMaterial.js';
@@ -146,25 +146,28 @@ export function tint( color, k = 0.6 ) {
  */
 export function inkEdges( geometry, { threshold = 30, width = 1.2, color = 0x333333, opacity = 1 } = {} ) {
 
-	const edges = new EdgesGeometry( geometry, threshold );
 	const g = new LineSegmentsGeometry();
 	const extra = geometry.userData.ink; // segments a part adds where two of its surfaces meet without a crease
-	if ( geometry.userData.seams ) dropSeams( edges );
-	if ( extra && extra.length > 0 ) {
+	let a;
+	if ( geometry.userData.seams ) a = jointedEdges( geometry, threshold );
+	else {
 
-		const a = edges.attributes.position.array;
-		const all = new Float32Array( a.length + extra.length );
-		all.set( a );
-		all.set( extra, a.length );
-		g.setPositions( all );
-
-	} else {
-
-		g.fromEdgesGeometry( edges );
+		const edges = new EdgesGeometry( geometry, threshold );
+		a = edges.attributes.position.array;
+		edges.dispose();
 
 	}
 
-	edges.dispose();
+	if ( extra && extra.length > 0 ) {
+
+		const all = new Float32Array( a.length + extra.length );
+		all.set( a );
+		all.set( extra, a.length );
+		a = all;
+
+	}
+
+	g.setPositions( a.length > 0 ? a : new Float32Array( 6 ) );
 
 	const m = new LineMaterial( {
 		color,
@@ -184,29 +187,69 @@ export function inkEdges( geometry, { threshold = 30, width = 1.2, color = 0x333
 }
 
 /**
- * A part built from solids laid face to face has an edge on both sides of every joint.
- * Those doubled edges are seams inside one piece of metal, so they are removed.
+ * Hard edges of a part built from solids laid face to face. Where two pieces meet, their
+ * touching faces cancel, and an edge is inked only if the faces left around it still turn a
+ * corner: so a joint inside one piece of metal leaves no line.
+ *
+ * @param {BufferGeometry} geometry - A triangle soup whose pieces share corners along their joints.
+ * @param {number} threshold - Degrees.
+ * @return {Float32Array} Segment endpoints.
  */
-function dropSeams( edges ) {
+function jointedEdges( geometry, threshold ) {
 
-	const a = edges.attributes.position.array, seen = new Map(), q = ( v ) => Math.round( v * 100 );
-	const keyOf = ( i ) => {
+	const p = geometry.attributes.position.array, count = p.length / 9, cos = Math.cos( threshold * Math.PI / 180 );
+	const normal = new Float32Array( count * 3 ), edges = new Map(), q = ( v ) => Math.round( v * 1000 );
+	for ( let f = 0; f < count; f ++ ) {
 
-		const p = `${ q( a[ i ] ) },${ q( a[ i + 1 ] ) },${ q( a[ i + 2 ] ) }`, r = `${ q( a[ i + 3 ] ) },${ q( a[ i + 4 ] ) },${ q( a[ i + 5 ] ) }`;
-		return p < r ? p + '|' + r : r + '|' + p;
+		const o = f * 9;
+		const ax = p[ o + 3 ] - p[ o ], ay = p[ o + 4 ] - p[ o + 1 ], az = p[ o + 5 ] - p[ o + 2 ];
+		const bx = p[ o + 6 ] - p[ o ], by = p[ o + 7 ] - p[ o + 1 ], bz = p[ o + 8 ] - p[ o + 2 ];
+		const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, l = Math.hypot( nx, ny, nz );
+		if ( l < 1e-10 ) continue;
+		normal[ f * 3 ] = nx / l;
+		normal[ f * 3 + 1 ] = ny / l;
+		normal[ f * 3 + 2 ] = nz / l;
+		const keys = [ 0, 3, 6 ].map( ( c ) => `${ q( p[ o + c ] ) },${ q( p[ o + c + 1 ] ) },${ q( p[ o + c + 2 ] ) }` );
+		for ( let c = 0; c < 3; c ++ ) {
 
-	};
+			const k0 = keys[ c ], k1 = keys[ ( c + 1 ) % 3 ];
+			if ( k0 === k1 ) continue;
+			const key = k0 < k1 ? k0 + '|' + k1 : k1 + '|' + k0;
+			let entry = edges.get( key );
+			if ( entry === undefined ) edges.set( key, entry = { a: o + c * 3, b: o + ( ( c + 1 ) % 3 ) * 3, faces: [] } );
+			entry.faces.push( f );
 
-	for ( let i = 0; i < a.length; i += 6 ) {
-
-		const k = keyOf( i );
-		seen.set( k, ( seen.get( k ) || 0 ) + 1 );
+		}
 
 	}
 
-	const kept = [];
-	for ( let i = 0; i < a.length; i += 6 ) if ( seen.get( keyOf( i ) ) === 1 ) for ( let j = 0; j < 6; j ++ ) kept.push( a[ i + j ] );
-	edges.setAttribute( 'position', new Float32BufferAttribute( kept, 3 ) );
+	const out = [], dot = ( f, g ) => normal[ f * 3 ] * normal[ g * 3 ] + normal[ f * 3 + 1 ] * normal[ g * 3 + 1 ] + normal[ f * 3 + 2 ] * normal[ g * 3 + 2 ];
+	for ( const { a, b, faces } of edges.values() ) {
+
+		// faces pressed against each other belong to a joint and drop out in pairs
+		const left = faces.slice();
+		for ( let i = 0; i < left.length; i ++ ) {
+
+			for ( let j = i + 1; j < left.length; j ++ ) {
+
+				if ( dot( left[ i ], left[ j ] ) > - 0.9999 ) continue;
+				left.splice( j, 1 );
+				left.splice( i, 1 );
+				i --;
+				break;
+
+			}
+
+		}
+
+		if ( left.length === 0 ) continue;
+		let hard = left.length % 2 === 1;
+		for ( let i = 1; i < left.length && ! hard; i ++ ) if ( dot( left[ 0 ], left[ i ] ) < cos ) hard = true;
+		if ( hard ) out.push( p[ a ], p[ a + 1 ], p[ a + 2 ], p[ b ], p[ b + 1 ], p[ b + 2 ] );
+
+	}
+
+	return new Float32Array( out );
 
 }
 
@@ -215,6 +258,7 @@ const silhouetteVertex = /* glsl */`
 #include <clipping_planes_pars_vertex>
 uniform float width;      // device px
 uniform vec2 resolution;  // device px
+uniform float spatial;    // 1 = offset in space along crease normals, 0 = offset on screen
 void main() {
 	vec3 transformed = position;
 	vec3 objectNormal = normal;
@@ -223,11 +267,26 @@ void main() {
 		objectNormal = mat3( instanceMatrix ) * objectNormal;
 	#endif
 	vec4 mvPosition = modelViewMatrix * vec4( transformed, 1.0 );
-	vec4 clip = projectionMatrix * mvPosition;
 	vec3 nView = normalize( normalMatrix * objectNormal );
-	vec2 dir = ( projectionMatrix * vec4( nView, 0.0 ) ).xy;
-	float len = length( dir );
-	if ( len > 1e-6 ) clip.xy += dir / len * width * 2.0 / resolution * clip.w; // push the back hull out by a fixed pixel width
+	vec4 clip;
+	if ( spatial > 0.5 ) {
+
+		// Move the surface out along its own normal by the distance one line width covers at
+		// this depth. Faces hidden inside a jointed part then stay inside it, where a shift on
+		// screen alone would slide their rims out in front of the part's surface.
+		float pixel = ( isOrthographic ? 2.0 : - 2.0 * mvPosition.z ) / ( projectionMatrix[ 1 ][ 1 ] * resolution.y );
+		mvPosition.xyz += nView * width * pixel;
+		clip = projectionMatrix * mvPosition;
+
+	} else {
+
+		clip = projectionMatrix * mvPosition;
+		vec2 dir = ( projectionMatrix * vec4( nView, 0.0 ) ).xy;
+		float len = length( dir );
+		if ( len > 1e-6 ) clip.xy += dir / len * width * 2.0 / resolution * clip.w; // push the back hull out by a fixed pixel width
+
+	}
+
 	gl_Position = clip;
 	#include <clipping_planes_vertex>
 }`;
@@ -274,7 +333,8 @@ export function silhouette( geometry, { width = 1.2, color = 0x333333, opacity =
 		uniforms: UniformsUtils.merge( [ UniformsLib.common, {
 			color: { value: new Color( color ) },
 			width: { value: width * getStage().pixelRatio },
-			resolution: { value: new Vector2( 1, 1 ) }
+			resolution: { value: new Vector2( 1, 1 ) },
+			spatial: { value: geometry.userData.creased ? 1 : 0 }
 		} ] ),
 		vertexShader: silhouetteVertex,
 		fragmentShader: silhouetteFragment,
