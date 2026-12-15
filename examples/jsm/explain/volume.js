@@ -43,7 +43,7 @@ uniform float heat;       // 0 = no glow
 uniform float time;
 varying vec3 vLocal;
 ${ noise }
-const int STEPS = 14;
+const int STEPS = 10;
 void main() {
 	// this fragment is on the far wall; walk from it towards the eye until the gas ends
 	vec3 exit = vec3( vLocal.x, vLocal.y * height, vLocal.z );
@@ -66,8 +66,9 @@ void main() {
 	// front to back, so nearer gas hides what is behind it
 	for ( int i = 0; i < STEPS; i ++ ) {
 		vec3 p = exit + dir * ( reach - ( float( i ) + 0.5 ) * stride );
-		float swirl = noise( p * 0.07 + vec3( 0.0, - time * 0.6, 0.0 ) );
-		float cloud = noise( p * 0.045 + 2.2 * swirl + vec3( time * 0.25, 0.0, 0.0 ) );
+		// one noise lookup per step, its domain bent by a slow wave so the gas curls instead of sliding
+		vec3 bend = 1.4 * sin( p.yzx * 0.055 + vec3( time * 0.7, - time * 0.5, time * 0.3 ) );
+		float cloud = noise( p * 0.05 + bend + vec3( 0.0, - time * 0.35, 0.0 ) );
 		float front = length( p - flameCentre ) - flameRadius * ( 0.78 + 0.3 * cloud );
 		float inside = 1.0 - smoothstep( - 4.0, 4.0, front );
 		float shell = exp( - front * front / 90.0 ) * step( 0.5, flameRadius );
