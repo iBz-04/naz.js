@@ -953,6 +953,19 @@ export function sparkPlugGeometry() {
 
 }
 
+/**
+ * A fuel injector with its nozzle tip on the origin, spraying along -Y, body along +Y.
+ *
+ * @return {{body: BufferGeometry, coil: BufferGeometry}} The steel body and the plastic solenoid housing.
+ */
+export function injectorGeometry() {
+
+	const body = revolve( [[ 0, 0 ], [ 1.6, 0 ], [ 2.6, 1.2 ], [ 2.6, 9 ], [ 4.4, 10 ], [ 4.4, 16 ], [ 5.2, 17 ], [ 5.2, 19.5 ], [ 4.4, 20.5 ], [ 4.4, 24 ], [ 6.2, 25 ], [ 6.2, 27 ], [ 0, 27 ]], 32 );
+	const coil = revolve( [[ 0, 27 ], [ 7.6, 27 ], [ 8.4, 28 ], [ 8.4, 44 ], [ 7.4, 45.5 ], [ 5, 46 ], [ 5, 50 ], [ 6, 51 ], [ 6, 54 ], [ 5, 55 ], [ 5, 58 ], [ 4, 59 ], [ 0, 59 ]], 32 );
+	return { body, coil };
+
+}
+
 // --- single-cylinder block ----------------------------------------------------
 
 function polygon( points ) {
