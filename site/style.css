@@ -506,8 +506,18 @@ a.toc-entry:focus-visible .toc-title {
     grid-column: 1;
   }
 
-  .chapter-art {
-    display: none;
+  /* On narrow screens the plate follows the text instead of standing beside it. */
+  .chapter h2 { order: 1; }
+  .chapter-body { order: 2; }
+
+  .chapter-art,
+  .chapter-art-right .chapter-art {
+    order: 3;
+    grid-column: 1;
+    grid-row: auto;
+    width: 100%;
+    max-width: 22rem;
+    margin: 2.5rem auto 0;
   }
 }
 
