@@ -37,6 +37,12 @@
 	<div id="fluid_sl0"></div>
 	<div id="fluid_seg0"></div>
 
+	<h2>Wing</h2>
+	<p>Air flows over a <span class="naz-c0">wing</span> on a grid that wraps around it, and raising the angle of attack increases the lift until, past about fifteen degrees, the flow tears away from the upper surface and the wing stalls.</p>
+	<div id="airfoil"></div>
+	<div id="airfoil_sl0"></div>
+	<div id="airfoil_seg0"></div>
+
 	<h2>Gas in a box</h2>
 	<p>Molecules bounce off each other and off the walls. They flash <span class="naz-c1">orange</span> as they collide. Push the <span class="naz-c1">wall</span> in and the <span class="naz-c3">pressure</span> rises: more hits, and harder ones, because the moving wall speeds up every molecule it strikes.</p>
 	<div id="gas"></div>
@@ -58,12 +64,14 @@
 <script type="module">
 	import { fluidFigure } from './fluid.js';
 	import { gasFigure } from './gas.js';
+	import { airfoilFigure } from './airfoil.js';
 	import { orbitFigure } from './orbit.js';
 	import { impactFigure } from './impact.js';
 	import { stringFigure } from './string.js';
 	const $ = ( id ) => document.getElementById( id );
 	window.figures = {
 		fluid: fluidFigure( $( 'fluid' ), $( 'fluid_sl0' ), $( 'fluid_seg0' ) ),
+		airfoil: airfoilFigure( $( 'airfoil' ), $( 'airfoil_sl0' ), $( 'airfoil_seg0' ) ),
 		gas: gasFigure( $( 'gas' ), $( 'gas_sl0' ) ),
 		orbit: orbitFigure( $( 'orbit' ) ),
 		impact: impactFigure( $( 'impact' ) ),
