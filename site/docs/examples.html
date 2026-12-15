@@ -50,7 +50,7 @@
         <figcaption><span>Example 1</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/gears.js">gears.js</a>, which you can read on GitHub.</figcaption>
       </figure>
       <h2 id="ex-engine">Engine</h2>
-      <p>A four-cylinder engine runs without its block and head, so that you can see the counterweighted crankshaft swing the connecting rods and pistons while the timing belt turns the camshafts at half speed and every valve opens once in two turns, and you can drag the figure to look at it from any side.</p>
+      <p>A four-cylinder engine runs without its block and head, so that you can see the counterweighted crankshaft swing the connecting rods and pistons while the timing belt turns the camshafts at half speed, every valve opens once in two turns and the gas in each cylinder is drawn in, squeezed, burnt and pushed out, and the buttons under the figure put the engine inside its castings or cut them open across one cylinder or along the crankshaft.</p>
       <figure class="example">
         <div id="engine"></div>
         <div id="engine_sl0"></div>
@@ -58,12 +58,19 @@
         <figcaption><span>Example 2</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/engine.js">engine.js</a> from the parts in <code>naz.js/explain</code>, each of which is modelled from its real proportions in millimetres.</figcaption>
       </figure>
       <h2 id="ex-cutaway">Inside one cylinder</h2>
-      <p>The crankcase, barrel and head of a single cylinder are sliced along the centre line by a section plane that you can switch off, the cut metal is hatched in alternating directions as on an engineering drawing, and the gas above the piston changes from fresh air to mixture, flame and smoke as the four strokes go by.</p>
+      <p>The crankcase, barrel and head of a single cylinder are sliced along the centre line by a section plane that you can switch off, the cut metal is hatched in alternating directions as on an engineering drawing, the injector sprays fuel past the open intake valve, and the gas above the piston is a turbulent volume in which you can watch the flame spread from the plug.</p>
       <figure class="example">
         <div id="cutaway"></div>
         <div id="cutaway_sl0"></div>
         <div id="cutaway_seg0"></div>
         <figcaption><span>Example 3</span> is drawn by the same <a href="https://github.com/iBz-04/naz.js/blob/main/demo/engine.js">engine.js</a>, using a <code>Section</code> to cut the parts open.</figcaption>
+      </figure>
+      <h2 id="ex-assembly">Putting a piston together</h2>
+      <p>A slider assembles a piston in the order a mechanic would, with the rings sprung open to pass over the crown, the connecting rod brought up between the pin bosses, the wrist pin pushed through both, the circlips seated and the cap bolted on.</p>
+      <figure class="example">
+        <div id="assembly"></div>
+        <div id="assembly_sl0"></div>
+        <figcaption><span>Example 4</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/assembly.js">assembly.js</a>, which you can read on GitHub.</figcaption>
       </figure>
       <h2 id="ex-spring">Spring</h2>
       <p>You can drag the mass and let it go, while the stiffness sets how fast it oscillates and the damping sets how quickly it settles.</p>
@@ -71,13 +78,13 @@
         <div id="spring"></div>
         <div id="spring_sl0"></div>
         <div id="spring_sl1"></div>
-        <figcaption><span>Example 4</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/spring.js">spring.js</a>, which you can read on GitHub.</figcaption>
+        <figcaption><span>Example 5</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/spring.js">spring.js</a>, which you can read on GitHub.</figcaption>
       </figure>
       <h2 id="ex-globe">Globe</h2>
       <p>You can drag the globe to turn it, and its tilt is limited so that the poles never flip over.</p>
       <figure class="example">
         <div id="globe"></div>
-        <figcaption><span>Example 5</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/globe.js">globe.js</a>, which you can read on GitHub.</figcaption>
+        <figcaption><span>Example 6</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/globe.js">globe.js</a>, which you can read on GitHub.</figcaption>
       </figure>
       <h2 id="ex-fluid">Wind tunnel</h2>
       <p>Air flows past a tilted plate and sheds vortices, and you can drag in the flow to stir it or switch between speed, vorticity and pressure.</p>
@@ -85,7 +92,7 @@
         <div id="fluid"></div>
         <div id="fluid_sl0"></div>
         <div id="fluid_seg0"></div>
-        <figcaption><span>Example 6</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/fluid.js">fluid.js</a>, which you can read on GitHub.</figcaption>
+        <figcaption><span>Example 7</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/fluid.js">fluid.js</a>, which you can read on GitHub.</figcaption>
       </figure>
       <h2 id="ex-airfoil">Wing</h2>
       <p>Air flows over a wing on a grid that wraps around it, and raising the angle of attack increases the lift until the flow tears away from the upper surface and the wing stalls.</p>
@@ -93,33 +100,33 @@
         <div id="airfoil"></div>
         <div id="airfoil_sl0"></div>
         <div id="airfoil_seg0"></div>
-        <figcaption><span>Example 7</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/airfoil.js">airfoil.js</a>, which you can read on GitHub.</figcaption>
+        <figcaption><span>Example 8</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/airfoil.js">airfoil.js</a>, which you can read on GitHub.</figcaption>
       </figure>
       <h2 id="ex-gas">Gas in a box</h2>
       <p>Molecules bounce off each other and off the walls, and pushing the wall in raises the pressure because the moving wall speeds up every molecule it strikes.</p>
       <figure class="example">
         <div id="gas"></div>
         <div id="gas_sl0"></div>
-        <figcaption><span>Example 8</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/gas.js">gas.js</a>, which you can read on GitHub.</figcaption>
+        <figcaption><span>Example 9</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/gas.js">gas.js</a>, which you can read on GitHub.</figcaption>
       </figure>
       <h2 id="ex-orbit">Orbit</h2>
       <p>You can drag the moon and the tip of its velocity arrow, watch the dotted line show where it will go, and then press play.</p>
       <figure class="example">
         <div id="orbit"></div>
-        <figcaption><span>Example 9</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/orbit.js">orbit.js</a>, which you can read on GitHub.</figcaption>
+        <figcaption><span>Example 10</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/orbit.js">orbit.js</a>, which you can read on GitHub.</figcaption>
       </figure>
       <h2 id="ex-impact">Giant impact</h2>
       <p>A planet made of fluid particles with a dense core is held together by its own gravity, and you can aim a smaller body at it and press play.</p>
       <figure class="example">
         <div id="impact"></div>
-        <figcaption><span>Example 10</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/impact.js">impact.js</a>, which you can read on GitHub.</figcaption>
+        <figcaption><span>Example 11</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/impact.js">impact.js</a>, which you can read on GitHub.</figcaption>
       </figure>
       <h2 id="ex-string">Plucked string</h2>
       <p>You can drag across the string and let it go to hear it ring, and moving the fret shortens it and raises the pitch.</p>
       <figure class="example">
         <div id="string"></div>
         <div id="string_sl0"></div>
-        <figcaption><span>Example 11</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/string.js">string.js</a>, which you can read on GitHub.</figcaption>
+        <figcaption><span>Example 12</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/string.js">string.js</a>, which you can read on GitHub.</figcaption>
       </figure>
     </article>
   </div>
@@ -127,6 +134,7 @@
   <script type="module">
     import { gearsFigure } from '../../demo/gears.js';
     import { engineFigure, cutawayFigure } from '../../demo/engine.js';
+    import { assemblyFigure } from '../../demo/assembly.js';
     import { springFigure } from '../../demo/spring.js';
     import { globeFigure } from '../../demo/globe.js';
     import { fluidFigure } from '../../demo/fluid.js';
@@ -139,6 +147,7 @@
     gearsFigure( $( 'gears' ), $( 'gears_sl0' ) );
     engineFigure( $( 'engine' ), $( 'engine_sl0' ), $( 'engine_seg0' ) );
     cutawayFigure( $( 'cutaway' ), $( 'cutaway_sl0' ), $( 'cutaway_seg0' ) );
+    assemblyFigure( $( 'assembly' ), $( 'assembly_sl0' ) );
     springFigure( $( 'spring' ), $( 'spring_sl0' ), $( 'spring_sl1' ) );
     globeFigure( $( 'globe' ) );
     fluidFigure( $( 'fluid' ), $( 'fluid_sl0' ), $( 'fluid_seg0' ) );
