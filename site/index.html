@@ -30,68 +30,32 @@
   </script>
 </head>
 <body>
-  <svg class="svg-defs" aria-hidden="true">
-    <defs>
-      <path id="brace-top"
-        d="M10.5 18C10.5 6.5 13 1 23 1V2.4C16 2.6 13.5 7 13.5 18Z"/>
-      <path id="brace-mid"
-        d="M10.5 0C10.5 9 8 13 1 13.4V14.6C8 15 10.5 19 10.5 28H13.5C13.5 19 11 15 4.5 14C11 13 13.5 9 13.5 0Z"/>
-      <path id="brace-bot"
-        d="M10.5 0C10.5 11.5 13 17 23 17V15.6C16 15.4 13.5 11 13.5 0Z"/>
-      <rect id="brace-stem" x="10.5" y="0" width="3" height="10"/>
-    </defs>
-  </svg>
-  <header>
-    <div class="hero" id="hero"></div>
-    <hgroup class="masthead">
-      <h1 class="wordmark">naz</h1>
-      <p class="subtitle">
-        The <span>Engine</span><br>
-        for <span>Narrative</span>,<br>
-        <span>Animation</span><br>
-        and <span>Z-depth</span>
-      </p>
-    </hgroup>
+  <header class="title-page">
+    <p class="imprint-top">A Manual of Moving Diagrams</p>
+    <h1 class="wordmark">naz</h1>
+    <div class="rule" aria-hidden="true"><span></span></div>
+    <p class="subtitle">
+      The <span>Engine</span> for <span>Narrative</span>,
+      <span>Animation</span> and <span>Z-depth</span>
+    </p>
+    <p class="imprint">For interactive technical articles &middot; WebGL&nbsp;2 &amp; WebGPU</p>
+    <blockquote class="epigraph">
+      <p>Drag it, slide it, set it going &mdash; and the reader understands.</p>
+    </blockquote>
   </header>
-  <section class="intro bookplate bookplate-ornaments">
-    <section class="motto" aria-label="Motto">
-      <div class="set">
-        <span class="sr-only">{ </span>
-        <span class="brace" aria-hidden="true">
-          <svg class="brace-cap" viewBox="0 0 24 18"><use href="#brace-top"/></svg>
-          <svg class="brace-stem" viewBox="0 0 24 10" preserveAspectRatio="none"><use href="#brace-stem"/></svg>
-          <svg class="brace-mid" viewBox="0 0 24 28"><use href="#brace-mid"/></svg>
-          <svg class="brace-stem" viewBox="0 0 24 10" preserveAspectRatio="none"><use href="#brace-stem"/></svg>
-          <svg class="brace-cap" viewBox="0 0 24 18"><use href="#brace-bot"/></svg>
-        </span>
-        <span class="set-items">
-          <span class="set-line">drag, slide,</span>
-          <span class="set-line">press play</span>
-        </span>
-        <span class="brace brace-close" aria-hidden="true">
-          <svg class="brace-cap" viewBox="0 0 24 18"><use href="#brace-top"/></svg>
-          <svg class="brace-stem" viewBox="0 0 24 10" preserveAspectRatio="none"><use href="#brace-stem"/></svg>
-          <svg class="brace-mid" viewBox="0 0 24 28"><use href="#brace-mid"/></svg>
-          <svg class="brace-stem" viewBox="0 0 24 10" preserveAspectRatio="none"><use href="#brace-stem"/></svg>
-          <svg class="brace-cap" viewBox="0 0 24 18"><use href="#brace-bot"/></svg>
-        </span>
-        <span class="sr-only"> }</span>
-      </div>
-      <p class="motto-caption">and understand</p>
-    </section>
-    <nav class="toc" aria-labelledby="toc-heading">
-      <h2 id="toc-heading">Table of Contents</h2>
-      <ol>
-        <li><a class="toc-entry" href="#preface"><span class="toc-title">Preface</span><span class="toc-leader" aria-hidden="true"></span><span class="toc-page">v</span></a></li>
-        <li><a class="toc-entry" href="#demonstrations"><span class="toc-title">Demonstrations</span><span class="toc-leader" aria-hidden="true"></span><span class="toc-page">1</span></a></li>
-        <li><a class="toc-entry" href="#principles"><span class="toc-title">Principles</span><span class="toc-leader" aria-hidden="true"></span><span class="toc-page">9</span></a></li>
-        <li><a class="toc-entry" href="#guidebook"><span class="toc-title">Guidebook</span><span class="toc-leader" aria-hidden="true"></span><span class="toc-page">27</span></a></li>
-      </ol>
-    </nav>
-  </section>
-  <section id="preface" class="chapter" aria-labelledby="preface-heading">
-    <h2 id="preface-heading">Preface</h2>
-    <div class="chapter-art" id="preface-art"></div>
+
+  <nav class="contents meander" aria-labelledby="contents-heading">
+    <h2 id="contents-heading">Contents</h2>
+    <ol>
+      <li><a class="toc-entry" href="#preface"><span class="toc-num">I.</span><span class="toc-title">Preface</span><span class="toc-leader" aria-hidden="true"></span><span class="toc-page">Plate I</span></a></li>
+      <li><a class="toc-entry" href="#principles"><span class="toc-num">II.</span><span class="toc-title">Principles</span><span class="toc-leader" aria-hidden="true"></span><span class="toc-page">Plate II</span></a></li>
+      <li><a class="toc-entry" href="#demonstrations"><span class="toc-num">III.</span><span class="toc-title">Demonstrations</span><span class="toc-leader" aria-hidden="true"></span><span class="toc-page">Plate III</span></a></li>
+      <li><a class="toc-entry" href="#guidebook"><span class="toc-num">IV.</span><span class="toc-title">Guidebook</span><span class="toc-leader" aria-hidden="true"></span><span class="toc-page">&mdash;</span></a></li>
+    </ol>
+  </nav>
+
+  <section id="preface" class="chapter chapter-art-right" aria-labelledby="preface-heading">
+    <h2 id="preface-heading"><small>Chapter I</small>Preface</h2>
     <div class="chapter-body">
       <p>
         The best technical writing lets the reader take the machine apart.
@@ -112,13 +76,18 @@
         makes those figures behave like the real thing.
       </p>
     </div>
+    <figure class="chapter-art plate">
+      <div id="plate-gears"></div>
+      <figcaption><span>Plate I.</span> Spur gears in mesh: twelve teeth drive twenty.</figcaption>
+    </figure>
   </section>
-  <section id="demonstrations" class="field-reports meander" aria-labelledby="demonstrations-heading">
-    <h2 id="demonstrations-heading">Demonstrations</h2>
-    <p><a href="../demo/index.html">Figures</a> &middot; <a href="../demo/sim.html">Simulations</a></p>
-  </section>
-  <section id="principles" class="chapter chapter-art-right" aria-labelledby="principles-heading">
-    <h2 id="principles-heading">Principles</h2>
+
+  <section id="principles" class="chapter" aria-labelledby="principles-heading">
+    <h2 id="principles-heading"><small>Chapter II</small>Principles</h2>
+    <figure class="chapter-art plate">
+      <div id="plate-armillary"></div>
+      <figcaption><span>Plate II.</span> Armillary sphere on a turned pedestal. Drag to turn it.</figcaption>
+    </figure>
     <div class="chapter-body">
       <p>
         <strong>One context, many figures.</strong> Every figure renders into a
@@ -138,10 +107,29 @@
         at 60 and 120 frames per second.
       </p>
     </div>
-    <div class="chapter-art" id="principles-art"></div>
   </section>
+
+  <section id="demonstrations" class="demonstrations bookplate bookplate-ornaments" aria-labelledby="demonstrations-heading">
+    <figure class="plate">
+      <div id="plate-engine"></div>
+      <figcaption><span>Plate III.</span> Crank, connecting rod and piston, the cylinder cut away.</figcaption>
+    </figure>
+    <div class="demonstrations-body">
+      <h2 id="demonstrations-heading"><small>Chapter III</small>Demonstrations</h2>
+      <p>
+        <a href="../demo/index.html">Figures</a>: gears, a crank and piston,
+        a spring you can pull and a globe you can turn.
+      </p>
+      <p>
+        <a href="../demo/sim.html">Simulations</a>: a wind tunnel, a box of
+        gas, an orbit to aim, a planet struck by another, and a string that
+        sounds when you pluck it.
+      </p>
+    </div>
+  </section>
+
   <section id="guidebook" class="guidebook library" aria-labelledby="guidebook-heading">
-    <h2 id="guidebook-heading">Guidebook</h2>
+    <h2 id="guidebook-heading"><small>Chapter IV</small>Guidebook</h2>
     <h3 id="installation">Installation</h3>
     <pre><code>npm install naz.js</code></pre>
     <h3 id="first-figure">A first figure</h3>
@@ -174,7 +162,7 @@ fig.slider( document.getElementById( 'wave_sl0' ), 'frequency' );</code></pre>
       <code>ArcBall</code>, <code>Orbit</code> and draggable
       <code>Handle</code>s; overlay drawing (labels, arrows, projection of 3D
       points); and illustrative materials: headlight shading, ink outlines,
-      hatched cutaways.
+      hatched cutaways and engraving.
     </p>
     <h3 id="simulations">Simulations: <code>naz.js/explain/sim</code></h3>
     <p>
@@ -192,8 +180,9 @@ npm start</code></pre>
       <a href="../demo/sim.html">simulation demos</a>.
     </p>
   </section>
+
   <footer class="colophon" aria-label="Colophon">
-    <p class="colophon-note">Set in Baskervville. Every figure on this page is live.</p>
+    <p class="colophon-note">Set in Baskervville. The plates are drawn live, line by line, as you read.</p>
     <nav class="colophon-links" aria-label="Project links">
       <a href="https://github.com/iBz-04/naz.js">GitHub</a>
       <span aria-hidden="true">&middot;</span>
