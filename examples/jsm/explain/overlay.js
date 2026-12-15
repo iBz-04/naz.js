@@ -67,9 +67,9 @@ export function labelSize( base = 20 ) {
 
 }
 
-export function font( size = labelSize(), weight = 500 ) {
+export function font( size = labelSize(), weight = 500, family = FONT_FAMILY, style = 'normal' ) {
 
-	return `${ weight } ${ size }px ${ FONT_FAMILY }`;
+	return `${ style } ${ weight } ${ size }px ${ family }`;
 
 }
 
@@ -82,12 +82,12 @@ export function font( size = labelSize(), weight = 500 ) {
  * @param {number} y
  * @param {Object} [o]
  */
-export function label( ctx, text, x, y, { color = palette().text, size = labelSize(), weight = 500, align = 'center', baseline = 'middle', halo = 3, haloColor = palette().paper, alpha = 1 } = {} ) {
+export function label( ctx, text, x, y, { color = palette().text, size = labelSize(), weight = 500, family = FONT_FAMILY, style = 'normal', align = 'center', baseline = 'middle', halo = 3, haloColor = palette().paper, alpha = 1 } = {} ) {
 
 	if ( alpha <= 0 ) return;
 	ctx.save();
 	ctx.globalAlpha *= alpha;
-	ctx.font = font( size, weight );
+	ctx.font = font( size, weight, family, style );
 	ctx.textAlign = align;
 	ctx.textBaseline = baseline;
 
