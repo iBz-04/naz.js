@@ -67,7 +67,6 @@ export * from './loaders/OBJLoader.js';
 export * from './loaders/PCDLoader.js';
 export * from './loaders/PDBLoader.js';
 export * from './loaders/PLYLoader.js';
-export * from './loaders/RGBELoader.js';
 export * from './loaders/STLLoader.js';
 export * from './loaders/SVGLoader.js';
 export * from './loaders/TTFLoader.js';
