@@ -10,7 +10,8 @@
  */
 
 import { BufferGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, LatheGeometry, Path, Shape, TorusGeometry, Vector2 } from 'naz.js';
-import { mergeGeometries, mergeVertices, toCreasedNormals } from 'naz.js/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'naz.js/addons/utils/BufferGeometryUtils.js';
+import { gearOutline } from './shapes.js';
 
 const DEG = Math.PI / 180;
 const TAU = Math.PI * 2;
@@ -31,7 +32,78 @@ export function finish( g, crease = 40 ) {
 	if ( g.attributes.normal ) g.deleteAttribute( 'normal' );
 	const welded = mergeVertices( g, 1e-3 );
 	g.dispose();
-	return toCreasedNormals( welded, crease * DEG );
+	const out = welded.toNonIndexed();
+	welded.dispose();
+	creaseNormals( out, Math.cos( crease * DEG ) );
+	out.userData.creased = true; // outlines follow these normals instead of smoothing the part again
+	return out;
+
+}
+
+/**
+ * Vertex normals for a triangle soup: each corner averages the faces around its vertex that
+ * lie within the crease angle of its own face, weighted by area so that the thin slivers a
+ * triangulated cap is full of cannot tilt the shading of the flat face they belong to.
+ */
+function creaseNormals( g, cosCrease ) {
+
+	const p = g.attributes.position.array, count = p.length / 9;
+	const face = new Float32Array( count * 3 ), unit = new Float32Array( count * 3 ), around = new Map();
+	for ( let f = 0; f < count; f ++ ) {
+
+		const o = f * 9;
+		const ax = p[ o + 3 ] - p[ o ], ay = p[ o + 4 ] - p[ o + 1 ], az = p[ o + 5 ] - p[ o + 2 ];
+		const bx = p[ o + 6 ] - p[ o ], by = p[ o + 7 ] - p[ o + 1 ], bz = p[ o + 8 ] - p[ o + 2 ];
+		const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, l = Math.hypot( nx, ny, nz );
+		face[ f * 3 ] = nx;
+		face[ f * 3 + 1 ] = ny;
+		face[ f * 3 + 2 ] = nz;
+		if ( l > 1e-12 ) {
+
+			unit[ f * 3 ] = nx / l;
+			unit[ f * 3 + 1 ] = ny / l;
+			unit[ f * 3 + 2 ] = nz / l;
+
+		}
+
+		for ( let c = 0; c < 3; c ++ ) {
+
+			const k = `${ Math.round( p[ o + c * 3 ] * 1e3 ) },${ Math.round( p[ o + c * 3 + 1 ] * 1e3 ) },${ Math.round( p[ o + c * 3 + 2 ] * 1e3 ) }`;
+			let corners = around.get( k );
+			if ( corners === undefined ) around.set( k, corners = [] );
+			corners.push( f * 3 + c );
+
+		}
+
+	}
+
+	const normal = new Float32Array( p.length );
+	for ( const corners of around.values() ) {
+
+		for ( const corner of corners ) {
+
+			const f = ( corner - corner % 3 ) / 3, ux = unit[ f * 3 ], uy = unit[ f * 3 + 1 ], uz = unit[ f * 3 + 2 ];
+			let x = 0, y = 0, z = 0;
+			for ( const other of corners ) {
+
+				const h = ( other - other % 3 ) / 3;
+				if ( ux * unit[ h * 3 ] + uy * unit[ h * 3 + 1 ] + uz * unit[ h * 3 + 2 ] < cosCrease ) continue;
+				x += face[ h * 3 ];
+				y += face[ h * 3 + 1 ];
+				z += face[ h * 3 + 2 ];
+
+			}
+
+			const l = Math.hypot( x, y, z );
+			normal[ corner * 3 ] = l > 0 ? x / l : ux;
+			normal[ corner * 3 + 1 ] = l > 0 ? y / l : uy;
+			normal[ corner * 3 + 2 ] = l > 0 ? z / l : uz;
+
+		}
+
+	}
+
+	g.setAttribute( 'normal', new Float32BufferAttribute( normal, 3 ) );
 
 }
 
@@ -114,6 +186,7 @@ function assemble( pieces, ink = [], seams = false ) {
 
 	const g = pieces.length === 1 ? pieces[ 0 ] : mergeGeometries( pieces );
 	if ( pieces.length > 1 ) for ( const p of pieces ) p.dispose();
+	g.userData.creased = true;
 	if ( ink.length > 0 ) g.userData.ink = new Float32Array( ink );
 	if ( seams ) g.userData.seams = true; // pieces laid face to face: the outline skips their joints
 	return g;
@@ -1038,5 +1111,105 @@ export function cylinderHeadGeometry( { bore = 86, tilt = 20 } = {} ) {
 	g.userData.valve = { x: vx, y: vy };
 	g.userData.cam = { x: cam[ 0 ], y: cam[ 1 ] };
 	return g;
+
+}
+
+// --- gears ---------------------------------------------------------------------
+
+/** A bore in the XY plane with a keyway cut into its top. */
+function keyedBore( radius, key ) {
+
+	const half = key / 2, a = Math.asin( half / radius ), depth = radius + key * 0.45;
+	const p = new Path();
+	p.moveTo( half, depth );
+	p.lineTo( half, radius * Math.cos( a ) );
+	p.absarc( 0, 0, radius, Math.PI / 2 - a, Math.PI / 2 + a - TAU, true );
+	p.lineTo( - half, depth );
+	p.closePath();
+	return p;
+
+}
+
+/**
+ * A machined involute spur gear in the XY plane: toothed rim, a thinner web (with lightening
+ * holes when there is room) and a hub with a keyed bore.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.teeth=20]
+ * @param {number} [o.module=1] - Pitch diameter divided by the number of teeth.
+ * @param {number} [o.thickness] - Face width; defaults to 3.2 modules.
+ * @param {number} [o.bore] - Bore radius; defaults to a size that suits the gear.
+ * @return {BufferGeometry} With `userData.gear` (pitch, base, tip and root radii) and `userData.bore`.
+ */
+export function spurGearGeometry( { teeth = 20, module: m = 1, thickness = 3.2 * m, bore } = {} ) {
+
+	const g = gearOutline( teeth, m, 10 );
+	if ( bore === undefined ) bore = Math.max( 1.1 * m, Math.min( g.rf * 0.3, 2.2 * m ) );
+	const key = bore * 0.5, hub = bore * 1.75, rim = g.rf - 1.5 * m;
+	const outline = () => {
+
+		const s = new Shape();
+		s.moveTo( g.pts[ 0 ], g.pts[ 1 ] );
+		for ( let i = 2; i < g.pts.length; i += 2 ) s.lineTo( g.pts[ i ], g.pts[ i + 1 ] );
+		s.closePath();
+		return s;
+
+	};
+
+	const pieces = [], c = 0.08 * m;
+	if ( rim - hub < 1.6 * m ) {
+
+		// too small for a web: a solid blank with a raised hub
+		const blank = outline();
+		blank.holes.push( keyedBore( bore, key ) );
+		pieces.push( extrude( blank, thickness, { chamfer: c } ) );
+
+	} else {
+
+		const ring = outline();
+		ring.holes.push( circlePath( 0, 0, rim ) );
+		pieces.push( extrude( ring, thickness, { chamfer: c } ) );
+
+		const web = new Shape();
+		web.absarc( 0, 0, rim, 0, TAU, false );
+		web.holes.push( circlePath( 0, 0, hub ) );
+		const holes = rim - hub > 3.2 * m ? ( teeth >= 28 ? 6 : 5 ) : 0, mid = ( rim + hub ) / 2, r = ( rim - hub ) * 0.3;
+		for ( let i = 0; i < holes; i ++ ) web.holes.push( circlePath( mid * Math.cos( i * TAU / holes ), mid * Math.sin( i * TAU / holes ), r ) );
+		pieces.push( extrude( web, thickness * 0.42, { curveSegments: 64 } ) );
+
+	}
+
+	const boss = new Shape();
+	boss.absarc( 0, 0, hub, 0, TAU, false );
+	boss.holes.push( keyedBore( bore, key ) );
+	pieces.push( extrude( boss, thickness * 1.3, { chamfer: c, curveSegments: 48 } ) );
+
+	const out = assemble( pieces );
+	out.userData.gear = { rp: g.rp, rb: g.rb, ra: g.ra, rf: g.rf };
+	out.userData.bore = bore;
+	return out;
+
+}
+
+/**
+ * A shaft along Z with a key standing on its top, to carry a gear made by `spurGearGeometry`.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.radius=2]
+ * @param {number} [o.length=12]
+ * @param {number} [o.keyLength=4] - Length of the key, centred on the origin.
+ * @return {BufferGeometry}
+ */
+export function keyedShaftGeometry( { radius = 2, length = 12, keyLength = 4 } = {} ) {
+
+	const h = length / 2, c = radius * 0.08, key = radius * 0.5;
+	const shaft = revolve( [[ 0, - h ], [ radius - c, - h ], [ radius, - h + c ], [ radius, h - c ], [ radius - c, h ], [ 0, h ]], 48 ).rotateX( Math.PI / 2 );
+	const k = new Shape();
+	k.moveTo( - key / 2 * 0.96, radius * 0.8 );
+	k.lineTo( key / 2 * 0.96, radius * 0.8 );
+	k.lineTo( key / 2 * 0.96, radius + key * 0.43 );
+	k.lineTo( - key / 2 * 0.96, radius + key * 0.43 );
+	k.closePath();
+	return assemble( [ shaft, extrude( k, keyLength ) ] );
 
 }
