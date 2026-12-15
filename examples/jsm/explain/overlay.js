@@ -14,7 +14,7 @@ import { smootherstep } from './math.js';
 // --- palette ---------------------------------------------------------------
 
 const DEFAULT_PALETTE = {
-	c0: '#E8B931', c1: '#E8743B', c2: '#2BB3A3', c3: '#2F6FB6', c4: '#D97AA5', c5: '#9B1B48',
+	c0: '#E8B931', c1: '#E8743B', c2: '#2BB3A3', c3: '#4A90D6', c4: '#D97AA5', c5: '#CC3F55',
 	ink: '#333333', text: '#444444', muted: '#999999', paper: '#F8F8F8'
 };
 
