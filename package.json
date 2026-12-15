@@ -17,6 +17,7 @@
     "./tsl": "./build/naz.tsl.js",
     "./explain": "./examples/jsm/explain/index.js",
     "./explain/sim": "./examples/jsm/explain/sim/index.js",
+    "./explain/sky": "./examples/jsm/explain/sky/index.js",
     "./explain.css": "./examples/jsm/explain/explain.css"
   },
   "sideEffects": [
