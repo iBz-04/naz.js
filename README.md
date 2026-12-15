@@ -23,8 +23,6 @@ npm install && npm run build
 npm start
 ```
 
-Then open http://localhost:8080/site/ for the documentation, or http://localhost:8080/demo/ and http://localhost:8080/demo/sim.html for the demos.
-
 ```js
 import { Scene, PerspectiveCamera, BoxGeometry } from 'naz.js';
 import { Figure, ArcBall, inkedMesh } from 'naz.js/explain';
@@ -49,4 +47,4 @@ import { FluidGrid, NBody, ParticleGas } from 'naz.js/explain/sim';
 
 ## Documentation
 
-[documentation site](site/index.html), [explanation layer](examples/jsm/explain/index.js), [simulation layer](examples/jsm/explain/sim/index.js), [figure demo](demo/index.html), [simulation demo](demo/sim.html), [running the tests](test/unit/README.md), [licence](LICENSE).
+[nazjs.site](https://nazjs.site/)
