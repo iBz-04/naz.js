@@ -254,12 +254,21 @@ void main() {
  */
 export function silhouette( geometry, { width = 1.2, color = 0x333333, opacity = 1, clippingPlanes = null } = {} ) {
 
-	// Hull needs smooth, shared normals or it splits open at hard edges.
-	const g = geometry.clone();
-	for ( const name of Object.keys( g.attributes ) ) if ( name !== 'position' ) g.deleteAttribute( name );
-	const smooth = mergeVertices( g, 1e-4 );
-	smooth.computeVertexNormals();
-	g.dispose();
+	let smooth = geometry;
+	if ( ! geometry.userData.creased ) {
+
+		// A raw primitive gets smooth, shared normals so the hull stays closed around it.
+		const g = geometry.clone();
+		for ( const name of Object.keys( g.attributes ) ) if ( name !== 'position' ) g.deleteAttribute( name );
+		smooth = mergeVertices( g, 1e-4 );
+		smooth.computeVertexNormals();
+		g.dispose();
+
+	}
+
+	// A part with crease normals is pushed out along them instead: each flat face moves as one
+	// piece, so its thin cap triangles cannot flip over and show through, and the hull opens
+	// only along hard edges, which the crease lines already ink.
 
 	const m = new ShaderMaterial( {
 		uniforms: UniformsUtils.merge( [ UniformsLib.common, {
