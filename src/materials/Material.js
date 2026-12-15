@@ -950,13 +950,6 @@ class Material extends EventDispatcher {
 		if ( json.iridescenceThicknessMinimum !== undefined ) this.iridescenceThicknessMinimum = json.iridescenceThicknessMinimum;
 		if ( json.iridescenceThicknessMaximum !== undefined ) this.iridescenceThicknessMaximum = json.iridescenceThicknessMaximum;
 
-		if ( json.iridescenceThicknessRange !== undefined ) { // @deprecated r187
-
-			this.iridescenceThicknessMinimum = json.iridescenceThicknessRange[ 0 ];
-			this.iridescenceThicknessMaximum = json.iridescenceThicknessRange[ 1 ];
-
-		}
-
 		if ( json.transmission !== undefined ) this.transmission = json.transmission;
 		if ( json.thickness !== undefined ) this.thickness = json.thickness;
 		if ( json.attenuationDistance !== undefined ) this.attenuationDistance = ( json.attenuationDistance === null ) ? Infinity : json.attenuationDistance;
