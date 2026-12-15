@@ -5,7 +5,7 @@
  * @module explain/materials
  */
 
-import { BackSide, Color, DoubleSide, EdgesGeometry, ShaderMaterial, UniformsLib, UniformsUtils, Vector2, Mesh } from 'naz.js';
+import { BackSide, Color, DoubleSide, FrontSide, EdgesGeometry, Float32BufferAttribute, ShaderMaterial, UniformsLib, UniformsUtils, Vector2, Mesh } from 'naz.js';
 import { LineSegments2 } from 'naz.js/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'naz.js/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'naz.js/addons/lines/LineMaterial.js';
@@ -45,9 +45,11 @@ void main() {
 	vec3 rgb;
 	if ( gl_FrontFacing ) {
 		// Light comes from the eye: surfaces facing the viewer are brightest, grazing ones darken.
-		// Computed in linear space; the sRGB encode below acts as the sqrt that keeps it soft.
+		// The falloff is applied to the displayed (gamma-encoded) value, which keeps colours
+		// saturated and the gradient across a curved part gentle.
 		float nz = abs( normalize( vNormalV ).z );
-		rgb = color * mix( 1.0, nz, strength );
+		float shade = 1.0 - strength * ( 1.0 - nz );
+		rgb = color * pow( shade, 2.2 );
 	} else {
 		// A back face is only visible through a clipping cut: draw it as the cut surface.
 		if ( capStyle == 0 ) discard;
@@ -77,14 +79,14 @@ export class HeadlightMaterial extends ShaderMaterial {
 	 * @param {Object} [o]
 	 * @param {Color|number|string} [o.color=0xcccccc]
 	 * @param {number} [o.opacity=1]
-	 * @param {number} [o.strength=0.5] - 0 = unlit flat colour, 1 = full n·v falloff.
+	 * @param {number} [o.strength=0.25] - 0 = unlit flat colour, 1 = full n·v falloff.
 	 * @param {'none'|'flat'|'hatch'} [o.cap='hatch']
 	 * @param {Color|number|string} [o.capColor] - Defaults to a lightened `color`.
 	 * @param {Color|number|string} [o.hatchColor] - Defaults to a darkened `color`.
 	 * @param {number} [o.hatchSpacing=8] - CSS px.
 	 * @param {Array<Plane>} [o.clippingPlanes]
 	 */
-	constructor( { color = 0xcccccc, opacity = 1, strength = 0.5, cap = 'hatch', capColor, hatchColor, hatchSpacing = 8, clippingPlanes = null } = {} ) {
+	constructor( { color = 0xcccccc, opacity = 1, strength = 0.25, cap = 'hatch', capColor, hatchColor, hatchSpacing = 8, clippingPlanes = null } = {} ) {
 
 		const c = new Color( color );
 		super( {
@@ -99,7 +101,7 @@ export class HeadlightMaterial extends ShaderMaterial {
 			},
 			vertexShader: headlightVertex,
 			fragmentShader: headlightFragment,
-			side: DoubleSide,
+			side: cap === 'none' ? FrontSide : DoubleSide,
 			transparent: opacity < 1,
 			premultipliedAlpha: true
 		} );
@@ -119,15 +121,49 @@ export class HeadlightMaterial extends ShaderMaterial {
 }
 
 /**
+ * A darker or lighter version of a colour, scaled in display space so the hue holds.
+ * Outlines drawn in a darker tint of their part read as ink without turning the figure black.
+ *
+ * @param {Color|number|string} color
+ * @param {number} [k=0.6] - Scale of the displayed value; below 1 darkens.
+ * @return {Color}
+ */
+export function tint( color, k = 0.6 ) {
+
+	const c = new Color( color ).convertLinearToSRGB();
+	c.r = Math.min( 1, c.r * k );
+	c.g = Math.min( 1, c.g * k );
+	c.b = Math.min( 1, c.b * k );
+	return c.convertSRGBToLinear();
+
+}
+
+/**
  * Constant-width ink lines along a geometry's hard edges (creases above `threshold` degrees).
  * Width is in CSS px and stays exact at any zoom or pixel ratio.
  *
  * @return {LineSegments2} Add it as a child of the mesh it outlines.
  */
-export function inkEdges( geometry, { threshold = 30, width = 1.5, color = 0x333333, opacity = 1 } = {} ) {
+export function inkEdges( geometry, { threshold = 30, width = 1.2, color = 0x333333, opacity = 1 } = {} ) {
 
 	const edges = new EdgesGeometry( geometry, threshold );
-	const g = new LineSegmentsGeometry().fromEdgesGeometry( edges );
+	const g = new LineSegmentsGeometry();
+	const extra = geometry.userData.ink; // segments a part adds where two of its surfaces meet without a crease
+	if ( geometry.userData.seams ) dropSeams( edges );
+	if ( extra && extra.length > 0 ) {
+
+		const a = edges.attributes.position.array;
+		const all = new Float32Array( a.length + extra.length );
+		all.set( a );
+		all.set( extra, a.length );
+		g.setPositions( all );
+
+	} else {
+
+		g.fromEdgesGeometry( edges );
+
+	}
+
 	edges.dispose();
 
 	const m = new LineMaterial( {
@@ -135,12 +171,42 @@ export function inkEdges( geometry, { threshold = 30, width = 1.5, color = 0x333
 		linewidth: width * getStage().pixelRatio, // LineMaterial widths are in render-target pixels
 		transparent: opacity < 1,
 		opacity,
-		worldUnits: false
+		worldUnits: false,
+		polygonOffset: true, // lines sit a hair in front of the surface they lie on
+		polygonOffsetFactor: - 1,
+		polygonOffsetUnits: - 2
 	} );
 
 	const lines = new LineSegments2( g, m );
 	lines.renderOrder = 1;
 	return lines;
+
+}
+
+/**
+ * A part built from solids laid face to face has an edge on both sides of every joint.
+ * Those doubled edges are seams inside one piece of metal, so they are removed.
+ */
+function dropSeams( edges ) {
+
+	const a = edges.attributes.position.array, seen = new Map(), q = ( v ) => Math.round( v * 100 );
+	const keyOf = ( i ) => {
+
+		const p = `${ q( a[ i ] ) },${ q( a[ i + 1 ] ) },${ q( a[ i + 2 ] ) }`, r = `${ q( a[ i + 3 ] ) },${ q( a[ i + 4 ] ) },${ q( a[ i + 5 ] ) }`;
+		return p < r ? p + '|' + r : r + '|' + p;
+
+	};
+
+	for ( let i = 0; i < a.length; i += 6 ) {
+
+		const k = keyOf( i );
+		seen.set( k, ( seen.get( k ) || 0 ) + 1 );
+
+	}
+
+	const kept = [];
+	for ( let i = 0; i < a.length; i += 6 ) if ( seen.get( keyOf( i ) ) === 1 ) for ( let j = 0; j < 6; j ++ ) kept.push( a[ i + j ] );
+	edges.setAttribute( 'position', new Float32BufferAttribute( kept, 3 ) );
 
 }
 
@@ -186,7 +252,7 @@ void main() {
  *
  * @return {Mesh} Add it as a child of the mesh it outlines.
  */
-export function silhouette( geometry, { width = 1.5, color = 0x333333, opacity = 1, clippingPlanes = null } = {} ) {
+export function silhouette( geometry, { width = 1.2, color = 0x333333, opacity = 1, clippingPlanes = null } = {} ) {
 
 	// Hull needs smooth, shared normals or it splits open at hard edges.
 	const g = geometry.clone();
@@ -221,11 +287,24 @@ export function silhouette( geometry, { width = 1.5, color = 0x333333, opacity =
 
 /**
  * Convenience: a shaded mesh with silhouette and crease outlines, the standard look for parts.
+ * The outline defaults to a darker tint of the fill.
  *
+ * @param {BufferGeometry} geometry
+ * @param {Object} [o]
+ * @param {Color|number|string} [o.color=0xcccccc]
+ * @param {Color|number|string} [o.line] - Outline colour; defaults to `tint( color, lineTint )`.
+ * @param {number} [o.lineTint=0.6]
+ * @param {number} [o.width=1.2] - Outline width, CSS px.
+ * @param {number} [o.threshold=30] - Crease angle in degrees above which an edge is inked.
+ * @param {number} [o.strength]
+ * @param {'none'|'flat'|'hatch'} [o.cap]
+ * @param {Array<Plane>} [o.clippingPlanes]
+ * @param {boolean} [o.silhouettes=true]
  * @return {Mesh}
  */
-export function inkedMesh( geometry, { color = 0xcccccc, line = 0x333333, width = 1.5, threshold = 30, strength, cap, clippingPlanes = null, silhouettes = true } = {} ) {
+export function inkedMesh( geometry, { color = 0xcccccc, line, lineTint = 0.6, width = 1.2, threshold = 30, strength, cap, clippingPlanes = null, silhouettes = true } = {} ) {
 
+	if ( line === undefined ) line = tint( color, lineTint );
 	const mesh = new Mesh( geometry, new HeadlightMaterial( { color, strength, cap, clippingPlanes } ) );
 	if ( silhouettes ) mesh.add( silhouette( geometry, { width, color: line, clippingPlanes } ) );
 	const edges = inkEdges( geometry, { threshold, width, color: line } );
@@ -237,6 +316,7 @@ export function inkedMesh( geometry, { color = 0xcccccc, line = 0x333333, width 
 	}
 
 	mesh.add( edges );
+	mesh.userData.ink = line;
 	return mesh;
 
 }
