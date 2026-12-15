@@ -3,7 +3,7 @@ import { Scene, PerspectiveCamera, SphereGeometry, BufferGeometry, Float32Buffer
 import { LineSegments2 } from 'naz.js/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'naz.js/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'naz.js/addons/lines/LineMaterial.js';
-import { Figure, Orbit, HeadlightMaterial, silhouette, getStage, palette, label, project, labelSize } from 'naz.js/explain';
+import { Figure, Orbit, HeadlightMaterial, silhouette, tint, getStage, palette, label, project, labelSize } from 'naz.js/explain';
 
 function graticule( r, step = 15 ) {
 
@@ -35,8 +35,8 @@ export function globeFigure( container ) {
 	const scene = new Scene();
 	const globe = new Group();
 	const sphereGeo = new SphereGeometry( 1, 96, 48 );
-	globe.add( new Mesh( sphereGeo, new HeadlightMaterial( { color: P.c3, strength: 0.6 } ) ) );
-	globe.add( silhouette( sphereGeo, { width: 1.5, color: P.ink } ) );
+	globe.add( new Mesh( sphereGeo, new HeadlightMaterial( { color: P.c3, strength: 0.4, cap: 'none' } ) ) );
+	globe.add( silhouette( sphereGeo, { color: tint( P.c3 ) } ) );
 
 	const lines = new LineSegments2(
 		new LineSegmentsGeometry().setPositions( graticule( 1.002 ).attributes.position.array ),
