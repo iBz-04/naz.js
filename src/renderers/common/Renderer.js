@@ -16,7 +16,6 @@ import QuadMesh from './QuadMesh.js';
 import RenderBundles from './RenderBundles.js';
 import NodeLibrary from './nodes/NodeLibrary.js';
 import Lighting from './Lighting.js';
-import XRManager from './XRManager.js';
 import InspectorBase from './InspectorBase.js';
 import CanvasTarget from './CanvasTarget.js';
 import { AttributeType } from './Constants.js';
@@ -143,7 +142,6 @@ class Renderer {
 	 * @property {?Function} [getFallback=null] - This callback function can be used to provide a fallback backend, if the primary backend can't be targeted.
 	 * @property {number} [outputBufferType=HalfFloatType] - Defines the type of output buffers. The default `HalfFloatType` is recommend for best
 	 * quality. To save memory and bandwidth, `UnsignedByteType` might be used. This will reduce rendering quality though.
-	 * @property {boolean} [multiview=false] - If set to `true`, the renderer will use multiview during WebXR rendering if supported.
 	 */
 
 	/**
@@ -175,8 +173,7 @@ class Renderer {
 			antialias = false,
 			samples = 0,
 			getFallback = null,
-			outputBufferType = HalfFloatType,
-			multiview = false
+			outputBufferType = HalfFloatType
 		} = parameters;
 
 		/**
@@ -838,19 +835,6 @@ class Renderer {
 		};
 
 		/**
-		 * XR configuration.
-		 * @typedef {Object} XRConfig
-		 * @property {boolean} enabled - Whether to globally enable XR or not.
-		 */
-
-		/**
-		 * The renderer's XR manager.
-		 *
-		 * @type {XRManager}
-		 */
-		this.xr = new XRManager( this, multiview );
-
-		/**
 		 * Debug configuration.
 		 * @typedef {Object} DebugConfig
 		 * @property {boolean} checkShaderErrors - Whether shader errors should be checked or not.
@@ -1081,7 +1065,6 @@ class Renderer {
 			// Match render()'s logic: use frameBufferTarget when needsFrameBufferTarget is true
 			const useFrameBufferTarget = this.needsFrameBufferTarget && this._renderTarget === null;
 			const outputRenderTarget = this._renderTarget || this._outputRenderTarget;
-			const useXRCamera = this.xr.isPresenting === true && this.isOutputTarget;
 			const renderTarget = useFrameBufferTarget ? this._getFrameBufferTarget() : outputRenderTarget;
 
 			const { activeMipmapLevel } = precompilationState;
@@ -1113,7 +1096,7 @@ class Renderer {
 
 			if ( scene.matrixWorldAutoUpdate === true ) scene.updateMatrixWorld();
 
-			camera = this._updateCamera( camera, useXRCamera );
+			camera = this._updateCamera( camera );
 
 			//
 
@@ -2087,7 +2070,6 @@ class Renderer {
 		const sceneRef = ( scene.isScene === true ) ? scene : _scene;
 
 		const outputRenderTarget = this._renderTarget || this._outputRenderTarget;
-		const useXRCamera = this.xr.isPresenting === true && this.isOutputTarget;
 
 		const activeCubeFace = this._activeCubeFace;
 		const activeMipmapLevel = this._activeMipmapLevel;
@@ -2157,7 +2139,7 @@ class Renderer {
 
 		if ( scene.matrixWorldAutoUpdate === true ) scene.updateMatrixWorld();
 
-		camera = this._updateCamera( camera, useXRCamera );
+		camera = this._updateCamera( camera );
 
 		//
 
@@ -2337,17 +2319,6 @@ class Renderer {
 
 	}
 
-	_setXRLayerSize( width, height ) {
-
-		// TODO: Find a better solution to resize the canvas when in XR.
-
-		this._canvasTarget._width = width;
-		this._canvasTarget._height = height;
-
-		this.setViewport( 0, 0, width, height );
-
-	}
-
 	/**
 	 * The output pass performs tone mapping and color space conversion.
 	 *
@@ -2394,14 +2365,11 @@ class Renderer {
 		// a clear operation clears the intermediate renderTarget texture, but should not update the screen canvas.
 
 		const currentAutoClear = this.autoClear;
-		const currentXR = this.xr.enabled;
 
 		this.autoClear = false;
-		this.xr.enabled = false;
 		this._renderOutputLayers( quad, renderTarget );
 
 		this.autoClear = currentAutoClear;
-		this.xr.enabled = currentXR;
 
 
 	}
@@ -2609,9 +2577,6 @@ class Renderer {
 	 */
 	setDrawingBufferSize( width, height, pixelRatio ) {
 
-		// Renderer can't be resized while presenting in XR.
-		if ( this.xr && this.xr.isPresenting ) return;
-
 		this._canvasTarget.setDrawingBufferSize( width, height, pixelRatio );
 
 	}
@@ -2624,9 +2589,6 @@ class Renderer {
 	 * @param {boolean} [updateStyle=true] - Whether to update the `style` attribute of the canvas or not.
 	 */
 	setSize( width, height, updateStyle = true ) {
-
-		// Renderer can't be resized while presenting in XR.
-		if ( this.xr && this.xr.isPresenting ) return;
 
 		this._canvasTarget.setSize( width, height, updateStyle );
 
@@ -3258,25 +3220,6 @@ class Renderer {
 	getCanvasTarget() {
 
 		return this._canvasTarget;
-
-	}
-
-	/**
-	 * Resets the renderer to the initial state before WebXR started.
-	 *
-	 * @private
-	 */
-	_resetXRState() {
-
-		this.backend.setXRTarget( null );
-		this.setOutputRenderTarget( null );
-		this.setRenderTarget( null );
-
-		for ( const canvasTarget of this._frameBufferTargets.keys() ) {
-
-			canvasTarget.dispose();
-
-		}
 
 	}
 
@@ -3929,73 +3872,65 @@ class Renderer {
 	 *
 	 * @private
 	 * @param {Camera} camera - The camera to update.
-	 * @param {boolean} useXRCamera - Whether the XR camera should be used when presenting.
-	 * @return {Camera} The returned camera might be different depending on whether XR is used or not.
+	 * @return {Camera} The updated camera.
 	 */
-	_updateCamera( camera, useXRCamera ) {
+	_updateCamera( camera ) {
 
-		const xr = this.xr;
-		const useXR = xr.enabled === true && xr.isPresenting === true && useXRCamera === true;
+		let projectionMatrixNeedsUpdate = false;
 
-		if ( useXR === false ) {
+		// reversed depth
 
-			let projectionMatrixNeedsUpdate = false;
+		if ( this.reversedDepthBuffer === true && camera.reversedDepth !== true ) {
 
-			// reversed depth
+			camera._reversedDepth = true;
 
-			if ( this.reversedDepthBuffer === true && camera.reversedDepth !== true ) {
+			if ( camera.isArrayCamera ) {
 
-				camera._reversedDepth = true;
+				for ( const subCamera of camera.cameras ) {
 
-				if ( camera.isArrayCamera ) {
-
-					for ( const subCamera of camera.cameras ) {
-
-						subCamera._reversedDepth = true;
-
-					}
+					subCamera._reversedDepth = true;
 
 				}
 
-				projectionMatrixNeedsUpdate = true;
-
 			}
 
-			// WebGPU/WebGL coordinate system
+			projectionMatrixNeedsUpdate = true;
 
-			const coordinateSystem = this.coordinateSystem;
+		}
 
-			if ( camera.coordinateSystem !== coordinateSystem ) {
+		// WebGPU/WebGL coordinate system
 
-				camera.coordinateSystem = coordinateSystem;
+		const coordinateSystem = this.coordinateSystem;
 
-				if ( camera.isArrayCamera ) {
+		if ( camera.coordinateSystem !== coordinateSystem ) {
 
-					for ( const subCamera of camera.cameras ) {
+			camera.coordinateSystem = coordinateSystem;
 
-						subCamera.coordinateSystem = coordinateSystem;
+			if ( camera.isArrayCamera ) {
 
-					}
+				for ( const subCamera of camera.cameras ) {
+
+					subCamera.coordinateSystem = coordinateSystem;
 
 				}
 
-				projectionMatrixNeedsUpdate = true;
-
 			}
 
-			// camera update
+			projectionMatrixNeedsUpdate = true;
 
-			if ( projectionMatrixNeedsUpdate === true ) {
+		}
 
-				camera.updateProjectionMatrix();
+		// camera update
 
-				if ( camera.isArrayCamera ) {
+		if ( projectionMatrixNeedsUpdate === true ) {
 
-					for ( const subCamera of camera.cameras ) {
+			camera.updateProjectionMatrix();
 
-						subCamera.updateProjectionMatrix();
+			if ( camera.isArrayCamera ) {
 
-					}
+				for ( const subCamera of camera.cameras ) {
+
+					subCamera.updateProjectionMatrix();
 
 				}
 
@@ -4004,15 +3939,6 @@ class Renderer {
 		}
 
 		if ( camera.parent === null && camera.matrixWorldAutoUpdate === true ) camera.updateMatrixWorld();
-
-		// handle XR
-
-		if ( useXR === true ) {
-
-			if ( xr.cameraAutoUpdate === true ) xr.updateCamera( camera );
-			camera = xr.getCamera(); // use XR camera for rendering
-
-		}
 
 		return camera;
 
@@ -4351,7 +4277,6 @@ class Renderer {
  *
  * @callback onAnimationCallback
  * @param {DOMHighResTimeStamp} time - A timestamp indicating the end time of the previous frame's rendering.
- * @param {XRFrame} [frame] - A reference to the current XR frame. Only relevant when using XR rendering.
  */
 
 export default Renderer;

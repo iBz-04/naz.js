@@ -156,12 +156,7 @@ class RenderPipeline {
 
 		//
 
-		const currentXR = renderer.xr.enabled;
-		renderer.xr.enabled = false;
-
 		this._quadMesh.render( renderer );
-
-		renderer.xr.enabled = currentXR;
 
 		//
 

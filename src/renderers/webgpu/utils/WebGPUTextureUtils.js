@@ -306,13 +306,6 @@ class WebGPUTextureUtils {
 
 		if ( textureData.initialized ) {
 
-			// Skip creation for external XR textures - they are already set up
-			if ( textureData.externalTexture === true ) {
-
-				return;
-
-			}
-
 			throw new Error( 'NAZ.WebGPUTextureUtils: Texture already initialized.' );
 
 		}
@@ -483,7 +476,7 @@ class WebGPUTextureUtils {
 		const backend = this.backend;
 		const textureData = backend.get( texture );
 
-		if ( textureData.texture !== undefined && isDefaultTexture === false && texture.isExternalTexture !== true && textureData.externalTexture !== true ) textureData.texture.destroy();
+		if ( textureData.texture !== undefined && isDefaultTexture === false && texture.isExternalTexture !== true ) textureData.texture.destroy();
 
 		if ( textureData.msaaTexture !== undefined ) textureData.msaaTexture.destroy();
 

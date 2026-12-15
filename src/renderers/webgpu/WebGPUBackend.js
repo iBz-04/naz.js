@@ -28,7 +28,6 @@ import GPURenderPassDepthStencilAttachment from './descriptors/GPURenderPassDept
 import GPURenderPassDescriptor from './descriptors/GPURenderPassDescriptor.js';
 import GPURenderPassTimestampWrites from './descriptors/GPURenderPassTimestampWrites.js';
 import GPUTexelCopyTextureInfo from './descriptors/GPUTexelCopyTextureInfo.js';
-import GPUTextureDescriptor from './descriptors/GPUTextureDescriptor.js';
 import GPUTextureViewDescriptor from './descriptors/GPUTextureViewDescriptor.js';
 import GPUExtent3D from './descriptors/GPUExtent3D.js';
 
@@ -41,7 +40,6 @@ const _querySetDescriptor = new GPUQuerySetDescriptor();
 const _shaderModuleDescriptor = new GPUShaderModuleDescriptor();
 const _texelCopyTextureInfoSrc = new GPUTexelCopyTextureInfo();
 const _texelCopyTextureInfoDst = new GPUTexelCopyTextureInfo();
-const _textureDescriptor = new GPUTextureDescriptor();
 const _viewDescriptor = new GPUTextureViewDescriptor();
 const _extent3D = new GPUExtent3D();
 
@@ -212,8 +210,7 @@ class WebGPUBackend extends Backend {
 
 			const adapterOptions = {
 				powerPreference: parameters.powerPreference,
-				featureLevel: 'compatibility',
-				xrCompatible: renderer.xr.enabled
+				featureLevel: 'compatibility'
 			};
 
 			const adapter = ( typeof navigator !== 'undefined' ) ? await navigator.gpu.requestAdapter( adapterOptions ) : null;
@@ -292,39 +289,6 @@ class WebGPUBackend extends Backend {
 		};
 
 		this.device = device;
-
-	}
-
-	/**
-	 * Registers external GPU textures from `XRGPUBinding` for use in rendering.
-	 *
-	 * @param {RenderTarget} renderTarget - The render target to register the textures for.
-	 * @param {GPUTexture} colorTexture - The shared XR color GPUTexture.
-	 * @param {?Array<Object>} [viewDescriptors=null] - Optional view descriptors, one per XR view. Used for both the color and depth textures.
-	 * @param {?GPUTexture} [depthTexture=null] - Optional shared XR depth-stencil GPUTexture.
-	 */
-	setXRRenderTargetTextures( renderTarget, colorTexture, viewDescriptors = null, depthTexture = null ) {
-
-		// Update the external XR texture without replacing the cached MSAA attachments.
-		const textureData = this.get( renderTarget.texture );
-
-		textureData.texture = colorTexture;
-		textureData.format = colorTexture.format;
-		textureData.externalTexture = true;
-		textureData.xrViewDescriptors = viewDescriptors;
-		textureData.initialized = true;
-
-		if ( depthTexture !== null && renderTarget.depthTexture !== null ) {
-
-			const depthTextureData = this.get( renderTarget.depthTexture );
-
-			depthTextureData.xrDepthTexture = depthTexture;
-			depthTextureData.xrViewDescriptors = viewDescriptors;
-			depthTextureData.externalTexture = true;
-			depthTextureData.format = depthTexture.format;
-			depthTextureData.initialized = true;
-
-		}
 
 	}
 
@@ -516,157 +480,6 @@ class WebGPUBackend extends Backend {
 	}
 
 	/**
-	 * Returns whether the current render context references external textures.
-	 *
-	 * External textures can change every frame, so their descriptors must not be cached.
-	 *
-	 * @private
-	 * @param {RenderContext} renderContext - The render context.
-	 * @return {boolean} Whether the render context uses external textures.
-	 */
-	_hasExternalTexture( renderContext ) {
-
-		const textures = renderContext.textures;
-
-		if ( textures === null ) return false;
-
-		for ( let i = 0; i < textures.length; i ++ ) {
-
-			if ( this.get( textures[ i ] ).externalTexture === true ) return true;
-
-		}
-
-		return false;
-
-	}
-
-	/**
-	 * Returns multisampled color textures for an external render target.
-	 *
-	 * @private
-	 * @param {RenderContext} renderContext - The render context.
-	 * @param {Object} textureData - The backend data for the external texture.
-	 * @param {number} count - The number of textures to create.
-	 * @return {?Array<GPUTexture>} The multisampled textures.
-	 */
-	_getExternalMSAATextures( renderContext, textureData, count ) {
-
-		const samples = this.utils.getSampleCount( renderContext.sampleCount );
-
-		if ( samples === 1 ) {
-
-			if ( textureData.msaaTextures !== undefined ) {
-
-				for ( const texture of textureData.msaaTextures ) texture.destroy();
-
-				textureData.msaaTextures = undefined;
-
-			}
-
-			return null;
-
-		}
-
-		const renderTarget = renderContext.renderTarget;
-		const width = renderTarget.width;
-		const height = renderTarget.height;
-		const format = textureData.format;
-
-		if ( textureData.msaaTextures === undefined ||
-			textureData.msaaTextures.length !== count ||
-			textureData.msaaWidth !== width ||
-			textureData.msaaHeight !== height ||
-			textureData.msaaSamples !== samples ||
-			textureData.msaaFormat !== format ) {
-
-			if ( textureData.msaaTextures !== undefined ) {
-
-				for ( const texture of textureData.msaaTextures ) texture.destroy();
-
-			}
-
-			_textureDescriptor.size.width = width;
-			_textureDescriptor.size.height = height;
-			_textureDescriptor.sampleCount = samples;
-			_textureDescriptor.format = format;
-			// Layered rendering can resume after a framebuffer copy,
-			// so these attachments must support loading.
-			_textureDescriptor.usage = GPUTextureUsage.RENDER_ATTACHMENT;
-
-			textureData.msaaTextures = [];
-
-			for ( let i = 0; i < count; i ++ ) {
-
-				_textureDescriptor.label = renderTarget.texture.name + '-msaa-' + i;
-				textureData.msaaTextures.push( this.device.createTexture( _textureDescriptor ) );
-
-			}
-
-			_textureDescriptor.reset();
-
-			textureData.msaaWidth = width;
-			textureData.msaaHeight = height;
-			textureData.msaaSamples = samples;
-			textureData.msaaFormat = format;
-
-		}
-
-		return textureData.msaaTextures;
-
-	}
-
-	/**
-	 * Creates attachment views for an external texture render target.
-	 *
-	 * @private
-	 * @param {RenderContext} renderContext - The render context.
-	 * @param {Object} textureData - The backend data for the texture.
-	 * @return {Array<Object>} The attachment view descriptors.
-	 */
-	_createExternalTextureViews( renderContext, textureData ) {
-
-		const textureViews = [];
-		const camera = renderContext.camera;
-		const viewDescriptors = textureData.xrViewDescriptors;
-		const viewCount = Math.max( viewDescriptors?.length || 0, renderContext.activeCubeFace + 1, 1 );
-		const msaaTextures = this._getExternalMSAATextures( renderContext, textureData, viewCount );
-
-		if ( viewDescriptors && camera !== null && camera.isArrayCamera === true ) {
-
-			for ( let i = 0; i < viewDescriptors.length; i ++ ) {
-
-				const textureView = textureData.texture.createView( viewDescriptors[ i ] );
-
-				textureViews.push( {
-					view: msaaTextures !== null ? msaaTextures[ i ].createView() : textureView,
-					resolveTarget: msaaTextures !== null && renderContext.renderTarget.resolveColorBuffer === true ? textureView : undefined,
-					depthSlice: undefined
-				} );
-
-			}
-
-		} else {
-
-			const layer = renderContext.activeCubeFace;
-			const textureView = textureData.texture.createView( {
-				dimension: GPUTextureViewDimension.TwoD,
-				baseArrayLayer: layer,
-				arrayLayerCount: 1
-			} );
-
-			textureViews.push( {
-				view: msaaTextures !== null ? msaaTextures[ layer ].createView() : textureView,
-				resolveTarget: msaaTextures !== null && renderContext.renderTarget.resolveColorBuffer === true ? textureView : undefined,
-				depthSlice: undefined
-			} );
-
-		}
-
-		return textureViews;
-
-	}
-
-	/**
 	 * Returns the render pass descriptor for the given render context.
 	 *
 	 * @private
@@ -678,15 +491,13 @@ class WebGPUBackend extends Backend {
 
 		const renderTarget = renderContext.renderTarget;
 		const renderTargetData = this.get( renderTarget );
-		const hasExternalTexture = this._hasExternalTexture( renderContext );
 
 		let descriptors = renderTargetData.descriptors;
 
 		if ( descriptors === undefined ||
 			renderTargetData.width !== renderTarget.width ||
 			renderTargetData.height !== renderTarget.height ||
-			renderTargetData.samples !== renderTarget.samples ||
-			hasExternalTexture
+			renderTargetData.samples !== renderTarget.samples
 		) {
 
 			descriptors = {};
@@ -698,7 +509,7 @@ class WebGPUBackend extends Backend {
 		const cacheKey = renderContext.getCacheKey();
 		let descriptorBase = descriptors[ cacheKey ];
 
-		if ( descriptorBase === undefined || hasExternalTexture ) {
+		if ( descriptorBase === undefined ) {
 
 			const textures = renderContext.textures;
 			const textureViews = [];
@@ -710,13 +521,6 @@ class WebGPUBackend extends Backend {
 			for ( let i = 0; i < textures.length; i ++ ) {
 
 				const textureData = this.get( textures[ i ] );
-
-				if ( textureData.externalTexture === true ) {
-
-					textureViews.push( ...this._createExternalTextureViews( renderContext, textureData ) );
-					continue;
-
-				}
 
 				_viewDescriptor.label = `colorAttachment_${ i }`;
 				_viewDescriptor.baseMipLevel = renderContext.activeMipmapLevel;
@@ -829,16 +633,8 @@ class WebGPUBackend extends Backend {
 
 				const depthStencilAttachment = new GPURenderPassDepthStencilAttachment();
 
-				if ( depthTextureData.xrDepthTexture ) {
-
-					depthStencilAttachment.view = depthTextureData.xrDepthTexture.createView( depthTextureData.xrViewDescriptors[ renderContext.activeCubeFace ] );
-
-				} else {
-
-					const msaaDepthTexture = depthTextureData.msaaTextures?.[ renderContext.activeCubeFace ];
-					depthStencilAttachment.view = msaaDepthTexture !== undefined ? msaaDepthTexture.createView() : depthTextureData.texture.createView( _viewDescriptor );
-
-				}
+				const msaaDepthTexture = depthTextureData.msaaTextures?.[ renderContext.activeCubeFace ];
+				depthStencilAttachment.view = msaaDepthTexture !== undefined ? msaaDepthTexture.createView() : depthTextureData.texture.createView( _viewDescriptor );
 
 				descriptorBase.depthStencilAttachment = depthStencilAttachment;
 
@@ -968,9 +764,6 @@ class WebGPUBackend extends Backend {
 		const discardDepth = renderContext.sampleCount > 1 && renderTarget?.storeMultisampledDepthBuffer === false;
 		const discardStencil = renderContext.sampleCount > 1 && renderTarget?.storeMultisampledStencilBuffer === false;
 
-		// A fullscreen pass overwrites the external texture, so its previous contents do not need to be loaded.
-		const clearExternalColor = renderContext.fullscreenPass === true && this._hasExternalTexture( renderContext );
-
 		if ( renderContext.textures !== null ) {
 
 			const colorAttachments = descriptor.colorAttachments;
@@ -979,7 +772,7 @@ class WebGPUBackend extends Backend {
 
 				const colorAttachment = colorAttachments[ i ];
 
-				if ( renderContext.clearColor || discardColor || clearExternalColor ) {
+				if ( renderContext.clearColor || discardColor ) {
 
 					const clearColor = renderContext.mrt ? renderContext.mrt.getClearColor( renderContext.textures[ i ].name ) : null;
 
@@ -1110,16 +903,8 @@ class WebGPUBackend extends Backend {
 
 			const depthTextureData = this.get( renderContext.depthTexture );
 			const depthTextureGPU = depthTextureData.texture;
-			let hasExternalDepth = false;
 
-			if ( depthTextureData.xrDepthTexture ) {
-
-				hasExternalDepth = true;
-				if ( depthTextureData.viewCache ) depthTextureData.viewCache.length = 0;
-
-			}
-
-			if ( hasExternalDepth === true || ! renderContextData.layerDescriptors || renderContextData.layerDescriptors.length !== cameras.length || renderContextData.layerDepthTexture !== depthTextureGPU ) {
+			if ( ! renderContextData.layerDescriptors || renderContextData.layerDescriptors.length !== cameras.length || renderContextData.layerDepthTexture !== depthTextureGPU ) {
 
 				this._createArrayCameraLayerDescriptors( renderContext, renderContextData, descriptor, cameras );
 				renderContextData.layerDepthTexture = depthTextureGPU;
@@ -1298,31 +1083,23 @@ class WebGPUBackend extends Backend {
 
 				if ( ! depthTextureData.viewCache[ layerIndex ] ) {
 
-					if ( depthTextureData.xrDepthTexture ) {
+					const msaaTexture = depthTextureData.msaaTextures?.[ layerIndex ];
 
-						depthTextureData.viewCache[ layerIndex ] = depthTextureData.xrDepthTexture.createView( depthTextureData.xrViewDescriptors[ layerIndex ] );
+					if ( msaaTexture !== undefined ) {
+
+						depthTextureData.viewCache[ layerIndex ] = msaaTexture.createView();
 
 					} else {
 
-						const msaaTexture = depthTextureData.msaaTextures?.[ layerIndex ];
+						_viewDescriptor.dimension = GPUTextureViewDimension.TwoD;
+						_viewDescriptor.baseArrayLayer = i;
+						_viewDescriptor.arrayLayerCount = 1;
 
-						if ( msaaTexture !== undefined ) {
-
-							depthTextureData.viewCache[ layerIndex ] = msaaTexture.createView();
-
-						} else {
-
-							_viewDescriptor.dimension = GPUTextureViewDimension.TwoD;
-							_viewDescriptor.baseArrayLayer = i;
-							_viewDescriptor.arrayLayerCount = 1;
-
-							depthTextureData.viewCache[ layerIndex ] = depthTextureData.texture.createView( _viewDescriptor );
-
-						}
-
-						_viewDescriptor.reset();
+						depthTextureData.viewCache[ layerIndex ] = depthTextureData.texture.createView( _viewDescriptor );
 
 					}
+
+					_viewDescriptor.reset();
 
 				}
 

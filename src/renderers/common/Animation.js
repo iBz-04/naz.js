@@ -40,7 +40,7 @@ class Animation {
 		 * A reference to the context from `requestAnimationFrame()` can
 		 * be called (usually `window`).
 		 *
-		 * @type {?(Window|XRSession)}
+		 * @type {?Window}
 		 */
 		this._context = typeof self !== 'undefined' ? self : null;
 
@@ -70,7 +70,7 @@ class Animation {
 
 		if ( this._requestId !== null ) return;
 
-		const update = ( time, xrFrame ) => {
+		const update = ( time ) => {
 
 			this._requestId = this._context.requestAnimationFrame( update );
 
@@ -82,7 +82,7 @@ class Animation {
 
 			if ( this._animationLoop !== null ) {
 
-				this._animationLoop( time, xrFrame );
+				this._animationLoop( time );
 
 			}
 
@@ -149,28 +149,6 @@ class Animation {
 	setAnimationLoop( callback ) {
 
 		this._animationLoop = callback;
-
-	}
-
-	/**
-	 * Returns the animation context.
-	 *
-	 * @return {Window|XRSession} The animation context.
-	 */
-	getContext() {
-
-		return this._context;
-
-	}
-
-	/**
-	 * Defines the context in which `requestAnimationFrame()` is executed.
-	 *
-	 * @param {Window|XRSession} context - The context to set.
-	 */
-	setContext( context ) {
-
-		this._context = context;
 
 	}
 

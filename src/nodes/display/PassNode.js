@@ -886,25 +886,9 @@ class PassNode extends Node {
 		const { renderer } = frame;
 		const { scene } = this;
 
-		let camera;
+		const camera = this.camera;
 
-		const outputRenderTarget = renderer.getOutputRenderTarget();
-
-		if ( outputRenderTarget && outputRenderTarget.isXRRenderTarget === true ) {
-
-			camera = renderer.xr.getCamera();
-
-			renderer.xr.updateCamera( camera );
-
-			_size.set( outputRenderTarget.width, outputRenderTarget.height );
-
-		} else {
-
-			camera = this.camera;
-
-			renderer.getDrawingBufferSize( _size );
-
-		}
+		renderer.getDrawingBufferSize( _size );
 
 		this.setSize( _size.width, _size.height );
 

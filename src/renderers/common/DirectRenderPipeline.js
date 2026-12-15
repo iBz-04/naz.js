@@ -87,12 +87,7 @@ class DirectRenderPipeline extends RenderPipeline {
 		const backgroundNode = this._getBackgroundNode( scene );
 		const currentBackgroundNode = backgroundNode !== null ? scene.backgroundNode : null;
 		const currentContextNode = renderer.contextNode;
-		const outputRenderTarget = renderer.getOutputRenderTarget();
-		const useDirectXRRenderTarget = outputRenderTarget !== null && renderer.xr.isPresenting === true &&
-			renderer.backend.isWebGPUBackend === true && renderer.isOutputTarget === true;
 
-		let samples;
-		let depthBuffer;
 		let toneMapping;
 		let outputColorSpace;
 		let dithering;
@@ -100,16 +95,6 @@ class DirectRenderPipeline extends RenderPipeline {
 		if ( backgroundNode !== null ) scene.backgroundNode = backgroundNode;
 
 		renderer.contextNode = this._contextNode;
-
-		if ( useDirectXRRenderTarget ) {
-
-			samples = outputRenderTarget.samples;
-			depthBuffer = outputRenderTarget.depthBuffer;
-
-			outputRenderTarget.samples = outputRenderTarget._autoAllocateDepthBuffer === false ? 0 : renderer.samples;
-			outputRenderTarget.depthBuffer = true;
-
-		}
 
 		try {
 
@@ -123,12 +108,6 @@ class DirectRenderPipeline extends RenderPipeline {
 			renderer.outputColorSpace = ColorManagement.workingColorSpace;
 			renderer.dithering = false;
 
-			if ( renderer.xr.enabled ) {
-
-				renderer.xr.renderLayers();
-
-			}
-
 			renderer.render( scene, camera );
 
 		} finally {
@@ -140,13 +119,6 @@ class DirectRenderPipeline extends RenderPipeline {
 			if ( backgroundNode !== null && scene.backgroundNode === backgroundNode ) scene.backgroundNode = currentBackgroundNode;
 
 			if ( renderer.contextNode === this._contextNode ) renderer.contextNode = currentContextNode;
-
-			if ( useDirectXRRenderTarget ) {
-
-				outputRenderTarget.samples = samples;
-				outputRenderTarget.depthBuffer = depthBuffer;
-
-			}
 
 			for ( const callback of this._contextData.onAfterPipelineCallbacks ) callback();
 
@@ -165,10 +137,6 @@ class DirectRenderPipeline extends RenderPipeline {
 	_getBackgroundNode( scene ) {
 
 		if ( scene.isScene !== true || scene.backgroundNode != null || scene.background?.isColor !== true ) return null;
-
-		const environmentBlendMode = this.renderer.xr.getEnvironmentBlendMode();
-
-		if ( environmentBlendMode === 'additive' || environmentBlendMode === 'alpha-blend' ) return null;
 
 		let backgroundNode = this._backgroundNodes.get( scene.background );
 
