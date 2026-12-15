@@ -49,7 +49,6 @@ import { WebGLState } from './webgl/WebGLState.js';
 import { WebGLTextures } from './webgl/WebGLTextures.js';
 import { WebGLUniforms } from './webgl/WebGLUniforms.js';
 import { WebGLUtils } from './webgl/WebGLUtils.js';
-import { WebXRManager } from './webxr/WebXRManager.js';
 import { WebGLMaterials } from './webgl/WebGLMaterials.js';
 import { WebGLUniformsGroups } from './webgl/WebGLUniformsGroups.js';
 import { createCanvasElement, probeAsync, error, warn, log } from '../utils.js';
@@ -272,7 +271,7 @@ class WebGLRenderer {
 		/**
 		 * The tone mapping technique of the renderer.
 		 *
-		 * Tone mapping is only applied when rendering to the screen or into an XR render target.
+		 * Tone mapping is only applied when rendering to the screen.
 		 * When a custom render target is set, the output is not tone mapped.
 		 *
 		 * @type {(NoToneMapping|LinearToneMapping|ReinhardToneMapping|CineonToneMapping|ACESFilmicToneMapping|CustomToneMapping|AgXToneMapping|NeutralToneMapping)}
@@ -361,8 +360,6 @@ class WebGLRenderer {
 		const _vector4 = new Vector4();
 
 		const _emptyScene = { background: null, fog: null, environment: null, overrideMaterial: null, isScene: true };
-
-		let _renderBackground = false;
 
 		function getTargetPixelRatio() {
 
@@ -573,17 +570,6 @@ class WebGLRenderer {
 
 		}
 
-		// xr
-
-		const xr = new WebXRManager( _this, _gl );
-
-		/**
-		 * A reference to the XR manager.
-		 *
-		 * @type {WebXRManager}
-		 */
-		this.xr = xr;
-
 		/**
 		 * Returns the rendering context.
 		 *
@@ -674,13 +660,6 @@ class WebGLRenderer {
 		 * @param {boolean} [updateStyle=true] - Whether to update the `style` attribute of the canvas or not.
 		 */
 		this.setSize = function ( width, height, updateStyle = true ) {
-
-			if ( xr.isPresenting ) {
-
-				warn( 'WebGLRenderer: Can\'t change size while VR device is presenting.' );
-				return;
-
-			}
 
 			_width = width;
 			_height = height;
@@ -1113,11 +1092,6 @@ class WebGLRenderer {
 			bindingStates.dispose();
 			uniformsGroups.dispose();
 			programCache.dispose();
-
-			xr.dispose();
-
-			xr.removeEventListener( 'sessionstart', onXRSessionStart );
-			xr.removeEventListener( 'sessionend', onXRSessionEnd );
 
 			animation.stop();
 
@@ -1597,18 +1571,6 @@ class WebGLRenderer {
 
 		}
 
-		function onXRSessionStart() {
-
-			animation.stop();
-
-		}
-
-		function onXRSessionEnd() {
-
-			animation.start();
-
-		}
-
 		const animation = new WebGLAnimation();
 		animation.setAnimationLoop( onAnimationFrame );
 
@@ -1624,14 +1586,10 @@ class WebGLRenderer {
 		this.setAnimationLoop = function ( callback ) {
 
 			onAnimationFrameCallback = callback;
-			xr.setAnimationLoop( callback );
 
 			( callback === null ) ? animation.stop() : animation.start();
 
 		};
-
-		xr.addEventListener( 'sessionstart', onXRSessionStart );
-		xr.addEventListener( 'sessionend', onXRSessionEnd );
 
 		// Rendering
 
@@ -1669,9 +1627,7 @@ class WebGLRenderer {
 
 			// use internal render target for HalfFloatType color buffer (only when tone mapping is enabled)
 
-			const isXRPresenting = xr.enabled === true && xr.isPresenting === true;
-
-			const useOutput = output !== null && ( _currentRenderTarget === null || isXRPresenting ) && output.begin( _this, _currentRenderTarget );
+			const useOutput = output !== null && _currentRenderTarget === null && output.begin( _this );
 
 			// update scene graph
 
@@ -1680,14 +1636,6 @@ class WebGLRenderer {
 			// update camera matrices and frustum
 
 			if ( camera.parent === null && camera.matrixWorldAutoUpdate === true ) camera.updateMatrixWorld();
-
-			if ( xr.enabled === true && xr.isPresenting === true && ( output === null || output.isCompositing() === false ) ) {
-
-				if ( xr.cameraAutoUpdate === true ) xr.updateCamera( camera );
-
-				camera = xr.getCamera(); // use XR camera for rendering
-
-			}
 
 			//
 			if ( scene.isScene === true ) scene.onBeforeRender( _this, scene, camera, _currentRenderTarget );
@@ -1720,18 +1668,6 @@ class WebGLRenderer {
 
 			this.info.render.frame ++; // increment before projectObject(), see #35099
 
-			if ( xr.enabled === true && xr.isPresenting === true ) {
-
-				const depthSensingMesh = _this.xr.getDepthSensingMesh();
-
-				if ( depthSensingMesh !== null ) {
-
-					projectObject( depthSensingMesh, camera, - Infinity, _this.sortObjects );
-
-				}
-
-			}
-
 			projectObject( scene, camera, 0, _this.sortObjects );
 
 			currentRenderList.finish();
@@ -1743,12 +1679,7 @@ class WebGLRenderer {
 
 			}
 
-			_renderBackground = xr.enabled === false || xr.isPresenting === false || xr.hasDepthSensing() === false;
-			if ( _renderBackground ) {
-
-				background.addToRenderList( currentRenderList, scene );
-
-			}
+			background.addToRenderList( currentRenderList, scene );
 
 			//
 
@@ -1791,7 +1722,7 @@ class WebGLRenderer {
 
 					}
 
-					if ( _renderBackground ) background.render( scene );
+					background.render( scene );
 
 					for ( let i = 0, l = cameras.length; i < l; i ++ ) {
 
@@ -1805,7 +1736,7 @@ class WebGLRenderer {
 
 					if ( transmissiveObjects.length > 0 ) renderTransmissionPass( opaqueObjects, transmissiveObjects, scene, camera );
 
-					if ( _renderBackground ) background.render( scene );
+					background.render( scene );
 
 					renderScene( currentRenderList, scene, camera );
 
@@ -2081,7 +2012,7 @@ class WebGLRenderer {
 
 			_this.clear();
 
-			if ( _renderBackground ) background.render( scene );
+			background.render( scene );
 
 			// Turn off the features which can affect the frag color for opaque objects pass.
 			// Otherwise they are applied twice in opaque objects pass and transmission objects pass.
@@ -2412,7 +2343,7 @@ class WebGLRenderer {
 
 			const fog = scene.fog;
 			const environment = ( material.isMeshStandardMaterial || material.isMeshLambertMaterial || material.isMeshPhongMaterial ) ? scene.environment : null;
-			const colorSpace = ( _currentRenderTarget === null ) ? _this.outputColorSpace : ( _currentRenderTarget.isXRRenderTarget === true ? _currentRenderTarget.texture.colorSpace : ColorManagement.workingColorSpace );
+			const colorSpace = ( _currentRenderTarget === null ) ? _this.outputColorSpace : ColorManagement.workingColorSpace;
 			const usePMREM = material.isMeshStandardMaterial || ( material.isMeshLambertMaterial && ! material.envMap ) || ( material.isMeshPhongMaterial && ! material.envMap );
 			const envMap = environments.get( material.envMap || environment, usePMREM );
 			const vertexAlphas = material.vertexColors === true && !! geometry.attributes.color && geometry.attributes.color.itemSize === 4;
@@ -2425,7 +2356,7 @@ class WebGLRenderer {
 
 			if ( material.toneMapped ) {
 
-				if ( _currentRenderTarget === null || _currentRenderTarget.isXRRenderTarget === true ) {
+				if ( _currentRenderTarget === null ) {
 
 					toneMapping = _this.toneMapping;
 
@@ -2931,34 +2862,6 @@ class WebGLRenderer {
 
 		};
 
-		this.setRenderTargetTextures = function ( renderTarget, colorTexture, depthTexture ) {
-
-			const renderTargetProperties = properties.get( renderTarget );
-
-			renderTargetProperties.__autoAllocateDepthBuffer = renderTarget.resolveDepthBuffer === false;
-			if ( renderTargetProperties.__autoAllocateDepthBuffer === false ) {
-
-				// The multisample_render_to_texture extension doesn't work properly if there
-				// are midframe flushes and an external depth buffer. Disable use of the extension.
-				renderTargetProperties.__useRenderToTexture = false;
-
-			}
-
-			properties.get( renderTarget.texture ).__webglTexture = colorTexture;
-			properties.get( renderTarget.depthTexture ).__webglTexture = renderTargetProperties.__autoAllocateDepthBuffer ? undefined : depthTexture;
-
-			renderTargetProperties.__hasExternalTextures = true;
-
-		};
-
-		this.setRenderTargetFramebuffer = function ( renderTarget, defaultFramebuffer ) {
-
-			const renderTargetProperties = properties.get( renderTarget );
-			renderTargetProperties.__webglFramebuffer = defaultFramebuffer;
-			renderTargetProperties.__useDefaultFramebuffer = defaultFramebuffer === undefined;
-
-		};
-
 		/**
 		 * Sets the active rendertarget.
 		 *
@@ -2982,32 +2885,9 @@ class WebGLRenderer {
 
 				const renderTargetProperties = properties.get( renderTarget );
 
-				if ( renderTargetProperties.__useDefaultFramebuffer !== undefined ) {
-
-					// Externally-managed framebuffer (e.g. XR)
-					// Bind to the stored framebuffer (may be null for default, or a WebGLFramebuffer)
-					state.bindFramebuffer( _gl.FRAMEBUFFER, renderTargetProperties.__webglFramebuffer );
-
-					_currentViewport.copy( renderTarget.viewport );
-					_currentScissor.copy( renderTarget.scissor );
-					_currentScissorTest = renderTarget.scissorTest;
-
-					state.viewport( _currentViewport );
-					state.scissor( _currentScissor );
-					state.setScissorTest( _currentScissorTest );
-
-					_currentMaterialId = - 1;
-
-					return;
-
-				} else if ( renderTargetProperties.__webglFramebuffer === undefined ) {
+				if ( renderTargetProperties.__webglFramebuffer === undefined ) {
 
 					textures.setupRenderTarget( renderTarget );
-
-				} else if ( renderTargetProperties.__hasExternalTextures ) {
-
-					// Color and depth texture must be rebound in order for the swapchain to update.
-					textures.rebindTextures( renderTarget, properties.get( renderTarget.texture ).__webglTexture, properties.get( renderTarget.depthTexture ).__webglTexture );
 
 				} else if ( renderTarget.depthBuffer ) {
 
@@ -3702,8 +3582,8 @@ class WebGLRenderer {
 	/**
 	 * Defines the output color space of the renderer.
 	 *
-	 * The output color space is only applied when rendering to the screen or into an XR render
-	 * target. When a custom render target is set, the output is in the working color space.
+	 * The output color space is only applied when rendering to the screen. When a custom
+	 * render target is set, the output is in the working color space.
 	 *
 	 * @type {SRGBColorSpace|LinearSRGBColorSpace}
 	 * @default SRGBColorSpace

@@ -180,7 +180,7 @@ function WebGLPrograms( renderer, environments, extensions, capabilities, bindin
 
 		if ( material.toneMapped ) {
 
-			if ( currentRenderTarget === null || currentRenderTarget.isXRRenderTarget === true ) {
+			if ( currentRenderTarget === null ) {
 
 				toneMapping = renderer.toneMapping;
 
@@ -214,7 +214,7 @@ function WebGLPrograms( renderer, environments, extensions, capabilities, bindin
 			instancingColor: IS_INSTANCEDMESH && object.instanceColor !== null,
 			instancingMorph: IS_INSTANCEDMESH && object.morphTexture !== null,
 
-			outputColorSpace: ( currentRenderTarget === null ) ? renderer.outputColorSpace : ( currentRenderTarget.isXRRenderTarget === true ? currentRenderTarget.texture.colorSpace : ColorManagement.workingColorSpace ),
+			outputColorSpace: ( currentRenderTarget === null ) ? renderer.outputColorSpace : ColorManagement.workingColorSpace,
 			alphaToCoverage: !! material.alphaToCoverage,
 
 			map: HAS_MAP,

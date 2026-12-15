@@ -121,7 +121,6 @@ function WebGLOutput( type, width, height, antialias, depth, stencil ) {
 	let _outputToneMapping = null;
 	let _isCompositing = false;
 	let _savedToneMapping;
-	let _savedRenderTarget = null;
 	let _effects = [];
 	let _hasRenderPass = false;
 
@@ -195,28 +194,12 @@ function WebGLOutput( type, width, height, antialias, depth, stencil ) {
 
 	};
 
-	this.begin = function ( renderer, renderTarget ) {
+	this.begin = function ( renderer ) {
 
 		// Don't begin during compositing phase (post-processing effects call render())
 		if ( _isCompositing ) return false;
 
 		if ( renderer.toneMapping === NoToneMapping && _effects.length === 0 ) return false;
-
-		_savedRenderTarget = renderTarget;
-
-		// resize internal buffers to match render target (e.g. XR resolution)
-		if ( renderTarget !== null ) {
-
-			const width = renderTarget.width;
-			const height = renderTarget.height;
-
-			if ( targetScene.width !== width || targetScene.height !== height ) {
-
-				this.setSize( width, height );
-
-			}
-
-		}
 
 		// if the first effect is a RenderPass, it renders the scene itself (see end())
 		if ( _hasRenderPass === false ) {
@@ -286,19 +269,12 @@ function WebGLOutput( type, width, height, antialias, depth, stencil ) {
 
 		}
 
-		// final output to canvas (or XR render target)
+		// final output to canvas
 		material.uniforms.tDiffuse.value = readBuffer.texture;
-		renderer.setRenderTarget( _savedRenderTarget );
+		renderer.setRenderTarget( null );
 		renderer.render( mesh, camera );
 
-		_savedRenderTarget = null;
 		_isCompositing = false;
-
-	};
-
-	this.isCompositing = function () {
-
-		return _isCompositing;
 
 	};
 

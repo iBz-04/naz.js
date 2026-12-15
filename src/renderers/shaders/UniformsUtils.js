@@ -135,12 +135,6 @@ export function getUnlitUniformColorSpace( renderer ) {
 
 	}
 
-	if ( currentRenderTarget.isXRRenderTarget === true ) {
-
-		return currentRenderTarget.texture.colorSpace;
-
-	}
-
 	return ColorManagement.workingColorSpace;
 
 }

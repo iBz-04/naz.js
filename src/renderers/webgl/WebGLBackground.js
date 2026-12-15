@@ -59,18 +59,6 @@ function WebGLBackground( renderer, environments, state, objects, alpha, premult
 
 		}
 
-		const environmentBlendMode = renderer.xr.getEnvironmentBlendMode();
-
-		if ( environmentBlendMode === 'additive' ) {
-
-			state.buffers.color.setClear( 0, 0, 0, 1, premultipliedAlpha );
-
-		} else if ( environmentBlendMode === 'alpha-blend' ) {
-
-			state.buffers.color.setClear( 0, 0, 0, 0, premultipliedAlpha );
-
-		}
-
 		if ( renderer.autoClear || forceClear ) {
 
 			// buffers might not be writable which is required to ensure a correct clear
