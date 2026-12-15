@@ -339,21 +339,6 @@ class TextureNode extends UniformNode {
 	}
 
 	/**
-	 * This method has no effect.
-	 *
-	 * @deprecated Use {@link textureMatrix} to transform explicit UVs instead.
-	 * @param {boolean} value - The previous UV matrix setting.
-	 * @return {TextureNode} A reference to this node.
-	 */
-	setUpdateMatrix( /* value */ ) {
-
-		warnOnce( 'TSL: "TextureNode.setUpdateMatrix()" is deprecated and has no effect. Use "textureMatrix()" to transform explicit UVs instead.' ); // @deprecated r188
-
-		return this;
-
-	}
-
-	/**
 	 * Setups the uv node. Depending on the backend as well as texture's image and type, it might be necessary
 	 * to modify the uv node for correct sampling.
 	 *
