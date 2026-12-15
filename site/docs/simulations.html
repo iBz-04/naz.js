@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulations · naz documentation</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&display=swap">
+  <link rel="stylesheet" href="../../examples/jsm/explain/explain.css">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="docs.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "naz.js": "../../src/Naz.js",
+      "naz.js/addons/": "../../examples/jsm/",
+      "naz.js/explain": "../../examples/jsm/explain/index.js",
+      "naz.js/explain/sim": "../../examples/jsm/explain/sim/index.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header class="running-head">
+    <a class="mark" href="../index.html">naz</a>
+    <span class="section">Documentation</span>
+  </header>
+  <div class="docs">
+    <nav class="docs-nav" aria-label="Documentation contents">
+      <h2>Contents</h2>
+      <ol>
+        <li><a href="index.html"><span>I.</span>Overview</a></li>
+        <li><a href="getting-started.html"><span>II.</span>Getting started</a></li>
+        <li><a href="figures.html"><span>III.</span>Figures</a></li>
+        <li><a href="simulations.html" aria-current="page"><span>IV.</span>Simulations</a></li>
+        <li><a href="examples.html"><span>V.</span>Examples</a></li>
+      </ol>
+    </nav>
+    <article>
+      <h1><small>Part IV</small>Simulations</h1>
+      <p>The simulations in <code>naz.js/explain/sim</code> are written to be checked against known results, they step on simulated time rather than on frames, and each of them exposes its state as plain typed arrays that a draw function can read directly.</p>
+      <pre><code>import { Figure, palette } from &#x27;naz.js/explain&#x27;;
+import { ParticleGas } from &#x27;naz.js/explain/sim&#x27;;
+
+const P = palette();
+const gas = new ParticleGas( { count: 400, dimensions: 2, radius: 0.02, min: [ - 1.6, - 1 ], max: [ 1.6, 1 ] } );
+
+new Figure( document.getElementById( &#x27;gas2d&#x27; ), {
+  aspect: 1.6,
+  animated: true,
+  fixedStep: 1 / 240,
+  step( f, h ) { gas.step( h ); },
+  draw( f, ctx ) {
+    const s = f.height / 2.1;
+    for ( let i = 0; i &lt; gas.count; i ++ ) {
+      const x = f.width / 2 + gas.position[ 2 * i ] * s;
+      const y = f.height / 2 - gas.position[ 2 * i + 1 ] * s;
+      ctx.fillStyle = gas.lastHit[ i ] &lt; 0.04 ? P.c1 : P.c3;
+      ctx.beginPath();
+      ctx.arc( x, y, gas.radius * s, 0, 2 * Math.PI );
+      ctx.fill();
+    }
+    ctx.strokeRect( f.width / 2 - 1.6 * s, f.height / 2 - s, 3.2 * s, 2 * s );
+  }
+} );</code></pre>
+      <figure class="example">
+        <div id="gas2d"></div>
+        <figcaption><span>Figure 4</span> is a gas of four hundred hard spheres, in which each molecule turns red for a moment after it collides with another.</figcaption>
+      </figure>
+      <h2>The simulations</h2>
+      <dl>
+        <dt>FluidGrid</dt>
+        <dd>This class solves incompressible flow on the GPU on a staggered grid, with obstacles and inflow written as short GLSL functions, and it can show speed, vorticity, pressure or dye.</dd>
+        <dt>FlowMarkers</dt>
+        <dd>This class carries markers through a <code>FluidGrid</code> on the GPU and draws their recent paths as streak lines of constant width.</dd>
+        <dt>ParticleGas</dt>
+        <dd>This class simulates hard spheres in two or three dimensions, with walls that can move like a piston and a record of the impulse every wall receives, so that pressure can be measured.</dd>
+        <dt>NBody</dt>
+        <dd>This class integrates gravitating bodies with a symplectic leapfrog, lets touching bodies stick, and predicts future paths so that a reader can aim an orbit before pressing play.</dd>
+        <dt>SPH</dt>
+        <dd>This class simulates a self-gravitating fluid made of particles, with a dense core and a lighter mantle, which is enough to show a planet forming or being struck by another.</dd>
+        <dt>Chain and ModalString</dt>
+        <dd>These classes model a chain of masses on springs and an ideal string solved exactly as a sum of harmonics, whose samples can also be played as sound.</dd>
+        <dt>Diffusion1D and BoundaryLayer</dt>
+        <dd>These classes diffuse a quantity along a line with a stable implicit scheme and march the boundary layer over a flat wall towards its steady state.</dd>
+        <dt>AudioEngine</dt>
+        <dd>This class starts sound on the first tap or click, plays tones, custom waveforms and sampled buffers through a limiter, and produces the Doppler shift of a moving source from a changing delay.</dd>
+      </dl>
+      <p class="next"><a href="examples.html">Continue with Examples</a></p>
+    </article>
+  </div>
+  <script type="module">
+import { Figure, palette } from 'naz.js/explain';
+import { ParticleGas } from 'naz.js/explain/sim';
+
+const P = palette();
+const gas = new ParticleGas( { count: 400, dimensions: 2, radius: 0.02, min: [ - 1.6, - 1 ], max: [ 1.6, 1 ] } );
+
+new Figure( document.getElementById( 'gas2d' ), {
+  aspect: 1.6,
+  animated: true,
+  fixedStep: 1 / 240,
+  step( f, h ) { gas.step( h ); },
+  draw( f, ctx ) {
+    const s = f.height / 2.1;
+    for ( let i = 0; i < gas.count; i ++ ) {
+      const x = f.width / 2 + gas.position[ 2 * i ] * s;
+      const y = f.height / 2 - gas.position[ 2 * i + 1 ] * s;
+      ctx.fillStyle = gas.lastHit[ i ] < 0.04 ? P.c1 : P.c3;
+      ctx.beginPath();
+      ctx.arc( x, y, gas.radius * s, 0, 2 * Math.PI );
+      ctx.fill();
+    }
+    ctx.strokeRect( f.width / 2 - 1.6 * s, f.height / 2 - s, 3.2 * s, 2 * s );
+  }
+} );
+  </script>
+</body>
+</html>
