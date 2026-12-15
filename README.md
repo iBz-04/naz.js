@@ -9,8 +9,8 @@ I created this because i wanted to understand abstract engineering and physical 
 </p>
 
 <p align="center">
-  <img src="demo/media/figures.gif" width="100%" alt="Left: a crank, connecting rod and piston in a hatched cutaway cylinder. Right: gas molecules colliding in a box with a live pressure graph"><br>
-  <sub><b>Engine cutaway</b> · labelled 3D parts &nbsp;&nbsp;|&nbsp;&nbsp; <b>Gas</b> · hard-sphere collisions and pressure</sub>
+  <img src="demo/media/figures.gif" width="100%" alt="Left: a four-cylinder engine running without its block, with crankshaft, pistons, valves, camshafts and timing belt. Right: one cylinder cut open, with hatched metal, a fuel injector and the flame spreading above the piston"><br>
+  <sub><b>Engine</b> · every part modelled from its real proportions &nbsp;&nbsp;|&nbsp;&nbsp; <b>Cutaway</b> · live section cut, gas and flame through the four strokes</sub>
 </p>
 
 ## Quick start
