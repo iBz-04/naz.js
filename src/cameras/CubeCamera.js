@@ -195,10 +195,6 @@ class CubeCamera extends Object3D {
 		const currentActiveCubeFace = renderer.getActiveCubeFace();
 		const currentActiveMipmapLevel = renderer.getActiveMipmapLevel();
 
-		const currentXrEnabled = renderer.xr.enabled;
-
-		renderer.xr.enabled = false;
-
 		const mipmapsAutoUpdate = renderTarget.texture.mipmapsAutoUpdate;
 
 		renderTarget.texture.mipmapsAutoUpdate = false;
@@ -246,8 +242,6 @@ class CubeCamera extends Object3D {
 		renderer.render( scene, cameraNZ );
 
 		renderer.setRenderTarget( currentRenderTarget, currentActiveCubeFace, currentActiveMipmapLevel );
-
-		renderer.xr.enabled = currentXrEnabled;
 
 		renderTarget.texture.needsPMREMUpdate = true;
 
