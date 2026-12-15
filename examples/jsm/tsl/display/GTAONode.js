@@ -128,22 +128,6 @@ class GTAONode extends Node {
 		this.thickness = uniform( 1 );
 
 		/**
-		 * @deprecated since r186. The new distance model "Quadratic Ray Stepping"
-		 * does not need it anymore.
-		 *
-		 * @type {UniformNode<float>}
-		 */
-		this.distanceExponent = uniform( 1 );
-
-		/**
-		 * @deprecated since r186. The new distance model "Quadratic Ray Stepping"
-		 * does not need it anymore.
-		 *
-		 * @type {UniformNode<float>}
-		 */
-		this.distanceFallOff = uniform( 1 );
-
-		/**
 		 * The scale of the ambient occlusion.
 		 *
 		 * @type {UniformNode<float>}
