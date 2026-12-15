@@ -58,7 +58,7 @@ import { getDFGLUT } from './shaders/DFGLUTData.js';
 /**
  * This renderer uses WebGL 2 to display scenes.
  *
- * WebGL 1 is not supported since `r163`.
+ * WebGL 1 is not supported.
  */
 class WebGLRenderer {
 
@@ -99,7 +99,7 @@ class WebGLRenderer {
 
 			if ( typeof WebGLRenderingContext !== 'undefined' && context instanceof WebGLRenderingContext ) {
 
-				throw new Error( 'NAZ.WebGLRenderer: WebGL 1 is not supported since r163.' );
+				throw new Error( 'NAZ.WebGLRenderer: WebGL 1 is not supported.' );
 
 			}
 

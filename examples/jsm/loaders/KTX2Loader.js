@@ -172,7 +172,7 @@ class KTX2Loader extends Loader {
 			console.warn(
 
 				'NAZ.KTX2Loader: Please update to latest "basis_transcoder".'
-				+ ' "msc_basis_transcoder" is no longer supported in naz r125+.'
+				+ ' "msc_basis_transcoder" is not supported.'
 
 			);
 
@@ -1100,7 +1100,7 @@ async function createRawTexture( container ) {
 
 	}
 
-	// TODO: Merge the TYPE_MAP warning into the thrown error above, after r190.
+	// TODO: Merge the TYPE_MAP warning into the thrown error above.
 	if ( TYPE_MAP[ vkFormat ] === undefined ) {
 
 		console.warn( 'NAZ.KTX2Loader: Missing ".type" for vkFormat: ' + vkFormat );
