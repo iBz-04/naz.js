@@ -107,6 +107,19 @@ section.add( barrel, { angle: 45, spacing: 9 } );
 
 // in draw, once the root has its pose for this frame
 section.update();</code></pre>
+      <p>A part that is assembled from pieces laid face to face, as the crankcase and the cylinder head are, is treated as one piece of metal, so neither its outline nor the contour of a cut shows the joints between the pieces.</p>
+      <h2>Gas, flame and spray</h2>
+      <p>A <code>GasVolume</code> is a column of turbulent gas that you can see into, drawn by marching through it along each line of sight, and you drive its colours, its density and the radius its flame front has reached to take it through intake, compression, combustion and exhaust, while a <code>Spray</code> is a cone of droplets whose <code>progress</code> you run from 0 to 1.5 over one injection.</p>
+      <pre><code>import { GasVolume, Spray } from 'naz.js/explain';
+
+const gas = new GasVolume( { radius: 43, cut: section.plane } ); // sliced by the same plane as the block
+root.add( gas );
+
+// in draw
+gas.position.y = crownHeight;
+gas.height = deckHeight - crownHeight;
+gas.flameCentre.set( 0, gas.height - 4, 0 );
+gas.set( density, flameRadius, heat, fig.time );</code></pre>
       <h2>Machine parts</h2>
       <p>The <code>parts</code> namespace builds real components as closed solids from their working proportions in millimetres, so a figure starts from a piston with ring grooves and pin bosses instead of a plain cylinder, and each function returns geometry that you colour and outline with <code>inkedMesh</code>.</p>
       <dl>
@@ -118,8 +131,10 @@ section.update();</code></pre>
         <dd>These make the valve train, and <code>camLift</code> gives the lift of a flat tappet riding the same lobe so that the valves move exactly as the cams push them.</dd>
         <dt>timingPulleyGeometry, beltPath, beltGeometry, flywheelGeometry, sparkPlugGeometry</dt>
         <dd>These make the timing drive, with a toothed belt that follows any loop of pulleys, a flywheel with its starter ring gear and a spark plug.</dd>
-        <dt>crankcaseGeometry, cylinderBarrelGeometry, cylinderHeadGeometry</dt>
-        <dd>These make the block of a single-cylinder engine with its coolant jacket, ports and pent-roof chamber, ready to be cut open with a <code>Section</code>.</dd>
+        <dt>crankcaseGeometry, cylinderBarrelGeometry, cylinderBlockGeometry, cylinderHeadGeometry</dt>
+        <dd>These make the castings of an engine with any number of cylinders and two or four valves each, with coolant jackets, ports, pent-roof chambers and cam towers, ready to be cut open with a <code>Section</code>.</dd>
+        <dt>injectorGeometry</dt>
+        <dd>This makes a fuel injector whose nozzle sits on the origin, so that a <code>Spray</code> added to it comes out of its tip.</dd>
         <dt>spurGearGeometry, keyedShaftGeometry</dt>
         <dd>These make machined involute gears with a rim, web and keyed hub, and the shafts that carry them.</dd>
         <dt>crankSlider, revolve, extrude, finish</dt>
