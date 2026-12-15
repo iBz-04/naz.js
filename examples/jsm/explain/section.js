@@ -162,7 +162,9 @@ export class Section {
 
 		}
 
-		this.entries.push( { mesh, writers, cap, contour, key: [ NaN, NaN, NaN, NaN ] } );
+		// a part assembled from pieces laid face to face needs the joints taken out of its contour
+		const scratch = contour && mesh.geometry.userData.seams ? new Float32Array( contour.geometry.attributes.instanceStart.data.array.length * 2 ) : null;
+		this.entries.push( { mesh, writers, cap, contour, scratch, key: [ NaN, NaN, NaN, NaN ] } );
 		return this;
 
 	}
@@ -220,9 +222,29 @@ export class Section {
 			if ( sa !== sb ) m = cross( out, m, p, a, b, da, db );
 			if ( sb !== sd ) m = cross( out, m, p, b, d, db, dd );
 			if ( sd !== sa ) m = cross( out, m, p, d, a, dd, da );
+
+			if ( e.scratch ) {
+
+				// remember which way is out of the solid here: the triangle's normal, laid into the plane
+				const ux = p[ b ] - p[ a ], uy = p[ b + 1 ] - p[ a + 1 ], uz = p[ b + 2 ] - p[ a + 2 ];
+				const vx = p[ d ] - p[ a ], vy = p[ d + 1 ] - p[ a + 1 ], vz = p[ d + 2 ] - p[ a + 2 ];
+				let tx = uy * vz - uz * vy, ty = uz * vx - ux * vz, tz = ux * vy - uy * vx;
+				const along = tx * nx + ty * ny + tz * nz;
+				tx -= along * nx;
+				ty -= along * ny;
+				tz -= along * nz;
+				const l = Math.hypot( tx, ty, tz ) || 1;
+				e.scratch[ n ] = tx / l;
+				e.scratch[ n + 1 ] = ty / l;
+				e.scratch[ n + 2 ] = tz / l;
+
+			}
+
 			n += 6;
 
 		}
+
+		if ( e.scratch ) n = merge( out, e.scratch, n, nx, ny, nz );
 
 		data.needsUpdate = true;
 		e.contour.geometry.instanceCount = n / 6;
@@ -238,5 +260,82 @@ function cross( out, m, p, a, b, da, db ) {
 	out[ m + 1 ] = p[ a + 1 ] + ( p[ b + 1 ] - p[ a + 1 ] ) * t;
 	out[ m + 2 ] = p[ a + 2 ] + ( p[ b + 2 ] - p[ a + 2 ] ) * t;
 	return m + 3;
+
+}
+
+/**
+ * Removes the contour segments that lie inside the cut face: a segment is a joint between
+ * two pieces when the point just outside its own piece is inside another, which shows as a
+ * non-zero winding of the whole contour around that point.
+ */
+function merge( out, outward, n, nx, ny, nz ) {
+
+	// two axes spanning the plane
+	let ux = 0, uy = - nz, uz = ny;
+	if ( Math.abs( nx ) >= 0.9 ) {
+
+		ux = - ny;
+		uy = nx;
+		uz = 0;
+
+	}
+
+	const ul = Math.hypot( ux, uy, uz );
+	ux /= ul;
+	uy /= ul;
+	uz /= ul;
+	const vx = ny * uz - nz * uy, vy = nz * ux - nx * uz, vz = nx * uy - ny * ux;
+
+	// flatten every segment into the plane, turned so that the solid is on its left
+	const flat = outward.subarray( outward.length / 2 ); // the lower half holds the normals, the upper half is free
+	let extent = 0;
+	for ( let i = 0, j = 0; i < n; i += 6, j += 4 ) {
+
+		let ax = out[ i ] * ux + out[ i + 1 ] * uy + out[ i + 2 ] * uz, ay = out[ i ] * vx + out[ i + 1 ] * vy + out[ i + 2 ] * vz;
+		let bx = out[ i + 3 ] * ux + out[ i + 4 ] * uy + out[ i + 5 ] * uz, by = out[ i + 3 ] * vx + out[ i + 4 ] * vy + out[ i + 5 ] * vz;
+		const ox = outward[ i ] * ux + outward[ i + 1 ] * uy + outward[ i + 2 ] * uz, oy = outward[ i ] * vx + outward[ i + 1 ] * vy + outward[ i + 2 ] * vz;
+		if ( ( bx - ax ) * oy - ( by - ay ) * ox > 0 ) {
+
+			let t = ax;
+			ax = bx;
+			bx = t;
+			t = ay;
+			ay = by;
+			by = t;
+
+		}
+
+		flat[ j ] = ax;
+		flat[ j + 1 ] = ay;
+		flat[ j + 2 ] = bx;
+		flat[ j + 3 ] = by;
+		extent = Math.max( extent, Math.abs( ax ), Math.abs( ay ) );
+
+	}
+
+	const count = n / 6, step = extent * 2e-4;
+	let kept = 0;
+	for ( let s = 0; s < count; s ++ ) {
+
+		const i = s * 6, j = s * 4;
+		const ox = outward[ i ] * ux + outward[ i + 1 ] * uy + outward[ i + 2 ] * uz, oy = outward[ i ] * vx + outward[ i + 1 ] * vy + outward[ i + 2 ] * vz;
+		const qx = ( flat[ j ] + flat[ j + 2 ] ) / 2 + ox * step, qy = ( flat[ j + 1 ] + flat[ j + 3 ] ) / 2 + oy * step;
+		let winding = 0;
+		for ( let k = 0; k < count * 4; k += 4 ) {
+
+			const ay = flat[ k + 1 ], by = flat[ k + 3 ];
+			if ( ( ay > qy ) === ( by > qy ) ) continue;
+			const x = flat[ k ] + ( flat[ k + 2 ] - flat[ k ] ) * ( qy - ay ) / ( by - ay );
+			if ( x > qx ) winding += by > ay ? 1 : - 1;
+
+		}
+
+		if ( winding !== 0 ) continue; // inside another piece: a joint, not an edge of the cut
+		if ( kept !== i ) for ( let c = 0; c < 6; c ++ ) out[ kept + c ] = out[ i + c ];
+		kept += 6;
+
+	}
+
+	return kept;
 
 }
