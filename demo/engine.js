@@ -1,150 +1,477 @@
-// Crank-slider mechanism in 3D: shaded parts, ink outlines, a hatched cutaway, arcball and projected labels.
-import { Scene, OrthographicCamera, PerspectiveCamera, CylinderGeometry, BoxGeometry, Group, Plane, Vector3, Quaternion, Euler, Mesh } from 'naz.js';
-import { Figure, ArcBall, inkedMesh, palette, label, project, fadeWindow, labelSize, line } from 'naz.js/explain';
+// A four-cylinder engine without its block and head: crank train, valve train and timing drive, all running in step.
+import { Scene, OrthographicCamera, Group, Quaternion, Euler, Vector3, Mesh, CylinderGeometry, Color } from 'naz.js';
+import { Figure, ArcBall, Section, HeadlightMaterial, inkedMesh, palette, parts, label, labelSize, project, fadeWindow, smoothstep } from 'naz.js/explain';
 
-export function engineFigure( container, angleEl, cutEl, { perspective = true } = {} ) {
+const THROW = 43, ROD = 142, BORE = 86, DECK = 221;
+const VALVE_X = 17.5, VALVE_Y = ( BORE / 2 - VALVE_X ) * Math.tan( 20 * Math.PI / 180 ); // head centre, on the pent roof
+const TILT = 20 * Math.PI / 180, VALVE = 104, SPRING = 44, SEAT = 48, TAPPET = VALVE + 2.5, CAM_BASE = 15;
+const DEG = Math.PI / 180;
+// where each cylinder is in its four-stroke cycle relative to the first, for the firing order 1-3-4-2
+const CYCLE = [ 0, - 540 * DEG, - 180 * DEG, - 360 * DEG ];
+const INTAKE_PEAK = 108 * DEG, EXHAUST_PEAK = 612 * DEG;
+
+export function engineFigure( container, angleEl ) {
 
 	const P = palette();
+	const steel = '#D2D2D2', dark = '#6A6A6A';
+	const part = ( g, color, o ) => inkedMesh( g, Object.assign( { color, cap: 'none' }, o ) );
+
 	const scene = new Scene();
-
-	const crankR = 1.0, rodL = 3.2, boreR = 0.95;
-	// the bore spans the piston's full stroke: skirt at bottom dead centre to crown at top dead centre, plus clearance
-	const pistonH = 1.0, wristOffset = 0.25;
-	const boreBottom = rodL - crankR + wristOffset - pistonH / 2 - 0.1;
-	const boreTop = rodL + crankR + wristOffset + pistonH / 2 + 0.6;
-	const boreLen = boreTop - boreBottom;
-
-	// cylinder wall, cut open by a plane facing the viewer so the piston shows; the cut face is hatched
-	const cut = new Plane( new Vector3( 0, 0, - 1 ), 0 );
-	const wallOuter = new CylinderGeometry( boreR + 0.25, boreR + 0.25, boreLen, 64, 1, true );
-	const wall = new Group();
-	const outer = inkedMesh( wallOuter, { color: '#B9C3CC', clippingPlanes: [ cut ], cap: 'hatch', threshold: 60 } );
-	// inner surface faces the bore, so outer + inner form a closed solid and the cut reads as a hatched section
-	const inner = new Mesh( flipped( new CylinderGeometry( boreR, boreR, boreLen, 64, 1, true ) ), outer.material );
-	wall.add( outer, inner );
-	wall.position.y = ( boreTop + boreBottom ) / 2;
-	scene.add( wall );
-
-	const piston = inkedMesh( new CylinderGeometry( boreR - 0.02, boreR - 0.02, pistonH, 48 ), { color: P.c1 } );
-	scene.add( piston );
-
-	const rod = inkedMesh( new BoxGeometry( 0.28, rodL, 0.22 ), { color: P.c2 } );
-	scene.add( rod );
-
-	const crank = new Group();
-	const web = inkedMesh( new BoxGeometry( 0.5, crankR + 0.5, 0.3 ), { color: P.c3 } );
-	web.position.y = crankR / 2;
-	const pin = inkedMesh( new CylinderGeometry( 0.16, 0.16, 0.6, 24 ).rotateX( Math.PI / 2 ), { color: '#888' } );
-	pin.position.y = crankR;
-	const shaft = inkedMesh( new CylinderGeometry( 0.22, 0.22, 1.2, 32 ).rotateX( Math.PI / 2 ), { color: '#888' } );
-	crank.add( web, pin, shaft );
-	scene.add( crank );
-
 	const root = new Group();
-	root.add( ...scene.children.splice( 0 ) );
-	root.position.y = - ( boreTop - crankR - 0.3 ) / 2;
 	scene.add( root );
 
-	const camera = perspective ? new PerspectiveCamera( 30, 1, 0.1, 100 ) : new OrthographicCamera( - 1, 1, 1, - 1, 0.1, 100 );
-	camera.position.set( 0, 0, 16 );
+	// --- crank train
+	const shaft = parts.crankshaftGeometry( { throw: THROW } );
+	const crank = new Group();
+	crank.add( part( shaft.webs, P.c2 ), part( shaft.mains, P.c2 ), part( shaft.pins, P.c2 ), part( shaft.ends, P.c2 ) );
+	root.add( crank );
 
-	const control = new ArcBall( { quaternion: new Quaternion().setFromEuler( new Euler( 0.25, - 0.6, 0 ) ) } );
+	const pistonG = parts.pistonGeometry( { bore: BORE } );
+	const rodG = parts.connectingRodGeometry( { length: ROD } );
+	const pinG = parts.wristPinGeometry( pistonG.userData.pin );
+	const clipG = parts.circlipGeometry();
+	const ringG = pistonG.userData.rings.map( ( r ) => parts.pistonRingGeometry( { bore: BORE, height: r.height - 0.15 } ) );
 
-	function pose( theta ) {
+	// --- valve train
+	const valveG = parts.valveGeometry( { head: 16.5, length: VALVE } );
+	const exhaustG = parts.valveGeometry( { head: 14, length: VALVE } );
+	const springG = parts.springGeometry( { length: SPRING } );
+	const retainerG = parts.retainerGeometry();
+	const tappetG = parts.tappetGeometry();
+	const plugG = parts.sparkPlugGeometry();
 
-		const px = crankR * Math.sin( theta ), py = crankR * Math.cos( theta );
-		const pistonY = py + Math.sqrt( rodL * rodL - px * px ); // exact crank-slider kinematics
-		crank.rotation.z = - theta;
-		piston.position.set( 0, pistonY + wristOffset, 0 );
-		rod.position.set( px / 2, ( py + pistonY ) / 2, 0.28 ); // in front of the crank web, riding on the pin
-		rod.rotation.z = Math.atan2( px, pistonY - py ); // lean of the rod from the crank pin up to the wrist pin
-		return pistonY;
+	const valves = [];
+	const addValve = ( z, cylinder, exhaust ) => {
 
-	}
+		const side = exhaust ? - 1 : 1;
+		const axis = new Group();
+		axis.position.set( side * VALVE_X, DECK + VALVE_Y, z );
+		axis.rotation.z = - side * TILT; // stems lean outwards, intake to +X
+		const valve = part( exhaust ? exhaustG : valveG, exhaust ? P.c5 : P.c3 );
+		const spring = part( springG, steel, { threshold: 80 } );
+		const retainer = part( retainerG, exhaust ? P.c5 : P.c3 );
+		const tappet = part( tappetG, steel );
+		spring.position.y = SEAT;
+		axis.add( valve, spring, retainer, tappet );
+		root.add( axis );
+		valves.push( { valve, spring, retainer, tappet, cylinder, peak: exhaust ? EXHAUST_PEAK : INTAKE_PEAK } );
 
-	const fig = new Figure( container, {
-		aspect: 3 / 2,
-		animated: true,
-		control,
-		label: 'A crank turning a connecting rod that drives a piston inside a cut-away cylinder',
-		params: { angle: 0, speed: 1, cut: 1 },
-		update( f, dt ) {
+	};
 
-			f.params.angle = ( f.params.angle + dt * 2.2 * f.params.speed ) % ( Math.PI * 2 );
-			if ( f.angleSlider ) f.angleSlider.set( f.params.angle / ( Math.PI * 2 ), true );
+	const cylinders = shaft.centres.map( ( z, i ) => {
 
-		},
-		draw( f, ctx ) {
+		const piston = new Group();
+		piston.add( part( pistonG, P.c0 ), part( pinG, steel ) );
+		pistonG.userData.rings.forEach( ( r, k ) => {
 
-			const W = f.width, H = f.height, aspect = W / H;
-			if ( camera.isPerspectiveCamera ) camera.aspect = aspect;
-			else {
+			const ring = part( ringG[ k ], dark, { silhouettes: false } );
+			ring.position.y = r.y;
+			ring.rotation.y = k * 2.1;
+			piston.add( ring );
 
-				const h = 5.2;
-				camera.left = - h * aspect;
-				camera.right = h * aspect;
-				camera.top = h;
-				camera.bottom = - h;
+		} );
+		for ( const side of [ 1, - 1 ] ) {
+
+			const clip = part( clipG, '#4D4D4D', { silhouettes: false } );
+			clip.position.z = side * ( pistonG.userData.pin.half + 0.6 );
+			piston.add( clip );
+
+		}
+
+		const rod = new Group();
+		rod.add( part( rodG.rod, P.c3 ), part( rodG.cap, P.c3 ), part( rodG.bolts, dark ) );
+		piston.position.z = rod.position.z = z;
+		root.add( piston, rod );
+
+		for ( const dz of [ - 18, 18 ] ) {
+
+			addValve( z + dz, i, false );
+			addValve( z + dz, i, true );
+
+		}
+
+		const plug = new Group();
+		plug.add( part( plugG.shell, steel ), part( plugG.insulator, '#F2F2F2' ), part( plugG.electrode, dark ) );
+		plug.position.set( 0, DECK + 14, z );
+		root.add( plug );
+
+		return { piston, rod, phase: shaft.phases[ i ] };
+
+	} );
+
+	// --- camshafts: each lobe's nose is set so it meets its tappet at that valve's peak
+	const camX = VALVE_X + ( TAPPET + CAM_BASE ) * Math.sin( TILT ), camY = DECK + VALVE_Y + ( TAPPET + CAM_BASE ) * Math.cos( TILT );
+	const frontZ = shaft.centres[ shaft.centres.length - 1 ] + 52 + 17 + 34; // middle of the crank nose
+	const cams = [ 1, - 1 ].map( ( side ) => {
+
+		const centres = [], noses = [];
+		shaft.centres.forEach( ( z, i ) => {
+
+			for ( const dz of [ - 18, 18 ] ) {
+
+				centres.push( z + dz );
+				noses.push( ( side > 0 ? 160 : 200 ) * DEG - ( ( side > 0 ? INTAKE_PEAK : EXHAUST_PEAK ) - CYCLE[ i ] ) / 2 );
 
 			}
 
+		} );
+		const g = parts.camshaftGeometry( { centres, noses, base: CAM_BASE, front: frontZ - centres[ centres.length - 1 ] + 6 } );
+		const cam = new Group();
+		cam.add( part( g.shaft, P.c1 ), part( g.lobes, P.c1 ) );
+		const pulley = part( parts.timingPulleyGeometry( { teeth: 40 } ), P.c4 );
+		pulley.position.z = frontZ;
+		cam.add( pulley );
+		cam.position.set( side * camX, camY, 0 );
+		root.add( cam );
+		return cam;
+
+	} );
+
+	// --- timing belt and flywheel
+	const crankPulley = part( parts.timingPulleyGeometry( { teeth: 20, bore: 12 } ), P.c4 );
+	crankPulley.position.z = frontZ;
+	crank.add( crankPulley );
+
+	const path = parts.beltPath( [ { x: 0, y: 0, r: 20 }, { x: camX, y: camY, r: 40 }, { x: - camX, y: camY, r: 40 } ] );
+	const BELT_PHASES = 8, pitch = path.length / Math.round( path.length / ( Math.PI * 2 ) );
+	const belts = [];
+	for ( let i = 0; i < BELT_PHASES; i ++ ) {
+
+		const belt = part( parts.beltGeometry( path, { shift: i / BELT_PHASES * pitch } ), '#59626E', { threshold: 50 } );
+		belt.position.z = frontZ;
+		belt.visible = false;
+		root.add( belt );
+		belts.push( belt );
+
+	}
+
+	const flywheel = part( parts.flywheelGeometry(), P.c5 );
+	flywheel.position.z = - ( shaft.centres[ shaft.centres.length - 1 ] + 52 + 17 + 13 + 11 );
+	crank.add( flywheel );
+
+	const camera = new OrthographicCamera( - 1, 1, 1, - 1, 1, 4000 );
+	camera.position.set( 0, 0, 2000 );
+	const control = new ArcBall( { quaternion: new Quaternion().setFromEuler( new Euler( 0.3, 0.85, 0 ) ) } );
+	const k = {}, centre = new Vector3();
+
+	const fig = new Figure( container, {
+		aspect: 1,
+		animated: true,
+		control,
+		label: 'A four-cylinder engine shown without its block: crankshaft, pistons, valves, camshafts and timing belt running together',
+		params: { angle: 0 },
+		update( f, dt ) {
+
+			f.params.angle = ( f.params.angle + dt * 2 ) % ( Math.PI * 4 ); // one full four-stroke cycle is two turns
+			if ( f.angleSlider ) f.angleSlider.set( f.params.angle / ( Math.PI * 4 ), true );
+
+		},
+		draw( f ) {
+
+			const half = 330, aspect = f.width / f.height, theta = f.params.angle;
+			camera.left = - half * aspect;
+			camera.right = half * aspect;
+			camera.top = half;
+			camera.bottom = - half;
 			camera.updateProjectionMatrix();
+
+			crank.rotation.z = theta;
+			for ( const c of cylinders ) {
+
+				parts.crankSlider( theta + c.phase, THROW, ROD, k );
+				c.piston.position.y = k.pin;
+				c.rod.position.x = k.x;
+				c.rod.position.y = k.y;
+				c.rod.rotation.z = k.lean;
+
+			}
+
+			for ( const cam of cams ) cam.rotation.z = theta / 2;
+			for ( const v of valves ) {
+
+				const lift = parts.camLift( ( theta + CYCLE[ v.cylinder ] - v.peak ) / 2, CAM_BASE );
+				v.valve.position.y = - lift;
+				v.retainer.position.y = SEAT + SPRING - lift;
+				v.tappet.position.y = TAPPET - lift;
+				v.spring.scale.y = ( SPRING - lift ) / SPRING;
+
+			}
+
+			// the belt moves at the crank pulley's rim speed; its teeth repeat every pitch
+			const travel = ( ( theta * 20 / pitch ) % 1 + 1 ) % 1;
+			const shown = Math.floor( travel * BELT_PHASES ) % BELT_PHASES;
+			for ( let i = 0; i < BELT_PHASES; i ++ ) belts[ i ].visible = i === shown;
+
+			// keep the engine's middle on the figure's centre however it is turned
 			root.quaternion.copy( control.quaternion );
-			cut.constant = f.params.cut > 0.5 ? 0 : 50; // move the plane away to close the cut
-			pose( f.params.angle );
+			root.position.set( 0, 0, 0 );
 			root.updateMatrixWorld( true );
-
+			root.position.copy( root.localToWorld( centre.set( 0, 150, 12 ) ) ).negate();
+			root.updateMatrixWorld( true );
 			f.renderScene( scene, camera );
-
-			// labels follow the parts; each fades out when its part turns away or hides
-			const s = labelSize( 18 );
-			const tag = ( obj, local, text, color, dx ) => {
-
-				const p = project( obj.localToWorld( local.clone() ), camera, W, H );
-				if ( ! p.visible ) return;
-				line( ctx, p.x, p.y, p.x + dx * 0.8, p.y, color, 1.5 );
-				label( ctx, text, p.x + dx, p.y, { color, size: s, align: dx > 0 ? 'left' : 'right' } );
-
-			};
-
-			tag( piston, new Vector3( boreR, 0, 0 ), 'piston', P.c1, 60 );
-			tag( rod, new Vector3( - 0.14, 0, 0 ), 'connecting rod', P.c2, - 60 );
-			tag( crank, new Vector3( 0.25, crankR * 0.4, 0 ), 'crank', P.c3, 60 );
-
-			const tdc = fadeWindow( Math.cos( f.params.angle ), 0.985, 2, 0.01 );
-			label( ctx, 'top dead centre', W / 2, 24, { color: P.text, size: s, alpha: tdc } );
 
 		}
 	} );
 
-	fig.angleSlider = fig.slider( angleEl, 'angle', {
+	if ( angleEl ) fig.angleSlider = fig.slider( angleEl, 'angle', {
 		label: 'Crank angle',
 		value: 0,
-		map: ( t ) => t * Math.PI * 2,
-		unmap: ( a ) => a / ( Math.PI * 2 ),
-		format: ( t ) => `${ Math.round( t * 360 ) } degrees`,
-		color: P.c3
+		map: ( t ) => t * Math.PI * 4,
+		unmap: ( a ) => a / ( Math.PI * 4 ),
+		format: ( t ) => `${ Math.round( t * 720 ) } degrees`,
+		color: P.c2
 	} );
-	if ( cutEl ) fig.segmented( cutEl, 'cut', [ 'Closed', 'Cut open' ], { label: 'Cylinder view' } );
 
 	return fig;
 
 }
 
-/** Reverses winding and normals so a surface faces the other way. */
-function flipped( g ) {
+const STROKES = [ 'intake', 'compression', 'power', 'exhaust' ];
 
-	const idx = g.index.array;
-	for ( let i = 0; i < idx.length; i += 3 ) {
+/**
+ * One cylinder cut open along its centre line: the crankcase, barrel and head are sliced by a
+ * live section plane while the moving parts inside stay whole, and the gas in the cylinder
+ * changes colour through the four strokes.
+ */
+export function cutawayFigure( container, angleEl, cutEl ) {
 
-		const t = idx[ i + 1 ];
-		idx[ i + 1 ] = idx[ i + 2 ];
-		idx[ i + 2 ] = t;
+	const P = palette();
+	const steel = '#D2D2D2', dark = '#6A6A6A', iron = '#C9CDD2';
+	const part = ( g, color, o ) => inkedMesh( g, Object.assign( { color, cap: 'none' }, o ) );
+
+	const scene = new Scene();
+	const root = new Group();
+	scene.add( root );
+
+	// --- the parts that get cut
+	const headG = parts.cylinderHeadGeometry( { bore: BORE } );
+	const crankcase = part( parts.crankcaseGeometry(), iron );
+	const barrel = part( parts.cylinderBarrelGeometry( { bore: BORE, deck: DECK } ), iron );
+	const head = part( headG, iron );
+	head.position.y = DECK;
+	root.add( crankcase, barrel, head );
+
+	const section = new Section( root, { normal: new Vector3( 0, 0, - 1 ) } );
+	section.add( crankcase, { angle: 45, spacing: 9 } ).add( barrel, { angle: - 45, spacing: 9 } ).add( head, { angle: 45, spacing: 9 } );
+
+	// --- crank train, with the shaft's nose turned to the back for the timing drive
+	const shaft = parts.crankshaftGeometry( { cylinders: 1, throw: THROW, flange: false } );
+	const crank = new Group();
+	for ( const g of [ shaft.webs, shaft.mains, shaft.pins, shaft.ends ] ) crank.add( part( g.rotateY( Math.PI ), P.c2 ) );
+	root.add( crank );
+
+	const pistonG = parts.pistonGeometry( { bore: BORE } );
+	const piston = new Group();
+	piston.add( part( pistonG, P.c0 ), part( parts.wristPinGeometry( pistonG.userData.pin ), steel ) );
+	pistonG.userData.rings.forEach( ( r, k ) => {
+
+		const ring = part( parts.pistonRingGeometry( { bore: BORE, height: r.height - 0.15 } ), dark, { silhouettes: false } );
+		ring.position.y = r.y;
+		ring.rotation.y = 1 + k * 2.1;
+		piston.add( ring );
+
+	} );
+	for ( const side of [ 1, - 1 ] ) {
+
+		const clip = part( parts.circlipGeometry(), '#4D4D4D', { silhouettes: false } );
+		clip.position.z = side * ( pistonG.userData.pin.half + 0.6 );
+		piston.add( clip );
 
 	}
 
-	const n = g.attributes.normal.array;
-	for ( let i = 0; i < n.length; i ++ ) n[ i ] = - n[ i ];
-	return g;
+	const rodG = parts.connectingRodGeometry( { length: ROD } );
+	const rod = new Group();
+	rod.add( part( rodG.rod, P.c3 ), part( rodG.cap, P.c3 ), part( rodG.bolts, dark ) );
+	root.add( piston, rod );
+
+	// --- valve train: one intake (+X) and one exhaust (-X) valve in the plane of the cut
+	const vx = headG.userData.valve.x, vy = headG.userData.valve.y, camX = headG.userData.cam.x, camY = DECK + headG.userData.cam.y;
+	const valves = [ 1, - 1 ].map( ( side ) => {
+
+		const exhaust = side < 0, color = exhaust ? P.c5 : P.c3;
+		const axis = new Group();
+		axis.position.set( side * vx, DECK + vy, 0 );
+		axis.rotation.z = - side * TILT;
+		const valve = part( parts.valveGeometry( { head: exhaust ? 14.5 : 16.5, length: VALVE } ), color );
+		const spring = part( parts.springGeometry( { length: SPRING } ), steel, { threshold: 80 } );
+		const retainer = part( parts.retainerGeometry(), color );
+		const tappet = part( parts.tappetGeometry(), steel );
+		spring.position.y = SEAT;
+		axis.add( valve, spring, retainer, tappet );
+		root.add( axis );
+
+		const peak = exhaust ? EXHAUST_PEAK : INTAKE_PEAK;
+		const g = parts.camshaftGeometry( { centres: [ 0 ], noses: [ ( exhaust ? 200 : 160 ) * DEG - peak / 2 ], base: CAM_BASE, span: [ - 112, 62 ] } );
+		const cam = new Group();
+		cam.add( part( g.shaft, P.c1 ), part( g.lobes, P.c1 ) );
+		const pulley = part( parts.timingPulleyGeometry( { teeth: 40 } ), P.c4 );
+		pulley.position.z = - 100;
+		cam.add( pulley );
+		cam.position.set( side * camX, camY, 0 );
+		root.add( cam );
+		return { valve, spring, retainer, tappet, cam, peak };
+
+	} );
+
+	const plugG = parts.sparkPlugGeometry();
+	const plug = new Group();
+	plug.add( part( plugG.shell, steel ), part( plugG.insulator, '#F4F4F4' ), part( plugG.electrode, dark ) );
+	plug.position.y = DECK + 14;
+	root.add( plug );
+
+	const crankPulley = part( parts.timingPulleyGeometry( { teeth: 20, bore: 12 } ), P.c4 );
+	crankPulley.position.z = - 100;
+	crank.add( crankPulley );
+	const path = parts.beltPath( [ { x: 0, y: 0, r: 20 }, { x: camX, y: camY, r: 40 }, { x: - camX, y: camY, r: 40 } ] );
+	const BELT_PHASES = 8, pitch = path.length / Math.round( path.length / ( Math.PI * 2 ) );
+	const belts = [];
+	for ( let i = 0; i < BELT_PHASES; i ++ ) {
+
+		const belt = part( parts.beltGeometry( path, { shift: i / BELT_PHASES * pitch } ), '#59626E', { threshold: 50 } );
+		belt.position.z = - 100;
+		belt.visible = false;
+		root.add( belt );
+		belts.push( belt );
+
+	}
+
+	// --- the gas: a translucent column between the piston crown and the head
+	const gasMaterial = new HeadlightMaterial( { color: '#4A90D6', opacity: 0.4, cap: 'flat', capColor: '#4A90D6', clippingPlanes: [ section.plane ] } );
+	gasMaterial.depthWrite = false;
+	const gas = new Mesh( new CylinderGeometry( BORE / 2 - 0.3, BORE / 2 - 0.3, 1, 64 ).translate( 0, 0.5, 0 ), gasMaterial );
+	root.add( gas );
+	const air = new Color( '#4A90D6' ), mixture = new Color( '#D8B230' ), flame = new Color( '#F28A2E' ), smoke = new Color( '#555555' ), tone = new Color();
+
+	const camera = new OrthographicCamera( - 1, 1, 1, - 1, 1, 4000 );
+	camera.position.set( 0, 0, 2000 );
+	const control = new ArcBall( { quaternion: new Quaternion().setFromEuler( new Euler( 0.12, - 0.38, 0 ) ) } );
+	const k = {}, centre = new Vector3(), tip = new Vector3();
+
+	const fig = new Figure( container, {
+		aspect: 0.9,
+		animated: true,
+		control,
+		label: 'One engine cylinder cut open, showing the piston, valves and gas through the four strokes',
+		params: { angle: 0, cut: 1 },
+		update( f, dt ) {
+
+			f.params.angle = ( f.params.angle + dt * 1.6 ) % ( Math.PI * 4 );
+			if ( f.angleSlider ) f.angleSlider.set( f.params.angle / ( Math.PI * 4 ), true );
+
+		},
+		draw( f, ctx ) {
+
+			const half = 272, aspect = f.width / f.height, theta = f.params.angle;
+			camera.left = - half * aspect;
+			camera.right = half * aspect;
+			camera.top = half;
+			camera.bottom = - half;
+			camera.updateProjectionMatrix();
+
+			crank.rotation.z = theta;
+			parts.crankSlider( theta, THROW, ROD, k );
+			piston.position.y = k.pin;
+			rod.position.set( k.x, k.y, 0 );
+			rod.rotation.z = k.lean;
+
+			for ( const v of valves ) {
+
+				const lift = parts.camLift( ( theta - v.peak ) / 2, CAM_BASE );
+				v.cam.rotation.z = theta / 2;
+				v.valve.position.y = - lift;
+				v.retainer.position.y = SEAT + SPRING - lift;
+				v.tappet.position.y = TAPPET - lift;
+				v.spring.scale.y = ( SPRING - lift ) / SPRING;
+
+			}
+
+			const travel = ( ( theta * 20 / pitch ) % 1 + 1 ) % 1, shown = Math.floor( travel * BELT_PHASES ) % BELT_PHASES;
+			for ( let i = 0; i < BELT_PHASES; i ++ ) belts[ i ].visible = i === shown;
+
+			// gas colour and density follow the stroke: fresh air, compressed mixture, flame, smoke
+			const stroke = theta / Math.PI, s = stroke % 1;
+			let alpha;
+			if ( stroke < 1 ) {
+
+				tone.copy( air ).lerp( mixture, smoothstep( 0.3, 1, s ) * 0.5 );
+				alpha = 0.12 + 0.2 * s;
+
+			} else if ( stroke < 2 ) {
+
+				tone.copy( air ).lerp( mixture, 0.5 + 0.5 * smoothstep( 0, 0.6, s ) );
+				alpha = 0.32 + 0.3 * s;
+
+			} else if ( stroke < 3 ) {
+
+				tone.copy( flame ).lerp( smoke, smoothstep( 0.35, 1, s ) );
+				alpha = 0.75 - 0.35 * s;
+
+			} else {
+
+				tone.copy( smoke );
+				alpha = 0.4 * ( 1 - smoothstep( 0.2, 1, s ) ) + 0.08;
+
+			}
+
+			gasMaterial.uniforms.color.value.copy( tone );
+			gasMaterial.uniforms.capColor.value.copy( tone );
+			gasMaterial.uniforms.opacity.value = alpha;
+			gas.position.y = k.pin + 36;
+			gas.scale.y = Math.max( 0.01, DECK - gas.position.y );
+			gas.visible = f.params.cut > 0.5;
+
+			root.quaternion.copy( control.quaternion );
+			root.position.set( 0, 0, 0 );
+			root.updateMatrixWorld( true );
+			root.position.copy( root.localToWorld( centre.set( 0, 143, - 20 ) ) ).negate();
+			root.updateMatrixWorld( true );
+			section.enabled = f.params.cut > 0.5;
+			section.update();
+			f.renderScene( scene, camera );
+
+			// overlay: the stroke's name, and the spark just before the power stroke
+			const size = labelSize( 20 ), name = STROKES[ Math.floor( stroke ) % 4 ];
+			const fade = Math.min( 1, Math.min( s, 1 - s ) / 0.08 );
+			label( ctx, name, f.width - 16, f.height - size, { color: P.text, size, alpha: fade, align: 'right' } );
+
+			const spark = fadeWindow( stroke, 1.86, 1.97, 0.02 );
+			if ( spark > 0 && f.params.cut > 0.5 ) {
+
+				const p = project( root.localToWorld( tip.set( 0, DECK + 13, 0 ) ), camera, f.width, f.height );
+				ctx.save();
+				ctx.globalAlpha = spark;
+				ctx.translate( p.x, p.y );
+				ctx.fillStyle = '#FFF6C8';
+				ctx.strokeStyle = '#F2A72E';
+				ctx.lineWidth = 1.5;
+				ctx.beginPath();
+				for ( let i = 0; i < 16; i ++ ) {
+
+					const a = i / 16 * Math.PI * 2 + theta * 7, r = i % 2 ? 4 : 11;
+					ctx.lineTo( r * Math.cos( a ), r * Math.sin( a ) );
+
+				}
+
+				ctx.closePath();
+				ctx.fill();
+				ctx.stroke();
+				ctx.restore();
+
+			}
+
+		}
+	} );
+
+	if ( angleEl ) fig.angleSlider = fig.slider( angleEl, 'angle', {
+		label: 'Crank angle',
+		value: 0,
+		map: ( t ) => t * Math.PI * 4,
+		unmap: ( a ) => a / ( Math.PI * 4 ),
+		format: ( t ) => `${ Math.round( t * 720 ) } degrees`,
+		color: P.c2
+	} );
+	if ( cutEl ) fig.segmented( cutEl, 'cut', [ 'Whole', 'Cut open' ], { label: 'Cylinder view' } );
+
+	return fig;
 
 }

@@ -29,18 +29,23 @@
 <body>
 <main>
 	<h1>naz/explain</h1>
-	<p>Four figures, one WebGL context. Each figure repaints only when something changes, and only while it is on screen. <a href="sim.html">Simulations →</a></p>
+	<p>Five figures, one WebGL context. Each figure repaints only when something changes, and only while it is on screen. <a href="sim.html">Simulations →</a></p>
 
 	<h2>Gears</h2>
 	<p>The <span class="naz-c1">small gear</span> drives the <span class="naz-c2">large gear</span>. Their teeth are involute curves, so the contact point always travels along the same straight <span class="naz-c3">line of action</span>.</p>
 	<div id="gears"></div>
 	<div id="gears_sl0"></div>
 
-	<h2>Crank and piston</h2>
-	<p>Drag the figure to turn it. The <span class="naz-c3">crank</span> turns, the <span class="naz-c2">connecting rod</span> converts that rotation into the up-and-down motion of the <span class="naz-c1">piston</span>.</p>
+	<h2>Engine</h2>
+	<p>Drag the figure to turn it. The <span class="naz-c2">crankshaft</span> swings four <span class="naz-c3">connecting rods</span> that carry the <span class="naz-c0">pistons</span>, while the timing belt turns the <span class="naz-c1">camshafts</span> at half speed so that every <span class="naz-c3">intake</span> and <span class="naz-c5">exhaust</span> valve opens once in two turns.</p>
 	<div id="engine"></div>
 	<div id="engine_sl0"></div>
-	<div id="engine_seg0"></div>
+
+	<h2>Inside one cylinder</h2>
+	<p>The crankcase, barrel and head are sliced along the cylinder's centre line, and the gas above the <span class="naz-c0">piston</span> is fresh air on the intake stroke, turns to mixture as it is compressed, burns on the power stroke and leaves as smoke.</p>
+	<div id="cutaway"></div>
+	<div id="cutaway_sl0"></div>
+	<div id="cutaway_seg0"></div>
 
 	<h2>Spring</h2>
 	<p>Drag the <span class="naz-c1">mass</span> and let go. Stiffness sets how fast it oscillates, damping how fast it settles.</p>
@@ -54,13 +59,14 @@
 </main>
 <script type="module">
 	import { gearsFigure } from './gears.js';
-	import { engineFigure } from './engine.js';
+	import { engineFigure, cutawayFigure } from './engine.js';
 	import { springFigure } from './spring.js';
 	import { globeFigure } from './globe.js';
 	const $ = ( id ) => document.getElementById( id );
 	window.figures = {
 		gears: gearsFigure( $( 'gears' ), $( 'gears_sl0' ) ),
-		engine: engineFigure( $( 'engine' ), $( 'engine_sl0' ), $( 'engine_seg0' ) ),
+		engine: engineFigure( $( 'engine' ), $( 'engine_sl0' ) ),
+		cutaway: cutawayFigure( $( 'cutaway' ), $( 'cutaway_sl0' ), $( 'cutaway_seg0' ) ),
 		spring: springFigure( $( 'spring' ), $( 'spring_sl0' ), $( 'spring_sl1' ) ),
 		globe: globeFigure( $( 'globe' ) )
 	};
