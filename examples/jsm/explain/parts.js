@@ -241,7 +241,7 @@ export function pistonGeometry( { bore = 86, clearance = 0.2 } = {} ) {
 	const profile = [[ 0, 28.5 * k ], [ 29 * k, 28.5 * k ], [ 36 * k, 23.5 * k ], [ 36 * k, belt ], [ R, belt ]];
 	for ( const [ a, b ] of grooves ) profile.push( [ R, a ], [ R - depth, a ], [ R - depth, b ], [ R, b ] );
 	profile.push( [ R, top - 1 * k ], [ R - 1 * k, top ], [ 37.5 * k, top ], [ 36 * k, top - 1.1 * k ], [ 0, top - 1.1 * k ] );
-	const pieces = [ revolve( profile, 96 ) ];
+	const pieces = [ revolve( profile, 72 ) ];
 	const ink = [];
 
 	// thrust skirts: arcs of the bore circle between the two flat walls, seen in plan and extruded down
@@ -298,7 +298,7 @@ export function pistonGeometry( { bore = 86, clearance = 0.2 } = {} ) {
  */
 export function pistonRingGeometry( { bore = 86, height = 1.3, radial = 3.1, gap = 1.2 } = {} ) {
 
-	const g = extrude( sector( bore / 2 - radial, bore / 2, gap * DEG / 2, TAU - gap * DEG / 2 ), height, { curveSegments: 96 } );
+	const g = extrude( sector( bore / 2 - radial, bore / 2, gap * DEG / 2, TAU - gap * DEG / 2 ), height, { curveSegments: 72 } );
 	return g.rotateX( - Math.PI / 2 );
 
 }
@@ -557,7 +557,7 @@ export function valveGeometry( { head = 16.5, stem = 3, length = 104 } = {} ) {
 	}
 
 	profile.push( [ stem, length - 6 ], [ stem - 0.7, length - 5.4 ], [ stem - 0.7, length - 3.6 ], [ stem, length - 3 ], [ stem, length - 0.5 ], [ stem - 0.5, length ], [ 0, length ] );
-	return revolve( profile, 48 );
+	return revolve( profile, 36 );
 
 }
 
@@ -574,7 +574,7 @@ export function valveGeometry( { head = 16.5, stem = 3, length = 104 } = {} ) {
  */
 export function springGeometry( { radius = 10.5, wire = 1.9, length = 44, turns = 7 } = {} ) {
 
-	const along = 40 * turns, around = 10;
+	const along = 26 * turns, around = 8;
 	const pos = new Float32Array( ( along + 1 ) * ( around + 1 ) * 3 ), idx = [];
 	const h = length - 2 * wire;
 	for ( let i = 0; i <= along; i ++ ) {
@@ -698,7 +698,7 @@ export function camLift( angle, base = 15, lift = 9, halfAngle = 1.08 ) {
  */
 export function camshaftGeometry( { centres, noses, base = 15, lift = 9, width = 15, shaft = 10.5, span } ) {
 
-	const lobe = new Shape(), n = 120;
+	const lobe = new Shape(), n = 84;
 	for ( let i = 0; i < n; i ++ ) {
 
 		const a = i / n * TAU, r = camRadius( a, base, lift );
