@@ -19,3 +19,4 @@ import './addons/postprocessing/GTAOPass.tests.js';
 import './addons/pipelines/MeshletDrawingPipeline.tests.js';
 import './addons/explain/explain.tests.js';
 import './addons/explain/sim.tests.js';
+import './addons/explain/sky.tests.js';
