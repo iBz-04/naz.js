@@ -1364,7 +1364,6 @@ class LightProbeGridVoxelBaker {
 			const prevRT = renderer.getRenderTarget();
 			const prevCubeFace = renderer.getActiveCubeFace();
 			const prevMipLevel = renderer.getActiveMipmapLevel();
-			const prevXrEnabled = renderer.xr.enabled;
 			const prevInspector = renderer.inspector ? renderer.inspector.enabled : false;
 			const hasSunDisc = skyMesh !== null && skyMesh.showSunDisc !== undefined;
 			const prevSunDisc = hasSunDisc ? skyMesh.showSunDisc.value : false;
@@ -1372,7 +1371,6 @@ class LightProbeGridVoxelBaker {
 			try {
 
 				if ( renderer.inspector ) renderer.inspector.enabled = false;
-				renderer.xr.enabled = false;
 
 				if ( skyMesh !== null ) {
 
@@ -1394,7 +1392,6 @@ class LightProbeGridVoxelBaker {
 			} finally {
 
 				if ( hasSunDisc ) skyMesh.showSunDisc.value = prevSunDisc;
-				renderer.xr.enabled = prevXrEnabled;
 				renderer.setRenderTarget( prevRT, prevCubeFace, prevMipLevel );
 				if ( renderer.inspector ) renderer.inspector.enabled = prevInspector;
 
@@ -1495,11 +1492,9 @@ class LightProbeGridVoxelBaker {
 		const prevCubeFace = renderer.getActiveCubeFace();
 		const prevMipLevel = renderer.getActiveMipmapLevel();
 		const prevAutoClear = renderer.autoClear;
-		const prevXrEnabled = renderer.xr.enabled;
 		const prevInspector = renderer.inspector ? renderer.inspector.enabled : false;
 
 		if ( renderer.inspector ) renderer.inspector.enabled = false;
-		renderer.xr.enabled = false;
 		renderer.autoClear = false;
 
 		try {
@@ -1541,7 +1536,6 @@ class LightProbeGridVoxelBaker {
 		} finally {
 
 			renderer.autoClear = prevAutoClear;
-			renderer.xr.enabled = prevXrEnabled;
 			renderer.setRenderTarget( prevRT, prevCubeFace, prevMipLevel );
 			if ( renderer.inspector ) renderer.inspector.enabled = prevInspector;
 

@@ -175,16 +175,13 @@ class Sky extends Mesh {
 			const currentRenderTarget = renderer.getRenderTarget();
 			const currentActiveCubeFace = renderer.getActiveCubeFace();
 			const currentActiveMipmapLevel = renderer.getActiveMipmapLevel();
-			const currentXrEnabled = renderer.xr.enabled;
 			const currentShadowAutoUpdate = renderer.shadowMap.autoUpdate;
 
-			renderer.xr.enabled = false;
 			renderer.shadowMap.autoUpdate = false;
 
 			renderer.setRenderTarget( noiseTarget );
 			renderer.render( noiseMesh, noiseCamera );
 
-			renderer.xr.enabled = currentXrEnabled;
 			renderer.shadowMap.autoUpdate = currentShadowAutoUpdate;
 
 			renderer.setRenderTarget( currentRenderTarget, currentActiveCubeFace, currentActiveMipmapLevel );

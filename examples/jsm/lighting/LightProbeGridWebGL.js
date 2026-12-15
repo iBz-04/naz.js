@@ -301,7 +301,6 @@ class LightProbeGridWebGL extends Light {
 		const currentActiveCubeFace = renderer.getActiveCubeFace();
 		const currentActiveMipmapLevel = renderer.getActiveMipmapLevel();
 		const currentAutoClear = renderer.autoClear;
-		const currentXrEnabled = renderer.xr.enabled;
 		const currentShadowAutoUpdate = renderer.shadowMap.autoUpdate;
 		const currentMatrixWorldAutoUpdate = scene.matrixWorldAutoUpdate;
 		const currentVisible = this.visible;
@@ -343,7 +342,6 @@ class LightProbeGridWebGL extends Light {
 			renderTarget.viewport.copy( currentViewport );
 			renderer.setRenderTarget( currentRenderTarget, currentActiveCubeFace, currentActiveMipmapLevel );
 			renderer.autoClear = currentAutoClear;
-			renderer.xr.enabled = currentXrEnabled;
 			renderer.shadowMap.autoUpdate = currentShadowAutoUpdate;
 
 			if ( replacedSunLights !== null ) restoreSunLights( scene, replacedSunLights );

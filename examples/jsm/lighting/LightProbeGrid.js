@@ -605,7 +605,6 @@ class LightProbeGrid extends Light {
 		const currentActiveCubeFace = renderer.getActiveCubeFace();
 		const currentActiveMipmapLevel = renderer.getActiveMipmapLevel();
 		const currentAutoClear = renderer.autoClear;
-		const currentXrEnabled = renderer.xr.enabled;
 		const currentInspectorEnabled = renderer.inspector.enabled;
 		const currentMatrixWorldAutoUpdate = scene.matrixWorldAutoUpdate;
 		const currentVisible = this.visible;
@@ -617,7 +616,6 @@ class LightProbeGrid extends Light {
 		try {
 
 			renderer.inspector.enabled = false;
-			renderer.xr.enabled = false;
 			this.visible = false;
 
 			// Scene is static during the bake: update once, disable auto-update.
@@ -661,7 +659,6 @@ class LightProbeGrid extends Light {
 			renderTarget.viewport.copy( currentViewport );
 			renderer.setRenderTarget( currentRenderTarget, currentActiveCubeFace, currentActiveMipmapLevel );
 			renderer.autoClear = currentAutoClear;
-			renderer.xr.enabled = currentXrEnabled;
 			scene.matrixWorldAutoUpdate = currentMatrixWorldAutoUpdate;
 
 			for ( const { shadow, autoUpdate } of shadowStates ) shadow.autoUpdate = autoUpdate;
