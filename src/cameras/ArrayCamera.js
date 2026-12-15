@@ -2,8 +2,7 @@ import { PerspectiveCamera } from './PerspectiveCamera.js';
 
 /**
  * This type of camera can be used in order to efficiently render a scene with a
- * predefined set of cameras. This is an important performance aspect for
- * rendering VR scenes.
+ * predefined set of cameras.
  *
  * An instance of `ArrayCamera` always has an array of sub cameras. It's mandatory
  * to define for each sub camera the `viewport` property which determines the

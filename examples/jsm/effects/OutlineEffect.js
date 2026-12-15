@@ -409,7 +409,7 @@ class OutlineEffect {
 		};
 
 		/**
-		 * This method can be used to render outlines in VR.
+		 * This method can be used to render outlines from within `onAfterRender()`.
 		 *
 		 * ```js
 		 * const effect = new OutlineEffect( renderer );
