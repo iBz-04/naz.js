@@ -3,6 +3,6 @@
 > naz (Narrative, Animation, Z-depth) is a JavaScript 3D engine for interactive technical articles: many live figures per page through one shared GPU context, on WebGL 2 and WebGPU.
 
 - Engine: `import * as NAZ from 'naz.js'` (source in `src/`).
-- Explanation layer: `naz.js/explain` (`examples/jsm/explain/`): `Figure`, `Stage`, `Slider`, `SegmentedControl`, `ArcBall`, `Orbit`, `Handle`, overlay drawing, `HeadlightMaterial`, `inkedMesh`, `Section` (live hatched cuts), `parts` (engine and gear components as closed solids).
+- Explanation layer: `naz.js/explain` (`examples/jsm/explain/`): `Figure`, `Stage`, `Slider`, `SegmentedControl`, `ArcBall`, `Orbit`, `Handle`, overlay drawing, `HeadlightMaterial`, `inkedMesh`, `Section` (live hatched cuts), `GasVolume` and `Spray` (ray-marched gas, flame and fuel spray), `parts` (engine and gear components as closed solids).
 - Simulation layer: `naz.js/explain/sim` (`examples/jsm/explain/sim/`): `FluidGrid`, `FlowMarkers`, `ParticleGas`, `NBody`, `SPH`, `Chain`, `ModalString`, `Diffusion1D`, `BoundaryLayer`, `AudioEngine`.
-- Demos: `demo/index.html`, `demo/sim.html`. Agent rules: `AGENTS.md`.
+- Demos: `demo/index.html` (gears, four-cylinder engine, cutaway, piston assembly, spring, globe), `demo/sim.html`. Agent rules: `AGENTS.md`.
