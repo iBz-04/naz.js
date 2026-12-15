@@ -15,7 +15,6 @@
   <link rel="stylesheet" href="../examples/jsm/explain/explain.css">
   <link rel="stylesheet" href="bookplate-border.css">
   <link rel="stylesheet" href="meander-border.css">
-  <link rel="stylesheet" href="library-frame.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="site.css">
   <script type="importmap">
@@ -45,8 +44,7 @@
     <ol>
       <li><a class="toc-entry" href="#preface"><span class="toc-num">I.</span><span class="toc-title">Preface</span><span class="toc-leader" aria-hidden="true"></span><span class="toc-page">Plate I</span></a></li>
       <li><a class="toc-entry" href="#principles"><span class="toc-num">II.</span><span class="toc-title">Principles</span><span class="toc-leader" aria-hidden="true"></span><span class="toc-page">Plate II</span></a></li>
-      <li><a class="toc-entry" href="#guidebook"><span class="toc-num">III.</span><span class="toc-title">Guidebook</span><span class="toc-leader" aria-hidden="true"></span><span class="toc-page">&mdash;</span></a></li>
-      <li><a class="toc-entry" href="docs/index.html"><span class="toc-num">IV.</span><span class="toc-title">Documentation</span><span class="toc-leader" aria-hidden="true"></span><span class="toc-page">Parts I&ndash;V</span></a></li>
+      <li><a class="toc-entry" href="docs/index.html"><span class="toc-num">III.</span><span class="toc-title">Documentation</span><span class="toc-leader" aria-hidden="true"></span><span class="toc-page">Parts I&ndash;V</span></a></li>
     </ol>
   </nav>
 
@@ -107,34 +105,6 @@
     </div>
   </section>
 
-  <section id="guidebook" class="guidebook library" aria-labelledby="guidebook-heading">
-    <h2 id="guidebook-heading"><small>Chapter III</small>Guidebook</h2>
-    <h3 id="installation">Installation</h3>
-    <pre><code>npm install naz.js</code></pre>
-    <h3 id="first-figure">A first figure</h3>
-    <pre><code>import { Figure } from 'naz.js/explain';
-
-new Figure( document.getElementById( 'plate' ), {
-  aspect: 2,
-  draw( f, ctx ) {
-    const r = f.height / 3;
-    ctx.arc( f.width / 2, f.height / 2, r, 0, 2 * Math.PI );
-    ctx.stroke();
-  }
-} );</code></pre>
-    <p>
-      The module <code>naz.js/explain</code> holds the kit for building
-      figures, including sliders, cameras, handles, labels and engraved or
-      inked materials, while <code>naz.js/explain/sim</code> holds the physics
-      for flow, gases, orbits, planets, strings and sound.
-    </p>
-    <p>
-      The <a href="docs/index.html">documentation</a> goes through each of
-      these in turn, and its <a href="docs/examples.html">examples</a> run
-      every demonstration live so that you can try them before reading any
-      code.
-    </p>
-  </section>
 
   <footer class="colophon" aria-label="Colophon">
     <nav class="colophon-links" aria-label="Project links">
