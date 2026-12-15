@@ -2,6 +2,14 @@
 
 naz (Narrative, Animation, Z-depth) is a JavaScript 3D engine for interactive technical articles. It runs in the browser on WebGL 2 and WebGPU, and adds an explanation layer (figures, sliders, arcball and orbit cameras with inertia, draggable handles, labelled 2D overlays, cutaway and ink-outline materials) and a simulation layer (incompressible flow on the GPU with streak lines, hard-sphere gas, orbits, self-gravitating fluid, vibrating strings and chains, diffusion, boundary layers, Web Audio).
 
+<p align="center">
+  <img src="demo/media/fluid.gif" width="640" alt="Air flowing past a tilted plate: a vortex street with streak lines, simulated on the GPU">
+</p>
+<p align="center">
+  <img src="demo/media/engine.gif" width="340" alt="A crank, connecting rod and piston turning inside a hatched cutaway cylinder">
+  <img src="demo/media/gas.gif" width="300" alt="Gas molecules bouncing in a box, flashing as they collide, with a live pressure graph">
+</p>
+
 ## Quick start
 
 ```bash
@@ -28,7 +36,7 @@ import { FluidGrid, NBody, ParticleGas } from 'naz.js/explain/sim';
 | `examples/jsm/` | Add-ons, imported as `naz.js/addons/*`: controls, loaders, post-processing, lines, helpers |
 | `examples/jsm/explain/` | `naz.js/explain`: figures, shared stage, controls, cameras, handles, overlays, illustrative materials |
 | `examples/jsm/explain/sim/` | `naz.js/explain/sim`: GPU fluid and markers, particle gas, N-body, SPH, springs and strings, 1D fields, audio |
-| `demo/` | Demo pages: `index.html` (figures) and `sim.html` (simulations) |
+| `demo/` | Demo pages: `index.html` (figures) and `sim.html` (simulations); README animations in `media/` |
 | `test/unit/` | QUnit tests run in headless Chrome: 2,123 engine tests, 108 add-on tests |
 | `utils/` | Build configuration and the local development server |
 | `build/` | Generated bundles (`npm run build`) |
