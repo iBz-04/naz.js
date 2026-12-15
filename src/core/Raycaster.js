@@ -1,9 +1,6 @@
-import { Matrix4 } from '../math/Matrix4.js';
 import { Ray } from '../math/Ray.js';
 import { Layers } from './Layers.js';
 import { error } from '../utils.js';
-
-const _matrix = /*@__PURE__*/ new Matrix4();
 
 /**
  * This class is designed to assist with raycasting. Raycasting is used for
@@ -135,25 +132,6 @@ class Raycaster {
 			error( 'Raycaster: Unsupported camera type: ' + camera.type );
 
 		}
-
-	}
-
-	/**
-	 * Uses the given WebXR controller to compute a new origin and direction for the internal ray.
-	 *
-	 * @param {Group} controller - The target ray space of the controller, as returned by {@link WebXRManager#getController}
-	 * or {@link XRManager#getController}.
-	 * The ray's origin and direction are copied from its world matrix.
-	 * @return {Raycaster} A reference to this raycaster.
-	 */
-	setFromXRController( controller ) {
-
-		_matrix.identity().extractRotation( controller.matrixWorld );
-
-		this.ray.origin.setFromMatrixPosition( controller.matrixWorld );
-		this.ray.direction.set( 0, 0, - 1 ).applyMatrix4( _matrix );
-
-		return this;
 
 	}
 
