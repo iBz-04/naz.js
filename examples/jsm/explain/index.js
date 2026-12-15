@@ -14,4 +14,5 @@ export { ArcBall, Orbit, Handle } from './interaction.js';
 export * as overlay from './overlay.js';
 export { palette, withAlpha, label, arrow, arrowPath, circle, line, polyline, drawHandle, feather, project, font, labelSize } from './overlay.js';
 export { HeadlightMaterial, inkEdges, silhouette, inkedMesh } from './materials.js';
+export { EngravingMaterial, engraved } from './engraving.js';
 export * from './math.js';
