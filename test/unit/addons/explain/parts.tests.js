@@ -1,0 +1,136 @@
+import { BoxGeometry, Group, Vector3 } from 'naz.js';
+import { inkedMesh, tint } from '../../../../examples/jsm/explain/materials.js';
+import { Section } from '../../../../examples/jsm/explain/section.js';
+import * as parts from '../../../../examples/jsm/explain/parts.js';
+
+const close = ( assert, a, b, eps, msg ) => assert.ok( Math.abs( a - b ) <= eps, `${ msg }: ${ a } ≈ ${ b }` );
+
+// A solid is closed when every edge is shared by an even number of triangles.
+function openEdges( geometry ) {
+
+	const p = geometry.attributes.position.array, index = geometry.index ? geometry.index.array : null;
+	const n = index ? index.length : p.length / 3, edges = new Map();
+	const key = ( i ) => `${ Math.round( p[ i * 3 ] * 500 ) },${ Math.round( p[ i * 3 + 1 ] * 500 ) },${ Math.round( p[ i * 3 + 2 ] * 500 ) }`;
+	for ( let i = 0; i < n; i += 3 ) {
+
+		const k = [ 0, 1, 2 ].map( ( j ) => key( index ? index[ i + j ] : i + j ) );
+		if ( k[ 0 ] === k[ 1 ] || k[ 1 ] === k[ 2 ] || k[ 2 ] === k[ 0 ] ) continue; // collapsed on the axis of a turned part
+		for ( let j = 0; j < 3; j ++ ) {
+
+			const a = k[ j ], b = k[ ( j + 1 ) % 3 ], e = a < b ? a + '|' + b : b + '|' + a;
+			edges.set( e, ( edges.get( e ) || 0 ) + 1 );
+
+		}
+
+	}
+
+	let open = 0;
+	for ( const count of edges.values() ) if ( count % 2 ) open ++;
+	return open;
+
+}
+
+export default QUnit.module( 'Explain', () => {
+
+	QUnit.module( 'parts', () => {
+
+		QUnit.test( 'crank and slider keep the rod length', ( assert ) => {
+
+			const k = {};
+			parts.crankSlider( 0, 43, 142, k );
+			close( assert, k.pin, 185, 1e-9, 'top dead centre is throw plus rod' );
+			parts.crankSlider( Math.PI, 43, 142, k );
+			close( assert, k.pin, 99, 1e-9, 'bottom dead centre is rod minus throw' );
+			for ( const a of [ 0.3, 1.2, 2.5, 4.1, 5.9 ] ) {
+
+				parts.crankSlider( a, 43, 142, k );
+				close( assert, Math.hypot( k.x, k.pin - k.y ), 142, 1e-9, 'pin to pin distance' );
+				close( assert, - Math.sin( k.lean ) * 142, - k.x, 1e-9, 'the rod leans towards the wrist pin' );
+
+			}
+
+		} );
+
+		QUnit.test( 'a flat tappet lifts only while the lobe passes', ( assert ) => {
+
+			close( assert, parts.camLift( 0 ), 9, 1e-9, 'full lift on the nose' );
+			assert.strictEqual( parts.camLift( Math.PI ), 0, 'no lift on the base circle' );
+			let previous = parts.camLift( 0 );
+			for ( let a = 0.05; a < 2; a += 0.05 ) {
+
+				const lift = parts.camLift( a );
+				assert.ok( lift <= previous + 1e-9 && lift >= 0, 'lift falls steadily away from the nose' );
+				previous = lift;
+
+			}
+
+			close( assert, parts.camLift( 0.4 ), parts.camLift( - 0.4 ), 1e-9, 'the lobe is symmetric' );
+
+		} );
+
+		QUnit.test( 'a belt around two equal pulleys has the textbook length', ( assert ) => {
+
+			const path = parts.beltPath( [ { x: 0, y: 0, r: 30 }, { x: 200, y: 0, r: 30 } ], 0.5 );
+			close( assert, path.length, 2 * 200 + 2 * Math.PI * 30, 0.05, 'two straight runs and one full turn' );
+
+		} );
+
+		QUnit.test( 'parts are closed solids', ( assert ) => {
+
+			assert.strictEqual( openEdges( parts.pistonRingGeometry() ), 0, 'piston ring' );
+			assert.strictEqual( openEdges( parts.wristPinGeometry() ), 0, 'wrist pin' );
+			assert.strictEqual( openEdges( parts.crankWebGeometry() ), 0, 'crank web' );
+			assert.strictEqual( openEdges( parts.valveGeometry() ), 0, 'valve' );
+			assert.strictEqual( openEdges( parts.cylinderBarrelGeometry() ), 0, 'cylinder barrel' );
+			assert.strictEqual( openEdges( parts.crankcaseGeometry() ), 0, 'crankcase' );
+			assert.strictEqual( openEdges( parts.cylinderHeadGeometry() ), 0, 'cylinder head' );
+			const rod = parts.connectingRodGeometry();
+			assert.strictEqual( openEdges( rod.rod ) + openEdges( rod.cap ), 0, 'connecting rod and cap' );
+
+		} );
+
+		QUnit.test( 'the piston reports where its rings and pin go', ( assert ) => {
+
+			const g = parts.pistonGeometry( { bore: 86 } );
+			assert.strictEqual( g.userData.rings.length, 3 );
+			g.computeBoundingBox();
+			close( assert, g.boundingBox.max.y, 36, 1e-3, 'crown height above the pin' );
+			close( assert, g.boundingBox.max.x, 42.8, 1e-3, 'runs with clearance in the bore' );
+
+		} );
+
+	} );
+
+	QUnit.module( 'section', () => {
+
+		QUnit.test( 'tint scales the displayed colour', ( assert ) => {
+
+			const c = tint( '#808080', 0.5 ).convertLinearToSRGB();
+			close( assert, c.r, 0.5 * 128 / 255, 1e-3, 'half the displayed grey' );
+
+		} );
+
+		QUnit.test( 'a cut through a box traces its four walls', ( assert ) => {
+
+			const root = new Group();
+			const box = inkedMesh( new BoxGeometry( 2, 2, 2 ), { cap: 'none' } );
+			root.add( box );
+			root.updateMatrixWorld( true );
+			const section = new Section( root, { normal: new Vector3( 0, 0, - 1 ), constant: 0.5 } );
+			section.add( box );
+			section.update();
+			const contour = section.entries[ 0 ].contour;
+			assert.strictEqual( contour.geometry.instanceCount, 8, 'two triangles per wall, one segment each' );
+			const a = contour.geometry.attributes.instanceStart.data.array;
+			for ( let i = 0; i < 8 * 6; i += 3 ) close( assert, a[ i + 2 ], 0.5, 1e-6, 'the contour lies in the plane' );
+
+			section.enabled = false;
+			section.update();
+			assert.notOk( section.entries[ 0 ].cap.visible, 'switching the cut off hides its face' );
+			assert.ok( section.plane.distanceToPoint( new Vector3( 0, 0, 5 ) ) > 0, 'and clips nothing' );
+
+		} );
+
+	} );
+
+} );
