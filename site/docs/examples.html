@@ -79,31 +79,39 @@
         <div id="fluid_seg0"></div>
         <figcaption><span>Example 5</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/fluid.js">fluid.js</a>, which you can read on GitHub.</figcaption>
       </figure>
+      <h2 id="ex-airfoil">Wing</h2>
+      <p>Air flows over a wing on a grid that wraps around it, and raising the angle of attack increases the lift until the flow tears away from the upper surface and the wing stalls.</p>
+      <figure class="example">
+        <div id="airfoil"></div>
+        <div id="airfoil_sl0"></div>
+        <div id="airfoil_seg0"></div>
+        <figcaption><span>Example 6</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/airfoil.js">airfoil.js</a>, which you can read on GitHub.</figcaption>
+      </figure>
       <h2 id="ex-gas">Gas in a box</h2>
       <p>Molecules bounce off each other and off the walls, and pushing the wall in raises the pressure because the moving wall speeds up every molecule it strikes.</p>
       <figure class="example">
         <div id="gas"></div>
         <div id="gas_sl0"></div>
-        <figcaption><span>Example 6</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/gas.js">gas.js</a>, which you can read on GitHub.</figcaption>
+        <figcaption><span>Example 7</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/gas.js">gas.js</a>, which you can read on GitHub.</figcaption>
       </figure>
       <h2 id="ex-orbit">Orbit</h2>
       <p>You can drag the moon and the tip of its velocity arrow, watch the dotted line show where it will go, and then press play.</p>
       <figure class="example">
         <div id="orbit"></div>
-        <figcaption><span>Example 7</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/orbit.js">orbit.js</a>, which you can read on GitHub.</figcaption>
+        <figcaption><span>Example 8</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/orbit.js">orbit.js</a>, which you can read on GitHub.</figcaption>
       </figure>
       <h2 id="ex-impact">Giant impact</h2>
       <p>A planet made of fluid particles with a dense core is held together by its own gravity, and you can aim a smaller body at it and press play.</p>
       <figure class="example">
         <div id="impact"></div>
-        <figcaption><span>Example 8</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/impact.js">impact.js</a>, which you can read on GitHub.</figcaption>
+        <figcaption><span>Example 9</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/impact.js">impact.js</a>, which you can read on GitHub.</figcaption>
       </figure>
       <h2 id="ex-string">Plucked string</h2>
       <p>You can drag across the string and let it go to hear it ring, and moving the fret shortens it and raises the pitch.</p>
       <figure class="example">
         <div id="string"></div>
         <div id="string_sl0"></div>
-        <figcaption><span>Example 9</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/string.js">string.js</a>, which you can read on GitHub.</figcaption>
+        <figcaption><span>Example 10</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/string.js">string.js</a>, which you can read on GitHub.</figcaption>
       </figure>
     </article>
   </div>
@@ -115,6 +123,7 @@
     import { globeFigure } from '../../demo/globe.js';
     import { fluidFigure } from '../../demo/fluid.js';
     import { gasFigure } from '../../demo/gas.js';
+    import { airfoilFigure } from '../../demo/airfoil.js';
     import { orbitFigure } from '../../demo/orbit.js';
     import { impactFigure } from '../../demo/impact.js';
     import { stringFigure } from '../../demo/string.js';
@@ -124,6 +133,7 @@
     springFigure( $( 'spring' ), $( 'spring_sl0' ), $( 'spring_sl1' ) );
     globeFigure( $( 'globe' ) );
     fluidFigure( $( 'fluid' ), $( 'fluid_sl0' ), $( 'fluid_seg0' ) );
+    airfoilFigure( $( 'airfoil' ), $( 'airfoil_sl0' ), $( 'airfoil_seg0' ) );
     gasFigure( $( 'gas' ), $( 'gas_sl0' ) );
     orbitFigure( $( 'orbit' ) );
     impactFigure( $( 'impact' ) );

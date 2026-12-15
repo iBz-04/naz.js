@@ -76,6 +76,8 @@ new Figure( document.getElementById( &#x27;gas2d&#x27; ), {
         <dd>This class solves incompressible flow on the GPU on a staggered grid, with obstacles and inflow written as short GLSL functions, and it can show speed, vorticity, pressure or dye.</dd>
         <dt>FlowMarkers</dt>
         <dd>This class carries markers through a <code>FluidGrid</code> on the GPU and draws their recent paths as streak lines of constant width.</dd>
+        <dt>AirfoilFlow</dt>
+        <dd>This class solves viscous flow around a wing on a grid that wraps the wing exactly and shrinks towards its surface, so it captures lift, the boundary layer and stall, and it reports the lift and drag coefficients as the flow develops.</dd>
         <dt>ParticleGas</dt>
         <dd>This class simulates hard spheres in two or three dimensions, with walls that can move like a piston and a record of the impulse every wall receives, so that pressure can be measured.</dd>
         <dt>NBody</dt>
