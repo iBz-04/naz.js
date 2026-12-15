@@ -1,6 +1,6 @@
 // A four-cylinder engine without its block and head: crank train, valve train and timing drive, all running in step.
 import { Scene, OrthographicCamera, Group, Quaternion, Euler, Vector3, Color } from 'naz.js';
-import { Figure, ArcBall, Section, GasVolume, Spray, inkedMesh, palette, parts, label, labelSize, project, fadeWindow, smoothstep } from 'naz.js/explain';
+import { Figure, ArcBall, Section, GasVolume, Spray, getStage, inkedMesh, palette, parts, label, labelSize, project, fadeWindow, smoothstep } from 'naz.js/explain';
 
 const THROW = 43, ROD = 142, BORE = 86, DECK = 221;
 const VALVE_X = 17.5, VALVE_Y = ( BORE / 2 - VALVE_X ) * Math.tan( 20 * Math.PI / 180 ); // head centre, on the pent roof
@@ -67,6 +67,8 @@ export function engineFigure( container, angleEl, viewEl ) {
 	const P = palette();
 	const steel = '#D2D2D2', dark = '#6A6A6A', iron = '#C9CDD2';
 	const part = ( g, color, o ) => inkedMesh( g, Object.assign( { color, cap: 'none' }, o ) );
+	// on phones the many small parts of the valve train keep their edge lines but skip the outline pass, which halves their cost
+	const small = getStage().coarsePointer ? { silhouettes: false } : {};
 
 	const scene = new Scene();
 	const root = new Group();
@@ -112,8 +114,8 @@ export function engineFigure( container, angleEl, viewEl ) {
 		axis.rotation.z = - side * TILT; // stems lean outwards, intake to +X
 		const valve = part( exhaust ? exhaustG : valveG, exhaust ? P.c5 : P.c3 );
 		const spring = part( springG, steel, { threshold: 80 } );
-		const retainer = part( retainerG, exhaust ? P.c5 : P.c3 );
-		const tappet = part( tappetG, steel );
+		const retainer = part( retainerG, exhaust ? P.c5 : P.c3, small );
+		const tappet = part( tappetG, steel, small );
 		spring.position.y = SEAT;
 		axis.add( valve, spring, retainer, tappet );
 		root.add( axis );
