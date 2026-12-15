@@ -45,7 +45,7 @@ const COLOR_SPACE_SVG = SRGBColorSpace;
  * 		depthWrite: false
  * 	} );
  *
- * 	const shapes = SVGLoader.createShapes( path );
+ * 	const shapes = path.toShapes();
  *
  * 	for ( let j = 0; j < shapes.length; j ++ ) {
  *
@@ -2213,21 +2213,6 @@ class SVGLoader extends Loader {
 			side: DoubleSide,
 			depthWrite: false,
 		} );
-
-	}
-
-	/**
-	 * Creates from the given shape path and array of shapes.
-	 *
-	 * @deprecated since 185.
-	 * @param {ShapePath} shapePath - The shape path.
-	 * @return {Array<Shape>} An array of shapes.
-	 */
-	static createShapes( shapePath ) {
-
-		console.warn( 'SVGLoader: createShapes() is deprecated. Use shapePath.toShapes() instead.' ); // @deprecated, r185
-
-		return shapePath.toShapes();
 
 	}
 
