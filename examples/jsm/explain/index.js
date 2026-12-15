@@ -15,6 +15,7 @@ export * as overlay from './overlay.js';
 export { palette, withAlpha, shade, label, arrow, arrowPath, circle, line, polyline, coil, drawHandle, feather, project, font, labelSize } from './overlay.js';
 export { HeadlightMaterial, inkEdges, silhouette, inkedMesh, tint } from './materials.js';
 export { Section } from './section.js';
+export { GasVolume, Spray } from './volume.js';
 export * as parts from './parts.js';
 export { EngravingMaterial, engraved } from './engraving.js';
 export { gearOutline, PRESSURE_ANGLE } from './shapes.js';
