@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>naz/explain demo</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../examples/jsm/explain/explain.css">
+<style>
+	body { margin: 0; background: var(--naz-paper); color: var(--naz-text); font-family: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; }
+	main { max-width: 44rem; margin: 0 auto; padding: 2rem 3rem 6rem; }
+	p { font-size: 1.2em; line-height: 1.6em; margin: 0.7em 0; }
+	h1, h2 { color: #535353; font-weight: 600; }
+	@media (max-width: 450px) { main { padding: 1rem 1.2rem 4rem; } p { font-size: 1.1em; } }
+</style>
+<script type="importmap">
+{
+	"imports": {
+		"naz.js": "../src/Naz.js",
+		"naz.js/addons/": "../examples/jsm/",
+		"naz.js/explain": "../examples/jsm/explain/index.js",
+		"naz.js/explain/sim": "../examples/jsm/explain/sim/index.js"
+	}
+}
+</script>
+</head>
+<body>
+<main>
+	<h1>naz/explain</h1>
+	<p>Four figures, one WebGL context. Each figure repaints only when something changes, and only while it is on screen. <a href="sim.html">Simulations →</a></p>
+
+	<h2>Gears</h2>
+	<p>The <span class="naz-c1">small gear</span> drives the <span class="naz-c2">large gear</span>. Their teeth are involute curves, so the contact point always travels along the same straight <span class="naz-c3">line of action</span>.</p>
+	<div id="gears"></div>
+	<div id="gears_sl0"></div>
+
+	<h2>Crank and piston</h2>
+	<p>Drag the figure to turn it. The <span class="naz-c3">crank</span> turns, the <span class="naz-c2">connecting rod</span> converts that rotation into the up-and-down motion of the <span class="naz-c1">piston</span>.</p>
+	<div id="engine"></div>
+	<div id="engine_sl0"></div>
+	<div id="engine_seg0"></div>
+
+	<h2>Spring</h2>
+	<p>Drag the <span class="naz-c1">mass</span> and let go. Stiffness sets how fast it oscillates, damping how fast it settles.</p>
+	<div id="spring"></div>
+	<div id="spring_sl0"></div>
+	<div id="spring_sl1"></div>
+
+	<h2>Globe</h2>
+	<p>Drag to turn the globe. Its tilt is limited so the poles never flip over.</p>
+	<div id="globe"></div>
+</main>
+<script type="module">
+	import { gearsFigure } from './gears.js';
+	import { engineFigure } from './engine.js';
+	import { springFigure } from './spring.js';
+	import { globeFigure } from './globe.js';
+	const $ = ( id ) => document.getElementById( id );
+	window.figures = {
+		gears: gearsFigure( $( 'gears' ), $( 'gears_sl0' ) ),
+		engine: engineFigure( $( 'engine' ), $( 'engine_sl0' ), $( 'engine_seg0' ) ),
+		spring: springFigure( $( 'spring' ), $( 'spring_sl0' ), $( 'spring_sl1' ) ),
+		globe: globeFigure( $( 'globe' ) )
+	};
+</script>
+</body>
+</html>
