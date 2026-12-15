@@ -44,8 +44,8 @@ header {
 .hero {
   float: right;
   display: block;
-  width: min(100%, calc(var(--header-height) * 1.15));
-  aspect-ratio: 1.15;
+  width: min(100%, calc(var(--header-height) * 0.97));
+  aspect-ratio: 0.97;
   shape-outside: inset(0 round 50%);
   shape-margin: clamp(0.6rem, 1.5vw, 1.25rem);
 }
