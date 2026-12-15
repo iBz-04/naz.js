@@ -1,0 +1,219 @@
+/* Documentation pages: a running head, a contents column and a reading column, in the same type and ink as the landing page. */
+
+:root {
+  /* Figures in the guide use muted printer's inks, like the hand-coloured plates of an old manual. */
+  --naz-c0: #b8902a;
+  --naz-c1: #a8462a;
+  --naz-c2: #2f6f5e;
+  --naz-c3: #2b4f7a;
+  --naz-c4: #8a5a78;
+  --naz-c5: #6b2238;
+  --naz-ink: #111;
+  --naz-text: #222;
+  --naz-muted: #6f6f6f;
+  --naz-paper: #fff;
+  --naz-control: #555;
+}
+
+body {
+  font-size: clamp(1.05rem, 1.3vw, 1.18rem);
+  line-height: 1.8;
+}
+
+.running-head {
+  min-height: 0; /* the landing page's header rule gives every header half the screen */
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 68rem;
+  width: calc(100% - 2 * clamp(1rem, 4vw, 2.5rem));
+  margin: 0 auto;
+  padding: 1.4rem 0 0.9rem;
+  border-bottom: 1px solid currentColor;
+}
+
+.running-head a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.running-head .mark {
+  font-size: 1.6rem;
+  letter-spacing: -0.06em;
+  text-transform: uppercase;
+}
+
+.running-head .section {
+  font-size: 0.78rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+.docs {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 42rem);
+  justify-content: center;
+  gap: clamp(2rem, 6vw, 5rem);
+  max-width: 68rem;
+  width: calc(100% - 2 * clamp(1rem, 4vw, 2.5rem));
+  margin: clamp(2.5rem, 6vw, 4rem) auto clamp(4rem, 8vw, 6rem);
+}
+
+.docs-nav {
+  position: sticky;
+  top: 1.5rem;
+  align-self: start;
+  font-size: 0.98rem;
+}
+
+.docs-nav h2 {
+  margin: 0 0 0.8em;
+  font-weight: 400;
+  font-size: 0.78rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+.docs-nav ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  line-height: 2.1;
+}
+
+.docs-nav a {
+  display: flex;
+  gap: 0.6em;
+  color: inherit;
+  text-decoration: none;
+}
+
+.docs-nav a span {
+  flex: none;
+  width: 2em;
+  font-style: italic;
+}
+
+.docs-nav a:hover,
+.docs-nav a[aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.docs article h1 {
+  margin: 0 0 1.2em;
+  font-weight: 400;
+  font-size: clamp(1.9rem, 3.4vw, 2.6rem);
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+}
+
+.docs article h1 small {
+  display: block;
+  margin-bottom: 0.6em;
+  font-size: 0.32em;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+}
+
+.docs article h2 {
+  margin: 2.2em 0 0.7em;
+  font-weight: 400;
+  font-size: 1.5rem;
+  letter-spacing: 0.04em;
+}
+
+.docs article h3 {
+  margin: 1.8em 0 0.5em;
+  font-weight: 400;
+  font-size: 1.15rem;
+  font-style: italic;
+}
+
+.docs article p {
+  margin: 0 0 1em;
+}
+
+.docs article a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+.docs article code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.86em;
+}
+
+.docs article pre {
+  box-sizing: border-box;
+  margin: 1.2em 0 1.4em;
+  padding: 0.8em 1em;
+  border-left: 2px solid currentColor;
+  background: rgba(17, 17, 17, 0.035);
+  font-size: 0.86em;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.docs article pre code {
+  font-size: inherit;
+}
+
+.docs article dl {
+  margin: 1em 0 1.4em;
+}
+
+.docs article dt {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.86em;
+}
+
+.docs article dd {
+  margin: 0.1em 0 0.9em 1.4em;
+}
+
+/* A live figure with its controls and a numbered caption. */
+.example {
+  margin: 2em 0 2.4em;
+}
+
+.example .naz-figure {
+  margin: 0 auto 0.6em;
+}
+
+.example figcaption {
+  margin-top: 0.8em;
+  font-size: 0.95rem;
+  font-style: italic;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.example figcaption span {
+  font-style: normal;
+  font-variant: small-caps;
+  letter-spacing: 0.08em;
+}
+
+.next {
+  margin-top: 3em;
+  padding-top: 1em;
+  border-top: 1px solid rgba(17, 17, 17, 0.25);
+  font-style: italic;
+  text-align: right;
+}
+
+@media (max-width: 52rem) {
+  .docs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .docs-nav {
+    position: static;
+    padding-bottom: 1.2rem;
+    border-bottom: 1px solid rgba(17, 17, 17, 0.25);
+  }
+}
