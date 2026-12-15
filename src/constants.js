@@ -65,16 +65,6 @@ export const BasicShadowMap = 0;
 export const PCFShadowMap = 1;
 
 /**
- * Filters shadow maps using the Percentage-Closer Filtering (PCF) algorithm with
- * better soft shadows especially when using low-resolution shadow maps.
- *
- * @type {number}
- * @constant
- * @deprecated since r186. Use `PCFShadowMap` instead.
- */
-export const PCFSoftShadowMap = 2;
-
-/**
  * Filters shadow maps using the Variance Shadow Map (VSM) algorithm.
  * When using VSMShadowMap all shadow receivers will also cast shadows.
  *

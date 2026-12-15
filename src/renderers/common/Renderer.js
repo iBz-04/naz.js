@@ -28,7 +28,7 @@ import { ColorManagement } from '../../math/ColorManagement.js';
 import { Vector2 } from '../../math/Vector2.js';
 import { Vector4 } from '../../math/Vector4.js';
 import { RenderTarget } from '../../core/RenderTarget.js';
-import { DoubleSide, BackSide, FrontSide, SRGBColorSpace, NoToneMapping, LinearFilter, HalfFloatType, RGBAFormat, PCFShadowMap, PCFSoftShadowMap, VSMShadowMap, RenderObjectRefreshType } from '../../constants.js';
+import { DoubleSide, BackSide, FrontSide, SRGBColorSpace, NoToneMapping, LinearFilter, HalfFloatType, RGBAFormat, PCFShadowMap, VSMShadowMap, RenderObjectRefreshType } from '../../constants.js';
 
 import { float, vec3, vec4, Fn } from '../../nodes/tsl/TSLCore.js';
 import { reference } from '../../nodes/accessors/ReferenceNode.js';
@@ -1040,16 +1040,6 @@ class Renderer {
 
 		if ( prepare !== undefined ) await prepare;
 
-		if ( this.shadowMap.type === PCFSoftShadowMap ) {
-
-			warn( 'WebGPURenderer: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.' );
-
-			this.shadowMap.type = PCFShadowMap;
-
-		}
-
-		//
-
 		if ( targetScene === null ) targetScene = scene;
 
 		// Use the actual scene for caching when compiling individual objects
@@ -2031,16 +2021,6 @@ class Renderer {
 	_renderScene( scene, camera, useFrameBufferTarget = true ) {
 
 		if ( this._isDeviceLost === true ) return;
-
-		if ( this.shadowMap.type === PCFSoftShadowMap ) {
-
-			warn( 'WebGPURenderer: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.' );
-
-			this.shadowMap.type = PCFShadowMap;
-
-		}
-
-		//
 
 		const frameBufferTarget = useFrameBufferTarget ? this._getFrameBufferTarget() : null;
 
