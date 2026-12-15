@@ -192,16 +192,6 @@ class WebGLBackend extends Backend {
 		 */
 		this._supportsInvalidateFramebuffer = typeof navigator === 'undefined' ? false : /OculusBrowser/g.test( navigator.userAgent );
 
-		/**
-		 * The target framebuffer when rendering with
-		 * the WebXR device API.
-		 *
-		 * @private
-		 * @type {?WebGLFramebuffer}
-		 * @default null
-		 */
-		this._xrFramebuffer = null;
-
 	}
 
 	/**
@@ -2199,8 +2189,6 @@ class WebGLBackend extends Backend {
 			const { depthBuffer, stencilBuffer } = renderTarget;
 
 			const isCube = renderTarget.isCubeRenderTarget === true;
-			const isXRRenderTarget = renderTarget.isXRRenderTarget === true;
-			const _hasExternalTextures = ( isXRRenderTarget === true && renderTarget._hasExternalTextures === true );
 
 			let msaaFb = renderTargetContextData.msaaFrameBuffer;
 			let depthRenderbuffer = renderTargetContextData.depthRenderbuffer;
@@ -2230,10 +2218,6 @@ class WebGLBackend extends Backend {
 				renderTargetContextData.cubeFramebuffers || ( renderTargetContextData.cubeFramebuffers = {} );
 
 				fb = renderTargetContextData.cubeFramebuffers[ cacheKey ];
-
-			} else if ( isXRRenderTarget && _hasExternalTextures === false ) {
-
-				fb = this._xrFramebuffer;
 
 			} else {
 
@@ -2307,52 +2291,33 @@ class WebGLBackend extends Backend {
 
 				const depthStyle = stencilBuffer ? gl.DEPTH_STENCIL_ATTACHMENT : gl.DEPTH_ATTACHMENT;
 
-				if ( renderTarget._autoAllocateDepthBuffer === true ) {
+				if ( descriptor.depthTexture !== null ) {
 
-					const renderbuffer = gl.createRenderbuffer();
-					this.textureUtils.setupRenderBufferStorage( renderbuffer, descriptor, 0, useMultisampledRTT );
-					renderTargetContextData.xrDepthRenderbuffer = renderbuffer;
 					depthInvalidationArray.push( stencilBuffer ? gl.DEPTH_STENCIL_ATTACHMENT : gl.DEPTH_ATTACHMENT );
 
-					gl.bindRenderbuffer( gl.RENDERBUFFER, renderbuffer );
-					gl.framebufferRenderbuffer( gl.FRAMEBUFFER, depthStyle, gl.RENDERBUFFER, renderbuffer );
+					const textureData = this.get( descriptor.depthTexture );
 
+					if ( renderTarget.multiview ) {
 
-				} else {
+						multiviewExt.framebufferTextureMultisampleMultiviewOVR( gl.FRAMEBUFFER, depthStyle, textureData.textureGPU, 0, samples, 0, 2 );
 
-					if ( descriptor.depthTexture !== null ) {
+					} else {
 
-						depthInvalidationArray.push( stencilBuffer ? gl.DEPTH_STENCIL_ATTACHMENT : gl.DEPTH_ATTACHMENT );
+						if ( descriptor.depthTexture.isArrayTexture ) {
 
-						const textureData = this.get( descriptor.depthTexture );
+							const layer = descriptor.activeCubeFace;
 
-						if ( renderTarget.multiview ) {
+							gl.framebufferTextureLayer( gl.FRAMEBUFFER, depthStyle, textureData.textureGPU, 0, layer );
 
-							multiviewExt.framebufferTextureMultisampleMultiviewOVR( gl.FRAMEBUFFER, depthStyle, textureData.textureGPU, 0, samples, 0, 2 );
+						} else if ( descriptor.depthTexture.isCubeTexture ) {
 
-						} else if ( _hasExternalTextures && useMultisampledRTT ) {
+							const cubeFace = descriptor.activeCubeFace;
 
-							multisampledRTTExt.framebufferTexture2DMultisampleEXT( gl.FRAMEBUFFER, depthStyle, gl.TEXTURE_2D, textureData.textureGPU, 0, samples );
+							gl.framebufferTexture2D( gl.FRAMEBUFFER, depthStyle, gl.TEXTURE_CUBE_MAP_POSITIVE_X + cubeFace, textureData.textureGPU, 0 );
 
 						} else {
 
-							if ( descriptor.depthTexture.isArrayTexture ) {
-
-								const layer = descriptor.activeCubeFace;
-
-								gl.framebufferTextureLayer( gl.FRAMEBUFFER, depthStyle, textureData.textureGPU, 0, layer );
-
-							} else if ( descriptor.depthTexture.isCubeTexture ) {
-
-								const cubeFace = descriptor.activeCubeFace;
-
-								gl.framebufferTexture2D( gl.FRAMEBUFFER, depthStyle, gl.TEXTURE_CUBE_MAP_POSITIVE_X + cubeFace, textureData.textureGPU, 0 );
-
-							} else {
-
-								gl.framebufferTexture2D( gl.FRAMEBUFFER, depthStyle, gl.TEXTURE_2D, textureData.textureGPU, 0 );
-
-							}
+							gl.framebufferTexture2D( gl.FRAMEBUFFER, depthStyle, gl.TEXTURE_2D, textureData.textureGPU, 0 );
 
 						}
 
@@ -2385,9 +2350,9 @@ class WebGLBackend extends Backend {
 
 				}
 
-				// rebind external XR textures
+				// rebind textures
 
-				if ( ( isXRRenderTarget || useMultisampledRTT || renderTarget.multiview ) && ( renderTarget._isOpaqueFramebuffer !== true ) ) {
+				if ( useMultisampledRTT || renderTarget.multiview ) {
 
 					state.bindFramebuffer( gl.FRAMEBUFFER, fb );
 
@@ -2417,29 +2382,19 @@ class WebGLBackend extends Backend {
 
 					const depthStyle = stencilBuffer ? gl.DEPTH_STENCIL_ATTACHMENT : gl.DEPTH_ATTACHMENT;
 
-					if ( renderTarget._autoAllocateDepthBuffer === true ) {
+					const textureData = this.get( descriptor.depthTexture );
 
-						const renderbuffer = renderTargetContextData.xrDepthRenderbuffer;
-						gl.bindRenderbuffer( gl.RENDERBUFFER, renderbuffer );
-						gl.framebufferRenderbuffer( gl.FRAMEBUFFER, depthStyle, gl.RENDERBUFFER, renderbuffer );
+					if ( renderTarget.multiview ) {
+
+						multiviewExt.framebufferTextureMultisampleMultiviewOVR( gl.FRAMEBUFFER, depthStyle, textureData.textureGPU, 0, samples, 0, 2 );
+
+					} else if ( useMultisampledRTT ) {
+
+						multisampledRTTExt.framebufferTexture2DMultisampleEXT( gl.FRAMEBUFFER, depthStyle, gl.TEXTURE_2D, textureData.textureGPU, 0, samples );
 
 					} else {
 
-						const textureData = this.get( descriptor.depthTexture );
-
-						if ( renderTarget.multiview ) {
-
-							multiviewExt.framebufferTextureMultisampleMultiviewOVR( gl.FRAMEBUFFER, depthStyle, textureData.textureGPU, 0, samples, 0, 2 );
-
-						} else if ( useMultisampledRTT ) {
-
-							multisampledRTTExt.framebufferTexture2DMultisampleEXT( gl.FRAMEBUFFER, depthStyle, gl.TEXTURE_2D, textureData.textureGPU, 0, samples );
-
-						} else {
-
-							gl.framebufferTexture2D( gl.FRAMEBUFFER, depthStyle, gl.TEXTURE_2D, textureData.textureGPU, 0 );
-
-						}
+						gl.framebufferTexture2D( gl.FRAMEBUFFER, depthStyle, gl.TEXTURE_2D, textureData.textureGPU, 0 );
 
 					}
 
@@ -2710,7 +2665,7 @@ class WebGLBackend extends Backend {
 				}
 
 			} else if ( this._supportsInvalidateFramebuffer === true && renderTargetContextData.framebuffers &&
-				( renderTarget._autoAllocateDepthBuffer === true || ( renderTarget.samples > 0 && renderTarget.storeMultisampledDepthBuffer === false ) ) ) {
+				renderTarget.samples > 0 && renderTarget.storeMultisampledDepthBuffer === false ) {
 
 				const fb = renderTargetContextData.framebuffers[ renderContext.getCacheKey() ];
 				state.bindFramebuffer( gl.DRAW_FRAMEBUFFER, fb );

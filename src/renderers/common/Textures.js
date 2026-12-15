@@ -252,25 +252,19 @@ class Textures extends DataMap {
 
 		const options = { sampleCount };
 
-		// XR render targets require no texture updates
+		for ( let i = 0; i < textures.length; i ++ ) {
 
-		if ( renderTarget.isXRRenderTarget !== true ) {
+			const texture = textures[ i ];
 
-			for ( let i = 0; i < textures.length; i ++ ) {
+			if ( textureNeedsUpdate ) texture.needsUpdate = true;
 
-				const texture = textures[ i ];
+			this.updateTexture( texture, options );
 
-				if ( textureNeedsUpdate ) texture.needsUpdate = true;
+		}
 
-				this.updateTexture( texture, options );
+		if ( depthTexture ) {
 
-			}
-
-			if ( depthTexture ) {
-
-				this.updateTexture( depthTexture, options );
-
-			}
+			this.updateTexture( depthTexture, options );
 
 		}
 

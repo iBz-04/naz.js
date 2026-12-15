@@ -1227,9 +1227,8 @@ class WebGLTextureUtils {
 	 * @param {WebGLRenderbuffer} renderbuffer - The render buffer.
 	 * @param {RenderContext} renderContext - The render context.
 	 * @param {number} samples - The MSAA sample count.
-	 * @param {boolean} [useMultisampledRTT=false] - Whether to use WEBGL_multisampled_render_to_texture or not.
 	 */
-	setupRenderBufferStorage( renderbuffer, renderContext, samples, useMultisampledRTT = false ) {
+	setupRenderBufferStorage( renderbuffer, renderContext, samples ) {
 
 		const { gl } = this;
 		const { depthTexture, renderTarget } = renderContext;
@@ -1242,13 +1241,7 @@ class WebGLTextureUtils {
 
 			let glInternalFormat = gl.DEPTH_COMPONENT24;
 
-			if ( useMultisampledRTT === true ) {
-
-				const multisampledRTTExt = this.extensions.get( 'WEBGL_multisampled_render_to_texture' );
-
-				multisampledRTTExt.renderbufferStorageMultisampleEXT( gl.RENDERBUFFER, renderTarget.samples, glInternalFormat, width, height );
-
-			} else if ( samples > 0 ) {
+			if ( samples > 0 ) {
 
 				if ( depthTexture && depthTexture.isDepthTexture ) {
 
