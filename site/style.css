@@ -319,92 +319,6 @@ a.toc-entry:focus-visible .toc-title {
   text-decoration-thickness: 2px;
 }
 
-.guidebook {
-  box-sizing: border-box;
-  --library-lettering-bottom: none;
-  --library-padding: clamp(0.75rem, 2.2vw, 2rem);
-  min-height: calc(520 * var(--library-unit));
-  /*
-   * Bleed the outer cornice and column edges slightly off narrow viewports so
-   * the inner reading column stays comfortable instead of getting squeezed.
-   */
-  margin:
-    0 clamp(calc(-56 * var(--library-unit)), 20vw - 6.75rem, 24px)
-    clamp(4rem, 8vw, 7rem);
-  font-size: clamp(1.05rem, 1.4vw, 1.25rem);
-  line-height: 1.75;
-}
-
-.guidebook > * {
-  max-width: 46rem;
-  margin-inline: auto;
-}
-
-.guidebook h2 {
-  margin-block: 0 0.85em;
-  font-weight: 400;
-  font-size: clamp(1.4rem, 2.4vw, 1.85rem);
-  letter-spacing: 0.08em;
-  text-align: center;
-}
-
-.guidebook h3 {
-  margin-block: 1.4em 0.45em;
-  font-weight: 400;
-  font-size: clamp(1.15rem, 1.75vw, 1.4rem);
-  font-style: italic;
-  letter-spacing: 0.04em;
-}
-
-.guidebook h2 + h3 {
-  margin-top: 0;
-}
-
-.guidebook p {
-  margin-block: 0;
-}
-
-.guidebook p + p,
-.guidebook pre + p,
-.guidebook p + pre {
-  margin-top: 1em;
-}
-
-.guidebook a {
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.18em;
-}
-
-.guidebook a:hover,
-.guidebook a:focus-visible {
-  text-decoration-thickness: 2px;
-}
-
-.guidebook code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.84em;
-}
-
-.guidebook pre {
-  box-sizing: border-box;
-  margin-block: 1em;
-  padding: 0.7em 1em;
-  border-left: 2px solid currentColor;
-  background: rgba(17, 17, 17, 0.035);
-  font-size: 0.82em;
-  line-height: 1.6;
-  /* Wrap long lines instead of scrolling. */
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  overflow: visible;
-}
-
-.guidebook pre code {
-  font-size: inherit;
-}
-
 .colophon {
   box-sizing: border-box;
   max-width: 46rem;
@@ -601,13 +515,6 @@ a.toc-entry:focus-visible .toc-title {
   .intro {
     grid-template-columns: minmax(0, 1fr);
     align-content: center;
-  }
-}
-
-@media (max-width: 36rem) {
-  .guidebook {
-    --library-unit: 0.36px;
-    margin-inline: 3px;
   }
 }
 
