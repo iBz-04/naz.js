@@ -2,22 +2,11 @@
 
 naz (Narrative, Animation, Z-depth) is a JavaScript 3D engine for interactive technical articles. It runs in readers' browsers on WebGL 2 and WebGPU; `naz.js/explain` and `naz.js/explain/sim` add the figure and simulation layers.
 
-## Standard
-
-This project targets **standardnet 1.3.0**. Read `core/foundations.md` there first, then the files for this project's profiles and languages. Where this file is stricter than standardnet, this file wins (FND-5). Where it is looser, it is wrong: say so instead of following it.
-
-| Field | Value |
-|---|---|
-| Profiles | public |
-| Languages | JavaScript (ES modules, JSDoc types), GLSL |
-
 ## Rules for every change
 
-- Write the spec first and get it approved; then write code (`core/specs.md`).
-- No fallbacks, mock data or swallowed errors; fail with a typed, descriptive error (`core/code.md`).
-- Never name where imported code came from, in code, comments or docs; licences live only in `sbom.cdx.json` (DOC-8, REPO-3).
-- No comments except non-obvious context; no summary documents (CODE-21, DOC-9).
-- Commit messages: `add:`, `enhance:`, `fix:` or `remove:` plus two or three words; no attribution of any kind (REPO-7, REPO-9).
+- Commit every small change on its own. Messages: `add:`, `enhance:`, `fix:` or `remove:` plus two or three words, no attribution or trailers.
+- Never mention where the code originally came from, in code, comments or docs.
+- Run lint and the unit tests before committing.
 
 ## Commands
 
