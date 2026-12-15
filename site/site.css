@@ -19,8 +19,8 @@
   text-align: center;
 }
 
-.imprint-top {
-  margin: 0 0 clamp(1.5rem, 4vh, 2.5rem);
+.imprint {
+  margin: clamp(1.5rem, 4vh, 2.5rem) 0 0;
   font-size: clamp(0.72rem, 1.1vw, 0.85rem);
   letter-spacing: 0.32em;
   text-transform: uppercase;
@@ -51,6 +51,7 @@
 
 .title-page .subtitle {
   margin: 0;
+  width: 100%;
   max-width: 30rem;
 }
 
