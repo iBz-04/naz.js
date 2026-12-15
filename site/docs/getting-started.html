@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Getting started · naz documentation</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&display=swap">
+  <link rel="stylesheet" href="../../examples/jsm/explain/explain.css">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="docs.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "naz.js": "../../src/Naz.js",
+      "naz.js/addons/": "../../examples/jsm/",
+      "naz.js/explain": "../../examples/jsm/explain/index.js",
+      "naz.js/explain/sim": "../../examples/jsm/explain/sim/index.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header class="running-head">
+    <a class="mark" href="../index.html">naz</a>
+    <span class="section">Documentation</span>
+  </header>
+  <div class="docs">
+    <nav class="docs-nav" aria-label="Documentation contents">
+      <h2>Contents</h2>
+      <ol>
+        <li><a href="index.html"><span>I.</span>Overview</a></li>
+        <li><a href="getting-started.html" aria-current="page"><span>II.</span>Getting started</a></li>
+        <li><a href="figures.html"><span>III.</span>Figures</a></li>
+        <li><a href="simulations.html"><span>IV.</span>Simulations</a></li>
+        <li><a href="examples.html"><span>V.</span>Examples</a></li>
+      </ol>
+    </nav>
+    <article>
+      <h1><small>Part II</small>Getting started</h1>
+      <h2>Installation</h2>
+      <p>You can install naz from npm, after which every part of it is available to your bundler under the package name <code>naz.js</code>.</p>
+      <pre><code>npm install naz.js</code></pre>
+      <h2>Using it without a bundler</h2>
+      <p>If you would rather load plain ES modules in the browser, an import map tells the page where each part of the package lives, and the stylesheet gives sliders, buttons and figures their default look.</p>
+      <pre><code>&lt;link rel=&quot;stylesheet&quot; href=&quot;/node_modules/naz.js/examples/jsm/explain/explain.css&quot;&gt;
+&lt;script type=&quot;importmap&quot;&gt;
+{
+  &quot;imports&quot;: {
+    &quot;naz.js&quot;: &quot;/node_modules/naz.js/build/naz.module.js&quot;,
+    &quot;naz.js/addons/&quot;: &quot;/node_modules/naz.js/examples/jsm/&quot;,
+    &quot;naz.js/explain&quot;: &quot;/node_modules/naz.js/examples/jsm/explain/index.js&quot;,
+    &quot;naz.js/explain/sim&quot;: &quot;/node_modules/naz.js/examples/jsm/explain/sim/index.js&quot;
+  }
+}
+&lt;/script&gt;</code></pre>
+      <h2>A first figure</h2>
+      <p>A figure needs a container in your page, an aspect ratio and a draw function that paints it whenever something changes, and the example below adds a parameter that the slider underneath controls.</p>
+      <pre><code>import { Figure } from &#x27;naz.js/explain&#x27;;
+
+const wave = new Figure( document.getElementById( &#x27;wave&#x27; ), {
+  aspect: 2.5,
+  animated: true,
+  params: { frequency: 0.4 },
+  draw( f, ctx ) {
+    const k = 1 + f.params.frequency * 5;
+    ctx.beginPath();
+    for ( let x = 0; x &lt;= f.width; x += 2 ) {
+      const phase = x / f.width * k * 2 * Math.PI - f.time * 3;
+      const y = f.height / 2 + Math.sin( phase ) * f.height / 3;
+      if ( x === 0 ) ctx.moveTo( x, y );
+      else ctx.lineTo( x, y );
+    }
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+} );
+
+wave.slider( document.getElementById( &#x27;wave_sl0&#x27; ), &#x27;frequency&#x27;, { label: &#x27;Frequency&#x27; } );</code></pre>
+      <figure class="example">
+        <div id="wave"></div>
+        <div id="wave_sl0"></div>
+        <figcaption><span>Figure 1</span> is the code above running, so moving the slider changes the frequency of the wave.</figcaption>
+      </figure>
+      <p>The draw function receives the figure and a 2D context that is already scaled for the screen, so you work in CSS pixels across <code>f.width</code> by <code>f.height</code> while naz keeps the drawing sharp on high-density displays.</p>
+      <h2>Adding a 3D scene</h2>
+      <p>To show something in three dimensions, you build a scene with the engine as you normally would and call <code>f.renderScene( scene, camera )</code> inside the draw function, after which anything you draw with the 2D context appears on top of the rendered image.</p>
+      <pre><code>import { Scene, PerspectiveCamera, TorusKnotGeometry } from &#x27;naz.js&#x27;;
+import { Figure, ArcBall, engraved } from &#x27;naz.js/explain&#x27;;
+
+const scene = new Scene();
+scene.add( engraved( new TorusKnotGeometry( 1, 0.32, 240, 32 ), { hatch: &#x27;around&#x27;, axis: [ 0, 0, 1 ] } ) );
+
+const camera = new PerspectiveCamera( 30, 1, 0.1, 100 );
+camera.position.set( 0, 0, 8 );
+
+const control = new ArcBall();
+
+new Figure( document.getElementById( &#x27;knot&#x27; ), {
+  aspect: 1.6,
+  control,
+  draw( f ) {
+    camera.aspect = f.width / f.height;
+    camera.updateProjectionMatrix();
+    scene.children[ 0 ].quaternion.copy( control.quaternion );
+    f.renderScene( scene, camera );
+  }
+} );</code></pre>
+      <figure class="example">
+        <div id="knot"></div>
+        <figcaption><span>Figure 2</span> is an engraved torus knot that you can turn by dragging it, and it keeps spinning for a moment after you let go.</figcaption>
+      </figure>
+      <p class="next"><a href="figures.html">Continue with Figures</a></p>
+    </article>
+  </div>
+  <script type="module">
+import { Figure } from 'naz.js/explain';
+
+const wave = new Figure( document.getElementById( 'wave' ), {
+  aspect: 2.5,
+  animated: true,
+  params: { frequency: 0.4 },
+  draw( f, ctx ) {
+    const k = 1 + f.params.frequency * 5;
+    ctx.beginPath();
+    for ( let x = 0; x <= f.width; x += 2 ) {
+      const phase = x / f.width * k * 2 * Math.PI - f.time * 3;
+      const y = f.height / 2 + Math.sin( phase ) * f.height / 3;
+      if ( x === 0 ) ctx.moveTo( x, y );
+      else ctx.lineTo( x, y );
+    }
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+} );
+
+wave.slider( document.getElementById( 'wave_sl0' ), 'frequency', { label: 'Frequency' } );
+  </script>
+  <script type="module">
+import { Scene, PerspectiveCamera, TorusKnotGeometry } from 'naz.js';
+import { Figure, ArcBall, engraved } from 'naz.js/explain';
+
+const scene = new Scene();
+scene.add( engraved( new TorusKnotGeometry( 1, 0.32, 240, 32 ), { hatch: 'around', axis: [ 0, 0, 1 ] } ) );
+
+const camera = new PerspectiveCamera( 30, 1, 0.1, 100 );
+camera.position.set( 0, 0, 8 );
+
+const control = new ArcBall();
+
+new Figure( document.getElementById( 'knot' ), {
+  aspect: 1.6,
+  control,
+  draw( f ) {
+    camera.aspect = f.width / f.height;
+    camera.updateProjectionMatrix();
+    scene.children[ 0 ].quaternion.copy( control.quaternion );
+    f.renderScene( scene, camera );
+  }
+} );
+  </script>
+</body>
+</html>
