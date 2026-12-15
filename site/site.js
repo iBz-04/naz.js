@@ -1,8 +1,8 @@
-// The site's plates are live engravings: the engine in the masthead, gears beside the preface, an armillary sphere beside the principles.
+// The site's plates are live engravings, one per chapter.
 import { engineEngraving, gearsEngraving, armillaryEngraving } from './figures.js';
 
 const $ = ( id ) => document.getElementById( id );
 
-engineEngraving( $( 'hero' ) );
-gearsEngraving( $( 'preface-art' ) );
-armillaryEngraving( $( 'principles-art' ) );
+gearsEngraving( $( 'plate-gears' ) );
+armillaryEngraving( $( 'plate-armillary' ) );
+engineEngraving( $( 'plate-engine' ) );

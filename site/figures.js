@@ -55,7 +55,7 @@ export function engineEngraving( container ) {
 	scene.add( root );
 
 	const camera = new PerspectiveCamera( 24, 1, 0.1, 100 );
-	camera.position.set( 0, 0, 14 );
+	camera.position.set( 0, 0, 15.5 );
 	const control = new ArcBall( { quaternion: new Quaternion().setFromEuler( new Euler( 0.3, - 0.65, 0 ) ) } );
 
 	function pose( theta ) {
