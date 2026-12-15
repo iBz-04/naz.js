@@ -5,11 +5,11 @@ function WebGLAnimation() {
 	let animationLoop = null;
 	let requestId = null;
 
-	function onAnimationFrame( time, frame ) {
+	function onAnimationFrame( time ) {
 
 		requestId = context.requestAnimationFrame( onAnimationFrame );
 
-		animationLoop( time, frame );
+		animationLoop( time );
 
 	}
 
