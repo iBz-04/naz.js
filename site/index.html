@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>naz</title>
-  <meta name="description" content="naz (Narrative, Animation, Z-depth): a JavaScript 3D engine for interactive technical articles.">
+  <meta name="description" content="naz, short for Narrative, Animation and Z-depth, is a JavaScript 3D engine for interactive technical articles.">
   <meta property="og:site_name" content="naz">
   <meta property="og:title" content="naz">
-  <meta property="og:description" content="A JavaScript 3D engine for interactive technical articles.">
+  <meta property="og:description" content="naz is a JavaScript 3D engine for interactive technical articles and engineering diagrams.">
   <meta property="og:type" content="website">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -53,27 +53,28 @@
     <h2 id="preface-heading"><small>Chapter I</small>Preface</h2>
     <div class="chapter-body">
       <p>
-        The best technical writing lets the reader take the machine apart.
-        Turn the crank and the piston moves; push the wall and the pressure
-        rises; let go of the string and you hear it ring. naz is the engine
-        for writing that way.
+        Good technical writing lets the reader take the machine apart with
+        their own hands, so that turning the crank moves the piston, pushing
+        the wall raises the pressure and letting go of the string makes it
+        ring, and naz is an engine for writing in exactly that way.
       </p>
       <p>
-        A page can hold dozens of live figures. They all draw through one GPU
-        context, each repaints only when something in it changes, and only the
-        figures on screen do any work, so a long article stays light on a
-        phone.
+        A single page can hold dozens of live figures, because they all draw
+        through one GPU context, each of them repaints only when something in
+        it has changed, and only the figures that are on screen do any work,
+        which keeps even a long article light enough for a phone.
       </p>
       <p>
-        Around the 3D engine sit two layers: <strong>figures</strong>, with the
-        sliders, cameras, handles, labels and illustrative materials an
-        explanation needs; and <strong>simulations</strong>, the physics that
-        makes those figures behave like the real thing.
+        Around the 3D engine sit two layers, the first of which gives you the
+        figures themselves together with the sliders, cameras, handles, labels
+        and illustrative materials that an explanation needs, while the second
+        gives you the simulations whose physics makes those figures behave
+        like the real thing.
       </p>
     </div>
     <figure class="chapter-art plate">
       <div id="plate-gears"></div>
-      <figcaption><span>Plate I.</span> Spur gears in mesh: twelve teeth drive twenty.</figcaption>
+      <figcaption><span>Plate I</span> shows a pair of spur gears in mesh, with a gear of twelve teeth driving one of twenty.</figcaption>
     </figure>
   </section>
 
@@ -81,25 +82,26 @@
     <h2 id="principles-heading"><small>Chapter II</small>Principles</h2>
     <figure class="chapter-art plate">
       <div id="plate-armillary"></div>
-      <figcaption><span>Plate II.</span> Armillary sphere on a turned pedestal. Drag to turn it.</figcaption>
+      <figcaption><span>Plate II</span> shows an armillary sphere on a turned pedestal, which you can drag to turn.</figcaption>
     </figure>
     <div class="chapter-body">
       <p>
-        <strong>One context, many figures.</strong> Every figure renders into a
-        corner of a single shared canvas that only grows, then copies its
-        pixels into its own place in the page. Mixed sizes cost nothing.
+        Every figure renders into a corner of a single shared canvas that only
+        ever grows and then copies its pixels into its own place on the page,
+        so figures of different sizes cost nothing extra.
       </p>
       <p>
-        <strong>Work only when it shows.</strong> Figures paint on demand.
-        Off-screen figures neither run nor redraw, and a heavy simulation runs
-        only while it is the most visible one.
+        Figures paint only when something asks them to, so the ones that are
+        off screen neither run nor redraw, and a heavy simulation keeps running
+        only for as long as it is the most visible figure on the page.
       </p>
       <p>
-        <strong>Physics you can check.</strong> The flow solver matches
-        Poiseuille flow to 0.2 % and the decay of a Taylor–Green vortex to
-        0.1 %; orbits keep the Kepler period; the boundary layer follows
-        Blasius. Each figure steps on simulated time, so it behaves the same
-        at 60 and 120 frames per second.
+        The physics can be checked against known results, since the flow
+        solver matches Poiseuille flow to within 0.2 % and the decay of a
+        Taylor–Green vortex to within 0.1 %, orbits keep their Kepler period,
+        the boundary layer follows the Blasius solution, and every figure steps
+        on simulated time so that it behaves the same at 60 and at 120 frames
+        per second.
       </p>
     </div>
   </section>
@@ -120,10 +122,10 @@ new Figure( document.getElementById( 'plate' ), {
   }
 } );</code></pre>
     <p>
-      <code>naz.js/explain</code> holds the figure kit: sliders, cameras,
-      handles, labels and engraved or inked materials.
-      <code>naz.js/explain/sim</code> holds the physics: flow, gases, orbits,
-      planets, strings and sound.
+      The module <code>naz.js/explain</code> holds the kit for building
+      figures, including sliders, cameras, handles, labels and engraved or
+      inked materials, while <code>naz.js/explain/sim</code> holds the physics
+      for flow, gases, orbits, planets, strings and sound.
     </p>
   </section>
 
