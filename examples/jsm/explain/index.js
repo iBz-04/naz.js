@@ -12,7 +12,7 @@ export { Figure } from './Figure.js';
 export { Slider, SegmentedControl, iconButton, setIcon } from './controls.js';
 export { ArcBall, Orbit, Handle } from './interaction.js';
 export * as overlay from './overlay.js';
-export { palette, withAlpha, label, arrow, arrowPath, circle, line, polyline, drawHandle, feather, project, font, labelSize } from './overlay.js';
+export { palette, withAlpha, shade, label, arrow, arrowPath, circle, line, polyline, coil, drawHandle, feather, project, font, labelSize } from './overlay.js';
 export { HeadlightMaterial, inkEdges, silhouette, inkedMesh, tint } from './materials.js';
 export { Section } from './section.js';
 export * as parts from './parts.js';

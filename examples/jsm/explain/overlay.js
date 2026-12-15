@@ -54,6 +54,22 @@ export function withAlpha( hex, a ) {
 
 }
 
+/**
+ * A darker or lighter '#RRGGBB', scaled in display space: the 2D counterpart of the tint
+ * used for the outlines of 3D parts, so strokes around a fill can match them.
+ *
+ * @param {string} hex
+ * @param {number} [k=0.6]
+ * @return {string}
+ */
+export function shade( hex, k = 0.6 ) {
+
+	const n = parseInt( hex.slice( 1 ), 16 );
+	const c = ( v ) => Math.max( 0, Math.min( 255, Math.round( v * k ) ) ).toString( 16 ).padStart( 2, '0' );
+	return '#' + c( ( n >> 16 ) & 255 ) + c( ( n >> 8 ) & 255 ) + c( n & 255 );
+
+}
+
 // --- typography ------------------------------------------------------------
 
 export const FONT_FAMILY = '"IBM Plex Sans", "Helvetica Neue", Arial, sans-serif';
@@ -256,5 +272,82 @@ export function project( point, camera, width, height ) {
 		z: _v.z,
 		visible: _v.z >= - 1 && _v.z <= 1
 	};
+
+}
+
+/**
+ * Draws a coil spring between two points as a helix seen slightly from one side: the far
+ * half of every turn is drawn first and darker, the near half over it, both outlined.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} x0
+ * @param {number} y0
+ * @param {number} x1
+ * @param {number} y1
+ * @param {Object} [o]
+ * @param {number} [o.turns=10]
+ * @param {number} [o.radius=14] - Coil radius, px.
+ * @param {number} [o.wire=4] - Wire thickness, px.
+ * @param {number} [o.lead=10] - Straight length at each end, px.
+ * @param {string} [o.color='#D2D2D2']
+ * @param {number} [o.lineWidth=1.2] - Outline width, px.
+ */
+export function coil( ctx, x0, y0, x1, y1, { turns = 10, radius = 14, wire = 4, lead = 10, color = '#D2D2D2', lineWidth = 1.2 } = {} ) {
+
+	const dx = x1 - x0, dy = y1 - y0, L = Math.hypot( dx, dy ) || 1, ux = dx / L, uy = dy / L;
+	const span = Math.max( 1, L - 2 * lead ), skew = Math.min( radius * 0.42, span / turns * 0.45 );
+	const ink = shade( color, 0.6 ), far = shade( color, 0.8 ), total = ( turns - 1 ) * Math.PI * 2 + Math.PI;
+	// the wire is nearest the viewer at phase 0 of each turn; nearer points are shifted along
+	// the axis, which is what turns the side view of a helix into overlapping loops
+	const first = - Math.PI / 2;
+	const at = ( p ) => {
+
+		const s = lead + skew + ( span - 2 * skew ) * ( p - first ) / total + skew * Math.cos( p ), n = radius * Math.sin( p );
+		return [ x0 + ux * s - uy * n, y0 + uy * s + ux * n ];
+
+	};
+
+	const strand = ( a, b, fill ) => {
+
+		ctx.beginPath();
+		for ( let i = 0; i <= 14; i ++ ) {
+
+			const [ x, y ] = at( a + ( b - a ) * i / 14 );
+			i === 0 ? ctx.moveTo( x, y ) : ctx.lineTo( x, y );
+
+		}
+
+		ctx.lineWidth = wire + 2 * lineWidth;
+		ctx.strokeStyle = ink;
+		ctx.stroke();
+		ctx.lineWidth = wire;
+		ctx.strokeStyle = fill;
+		ctx.stroke();
+
+	};
+
+	ctx.save();
+	ctx.lineCap = 'round';
+	ctx.lineJoin = 'round';
+	// far halves of every turn first
+	for ( let t = 0; t < turns - 1; t ++ ) strand( t * Math.PI * 2 + Math.PI / 2, t * Math.PI * 2 + Math.PI * 1.5, far );
+	// end leads join the first and last half turn to the anchors
+	const lead0 = at( first ), lead1 = at( first + total );
+	for ( const [ ax, ay, bx, by ] of [[ x0, y0, lead0[ 0 ], lead0[ 1 ] ], [ lead1[ 0 ], lead1[ 1 ], x1, y1 ]] ) {
+
+		ctx.beginPath();
+		ctx.moveTo( ax, ay );
+		ctx.lineTo( bx, by );
+		ctx.lineWidth = wire + 2 * lineWidth;
+		ctx.strokeStyle = ink;
+		ctx.stroke();
+		ctx.lineWidth = wire;
+		ctx.strokeStyle = color;
+		ctx.stroke();
+
+	}
+
+	for ( let t = 0; t < turns; t ++ ) strand( t * Math.PI * 2 - Math.PI / 2, t * Math.PI * 2 + Math.PI / 2, color );
+	ctx.restore();
 
 }
