@@ -1,0 +1,17 @@
+/**
+ * naz.js/explain — building blocks for interactive technical explanations.
+ *
+ * Many figures per page share one WebGL context (Stage); each Figure paints on demand,
+ * runs only while visible, and composites 3D renders under a 2D overlay.
+ *
+ * @module explain
+ */
+
+export { Stage, getStage } from './Stage.js';
+export { Figure } from './Figure.js';
+export { Slider, SegmentedControl, iconButton, setIcon } from './controls.js';
+export { ArcBall, Orbit, Handle } from './interaction.js';
+export * as overlay from './overlay.js';
+export { palette, withAlpha, label, arrow, arrowPath, circle, line, polyline, drawHandle, feather, project, font, labelSize } from './overlay.js';
+export { HeadlightMaterial, inkEdges, silhouette, inkedMesh } from './materials.js';
+export * from './math.js';

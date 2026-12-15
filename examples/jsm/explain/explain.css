@@ -1,0 +1,162 @@
+/* naz/explain — figure, control and prose-colour styles.
+   Override the custom properties to theme an article; canvases read the same tokens. */
+
+:root {
+	--naz-c0: #E8B931;
+	--naz-c1: #E8743B;
+	--naz-c2: #2BB3A3;
+	--naz-c3: #2F6FB6;
+	--naz-c4: #D97AA5;
+	--naz-c5: #9B1B48;
+	--naz-ink: #333333;
+	--naz-text: #444444;
+	--naz-muted: #999999;
+	--naz-paper: #F8F8F8;
+	--naz-control: #777777;
+}
+
+/* Prose spans that name a figure element use its exact colour. */
+.naz-c0 { color: var(--naz-c0); font-weight: 500; }
+.naz-c1 { color: var(--naz-c1); font-weight: 500; }
+.naz-c2 { color: var(--naz-c2); font-weight: 500; }
+.naz-c3 { color: var(--naz-c3); font-weight: 500; }
+.naz-c4 { color: var(--naz-c4); font-weight: 500; }
+.naz-c5 { color: var(--naz-c5); font-weight: 500; }
+
+/* --- figure ------------------------------------------------------------- */
+
+.naz-figure {
+	position: relative;
+	width: 100%;
+	margin: 2.3em auto 2em;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-tap-highlight-color: transparent;
+	transition: opacity 0.3s;
+}
+
+.naz-figure:not([style*="aspect-ratio"]) { aspect-ratio: 3 / 2; }
+
+.naz-figure--inactive { opacity: 0.5; }
+
+.naz-figure__surface {
+	position: absolute;
+	inset: 0;
+}
+
+.naz-figure__canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	display: block;
+}
+
+/* --- buttons ------------------------------------------------------------ */
+
+.naz-button {
+	position: absolute;
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	border: 0;
+	border-radius: 8px;
+	background: rgba(0, 0, 0, 0.04);
+	color: var(--naz-control);
+	cursor: pointer;
+	touch-action: manipulation;
+	transition: background-color 0.15s, color 0.15s;
+}
+
+.naz-button:hover { background: rgba(0, 0, 0, 0.08); color: var(--naz-ink); }
+.naz-button:focus-visible { outline: 2px solid var(--naz-c3); outline-offset: 2px; }
+.naz-button svg { display: block; }
+.naz-button--bottom-left { left: 0; bottom: 0; }
+.naz-button--bottom-right { right: 0; bottom: 0; }
+.naz-button--top-right { right: 0; top: 0; }
+
+/* --- slider ------------------------------------------------------------- */
+
+.naz-slider {
+	--naz-slider-color: var(--naz-control);
+	position: relative;
+	width: 90%;
+	max-width: 380px;
+	height: 44px;
+	margin: 0 auto 1em;
+	cursor: pointer;
+	touch-action: none;
+	outline: none;
+}
+
+.naz-slider.naz-slider--long { max-width: 600px; }
+
+.naz-slider__track {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 20px;
+	height: 4px;
+	border-radius: 2px;
+	background: color-mix(in srgb, var(--naz-slider-color) 20%, transparent);
+}
+
+.naz-slider__fill {
+	height: 100%;
+	border-radius: 2px;
+	background: var(--naz-slider-color);
+}
+
+.naz-slider__knob {
+	position: absolute;
+	top: 2px;
+	width: 40px;
+	height: 40px;
+	margin-left: -20px;
+	border-radius: 50%;
+	background: var(--naz-slider-color);
+	cursor: grab;
+	transition: transform 0.12s;
+}
+
+.naz-slider--active .naz-slider__knob { cursor: grabbing; transform: scale(1.06); }
+.naz-slider:focus-visible .naz-slider__knob { box-shadow: 0 0 0 3px var(--naz-paper), 0 0 0 5px var(--naz-c3); }
+
+/* --- segmented control -------------------------------------------------- */
+
+.naz-segmented {
+	display: flex;
+	gap: 2px;
+	max-width: 500px;
+	margin: 0 auto 2em;
+	padding: 2px;
+	border-radius: 10px;
+	background: #ddd;
+}
+
+.naz-segmented__item {
+	flex: 1;
+	height: 36px;
+	border: 0;
+	border-radius: 7px;
+	background: transparent;
+	color: var(--naz-text);
+	font-family: inherit;
+	font-size: 18px;
+	font-weight: 500;
+	line-height: 36px;
+	cursor: pointer;
+	transition: background-color 0.15s;
+}
+
+.naz-segmented__item:hover { background: #e8e8e8; }
+.naz-segmented__item--on, .naz-segmented__item--on:hover { background: var(--naz-paper); }
+.naz-segmented__item:focus-visible { outline: 2px solid var(--naz-c3); outline-offset: -2px; }
+
+@media (max-width: 450px) {
+	.naz-segmented__item { font-size: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.naz-figure, .naz-button, .naz-slider__knob, .naz-segmented__item { transition: none; }
+}

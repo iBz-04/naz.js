@@ -1,0 +1,260 @@
+/**
+ * Canvas 2D drawing kit for figure overlays: arrows, labels, edge feathering,
+ * projection of 3D points so labels sit exactly on GL-rendered geometry,
+ * and a palette shared with the article's CSS so prose and figures match.
+ *
+ * All functions take CSS-pixel coordinates on a context pre-scaled by Figure.
+ *
+ * @module explain/overlay
+ */
+
+import { Vector3 } from 'naz.js';
+import { smootherstep } from './math.js';
+
+// --- palette ---------------------------------------------------------------
+
+const DEFAULT_PALETTE = {
+	c0: '#E8B931', c1: '#E8743B', c2: '#2BB3A3', c3: '#2F6FB6', c4: '#D97AA5', c5: '#9B1B48',
+	ink: '#333333', text: '#444444', muted: '#999999', paper: '#F8F8F8'
+};
+
+let _palette = null;
+
+/**
+ * Colours for figures, read from CSS custom properties (--naz-c0 … --naz-c5,
+ * --naz-ink, --naz-text, --naz-muted, --naz-paper) so the same tokens colour
+ * prose spans and canvas strokes. Falls back to the defaults above.
+ */
+export function palette( refresh = false ) {
+
+	if ( _palette && ! refresh ) return _palette;
+	const out = Object.assign( {}, DEFAULT_PALETTE );
+	if ( typeof getComputedStyle === 'function' ) {
+
+		const cs = getComputedStyle( document.documentElement );
+		for ( const k of Object.keys( out ) ) {
+
+			const v = cs.getPropertyValue( '--naz-' + k ).trim();
+			if ( v ) out[ k ] = v;
+
+		}
+
+	}
+
+	_palette = out;
+	return out;
+
+}
+
+/** '#RRGGBB' + alpha -> 'rgba(r,g,b,a)'. */
+export function withAlpha( hex, a ) {
+
+	const n = parseInt( hex.slice( 1 ), 16 );
+	return `rgba(${ ( n >> 16 ) & 255 },${ ( n >> 8 ) & 255 },${ n & 255 },${ a })`;
+
+}
+
+// --- typography ------------------------------------------------------------
+
+export const FONT_FAMILY = '"IBM Plex Sans", "Helvetica Neue", Arial, sans-serif';
+
+/** Label size stepped by viewport width, so labels stay legible on phones. */
+export function labelSize( base = 20 ) {
+
+	const w = typeof window !== 'undefined' ? window.innerWidth : 1024;
+	const k = w < 350 ? 0.7 : w < 400 ? 0.75 : w < 500 ? 0.9 : 1;
+	return Math.round( base * k );
+
+}
+
+export function font( size = labelSize(), weight = 500 ) {
+
+	return `${ weight } ${ size }px ${ FONT_FAMILY }`;
+
+}
+
+/**
+ * Draws text with an optional halo in the paper colour so it reads over lines and shading.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {string} text
+ * @param {number} x
+ * @param {number} y
+ * @param {Object} [o]
+ */
+export function label( ctx, text, x, y, { color = palette().text, size = labelSize(), weight = 500, align = 'center', baseline = 'middle', halo = 3, haloColor = palette().paper, alpha = 1 } = {} ) {
+
+	if ( alpha <= 0 ) return;
+	ctx.save();
+	ctx.globalAlpha *= alpha;
+	ctx.font = font( size, weight );
+	ctx.textAlign = align;
+	ctx.textBaseline = baseline;
+
+	if ( halo > 0 ) {
+
+		ctx.lineJoin = 'round';
+		ctx.lineWidth = halo * 2;
+		ctx.strokeStyle = haloColor;
+		ctx.strokeText( text, x, y );
+
+	}
+
+	ctx.fillStyle = color;
+	ctx.fillText( text, x, y );
+	ctx.restore();
+
+}
+
+// --- shapes ----------------------------------------------------------------
+
+/**
+ * Builds a filled arrow path (shaft and head as one closed polygon, so it fills without seams).
+ * Call ctx.fill() afterwards.
+ */
+export function arrowPath( ctx, x0, y0, x1, y1, { width = 3, headWidth = 12, headLength = 12 } = {} ) {
+
+	let dx = x1 - x0, dy = y1 - y0;
+	const len = Math.hypot( dx, dy );
+	if ( len < 1e-6 ) return;
+	dx /= len;
+	dy /= len;
+	const hl = Math.min( headLength, len );
+	const px = - dy, py = dx; // left normal
+	const bx = x1 - dx * hl, by = y1 - dy * hl;
+
+	ctx.beginPath();
+	ctx.moveTo( x0 + px * width / 2, y0 + py * width / 2 );
+	ctx.lineTo( bx + px * width / 2, by + py * width / 2 );
+	ctx.lineTo( bx + px * headWidth / 2, by + py * headWidth / 2 );
+	ctx.lineTo( x1, y1 );
+	ctx.lineTo( bx - px * headWidth / 2, by - py * headWidth / 2 );
+	ctx.lineTo( bx - px * width / 2, by - py * width / 2 );
+	ctx.lineTo( x0 - px * width / 2, y0 - py * width / 2 );
+	ctx.closePath();
+
+}
+
+export function arrow( ctx, x0, y0, x1, y1, color, opts ) {
+
+	arrowPath( ctx, x0, y0, x1, y1, opts );
+	ctx.fillStyle = color;
+	ctx.fill();
+
+}
+
+export function circle( ctx, x, y, r, fill = null, stroke = null, lineWidth = 1.5 ) {
+
+	ctx.beginPath();
+	ctx.arc( x, y, r, 0, Math.PI * 2 );
+	if ( fill ) {
+
+		ctx.fillStyle = fill;
+		ctx.fill();
+
+	}
+
+	if ( stroke ) {
+
+		ctx.strokeStyle = stroke;
+		ctx.lineWidth = lineWidth;
+		ctx.stroke();
+
+	}
+
+}
+
+export function line( ctx, x0, y0, x1, y1, color, width = 1.5, dash = null ) {
+
+	ctx.beginPath();
+	ctx.moveTo( x0, y0 );
+	ctx.lineTo( x1, y1 );
+	ctx.strokeStyle = color;
+	ctx.lineWidth = width;
+	ctx.setLineDash( dash || [] );
+	ctx.stroke();
+	ctx.setLineDash( [] );
+
+}
+
+/** Strokes a polyline given as a flat [x0, y0, x1, y1, ...] array. */
+export function polyline( ctx, pts, color, width = 1.5, closed = false ) {
+
+	if ( pts.length < 4 ) return;
+	ctx.beginPath();
+	ctx.moveTo( pts[ 0 ], pts[ 1 ] );
+	for ( let i = 2; i < pts.length; i += 2 ) ctx.lineTo( pts[ i ], pts[ i + 1 ] );
+	if ( closed ) ctx.closePath();
+	ctx.strokeStyle = color;
+	ctx.lineWidth = width;
+	ctx.stroke();
+
+}
+
+/**
+ * Draws a draggable handle: a soft disc that brightens on hover and grows while dragged.
+ */
+export function drawHandle( ctx, handle, figure, color = palette().c3 ) {
+
+	const p = handle.px( figure );
+	const r = handle.active ? 11 : ( handle.hover ? 10 : 9 );
+	circle( ctx, p.x, p.y, r + 7, withAlpha( color, handle.active ? 0.25 : ( handle.hover ? 0.2 : 0.12 ) ) );
+	circle( ctx, p.x, p.y, r, color, palette().paper, 2 );
+
+}
+
+/**
+ * Fades the figure's edges to transparent with a smootherstep ramp, so content
+ * that bleeds off the canvas dissolves instead of being cut.
+ * Sizes are CSS px; pass 0 to skip an edge.
+ */
+export function feather( ctx, width, height, { left = 0, right = 0, top = 0, bottom = 0 } = {} ) {
+
+	const stops = 12;
+	ctx.save();
+	ctx.globalCompositeOperation = 'destination-out';
+
+	const ramp = ( x0, y0, x1, y1, rx, ry, rw, rh ) => {
+
+		const g = ctx.createLinearGradient( x0, y0, x1, y1 );
+		for ( let i = 0; i <= stops; i ++ ) {
+
+			const t = i / stops;
+			g.addColorStop( t, `rgba(0,0,0,${ 1 - smootherstep( 0, 1, t ) })` );
+
+		}
+
+		ctx.fillStyle = g;
+		ctx.fillRect( rx, ry, rw, rh );
+
+	};
+
+	if ( top ) ramp( 0, 0, 0, top, 0, 0, width, top );
+	if ( bottom ) ramp( 0, height, 0, height - bottom, 0, height - bottom, width, bottom );
+	if ( left ) ramp( 0, 0, left, 0, 0, 0, left, height );
+	if ( right ) ramp( width, 0, width - right, 0, width - right, 0, right, height );
+	ctx.restore();
+
+}
+
+// --- projection --------------------------------------------------------------
+
+const _v = new Vector3();
+
+/**
+ * Projects a world-space point to figure CSS pixels with the same camera used for
+ * the GL render, so 2D labels and arrows line up with 3D geometry exactly.
+ *
+ * @return {{x: number, y: number, z: number, visible: boolean}} z is NDC depth.
+ */
+export function project( point, camera, width, height ) {
+
+	_v.copy( point ).project( camera );
+	return {
+		x: ( _v.x * 0.5 + 0.5 ) * width,
+		y: ( - _v.y * 0.5 + 0.5 ) * height,
+		z: _v.z,
+		visible: _v.z >= - 1 && _v.z <= 1
+	};
+
+}
