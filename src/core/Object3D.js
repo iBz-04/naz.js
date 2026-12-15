@@ -6,7 +6,7 @@ import { Euler } from '../math/Euler.js';
 import { Layers } from './Layers.js';
 import { Matrix3 } from '../math/Matrix3.js';
 import { generateUUID } from '../math/MathUtils.js';
-import { error, warnOnce } from '../utils.js';
+import { error } from '../utils.js';
 
 let _object3DId = 0;
 
@@ -62,9 +62,6 @@ const _childaddedEvent = { type: 'childadded', child: null };
  * @type {Object}
  */
 const _childremovedEvent = { type: 'childremoved', child: null };
-
-let _defaultMatrixAutoUpdate = true;
-let _defaultMatrixWorldAutoUpdate = true;
 
 /**
  * This is the base class for most objects in naz and provides a set of
@@ -259,7 +256,7 @@ class Object3D extends EventDispatcher {
 		 * @type {boolean}
 		 * @default true
 		 */
-		this.matrixAutoUpdate = _defaultMatrixAutoUpdate;
+		this.matrixAutoUpdate = true;
 
 		/**
 		 * When set to `true`, the engine automatically computes the world matrix from the current local
@@ -269,7 +266,7 @@ class Object3D extends EventDispatcher {
 		 * @type {boolean}
 		 * @default true
 		 */
-		this.matrixWorldAutoUpdate = _defaultMatrixWorldAutoUpdate; // checked by the renderer
+		this.matrixWorldAutoUpdate = true; // checked by the renderer
 
 		/**
 		 * When set to `true`, it calculates the world matrix in that frame and resets this property
@@ -1704,56 +1701,6 @@ class Object3D extends EventDispatcher {
 		 * @type {Object}
 		 */
 		this.dispatchEvent( { type: 'dispose' } );
-
-	}
-
-	/**
-	 * The default setting for {@link Object3D#matrixAutoUpdate} for
-	 * newly created 3D objects.
-	 *
-	 * @static
-	 * @type {boolean}
-	 * @default true
-	 * @deprecated since r188. Set {@link Object3D#matrixAutoUpdate} per object instead.
-	 */
-	static get DEFAULT_MATRIX_AUTO_UPDATE() {
-
-		warnOnce( 'Object3D: "DEFAULT_MATRIX_AUTO_UPDATE" has been deprecated. Set "matrixAutoUpdate" per object instead.' ); // @deprecated r188
-
-		return _defaultMatrixAutoUpdate;
-
-	}
-
-	static set DEFAULT_MATRIX_AUTO_UPDATE( value ) {
-
-		warnOnce( 'Object3D: "DEFAULT_MATRIX_AUTO_UPDATE" has been deprecated. Set "matrixAutoUpdate" per object instead.' ); // @deprecated r188
-
-		_defaultMatrixAutoUpdate = value;
-
-	}
-
-	/**
-	 * The default setting for {@link Object3D#matrixWorldAutoUpdate} for
-	 * newly created 3D objects.
-	 *
-	 * @static
-	 * @type {boolean}
-	 * @default true
-	 * @deprecated since r188. Set {@link Object3D#matrixWorldAutoUpdate} per object instead.
-	 */
-	static get DEFAULT_MATRIX_WORLD_AUTO_UPDATE() {
-
-		warnOnce( 'Object3D: "DEFAULT_MATRIX_WORLD_AUTO_UPDATE" has been deprecated. Set "matrixWorldAutoUpdate" per object instead.' ); // @deprecated r188
-
-		return _defaultMatrixWorldAutoUpdate;
-
-	}
-
-	static set DEFAULT_MATRIX_WORLD_AUTO_UPDATE( value ) {
-
-		warnOnce( 'Object3D: "DEFAULT_MATRIX_WORLD_AUTO_UPDATE" has been deprecated. Set "matrixWorldAutoUpdate" per object instead.' ); // @deprecated r188
-
-		_defaultMatrixWorldAutoUpdate = value;
 
 	}
 
