@@ -2,9 +2,13 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "",
-  "buildCommand": "rm -rf dist && mkdir -p dist/examples && cp -R site src demo dist/ && cp -R examples/jsm dist/examples/jsm",
+  "buildCommand": "echo \"building in $(pwd)\"; R=\"\"; for d in \"$(git rev-parse --show-toplevel 2>/dev/null)\" . .. ../.. ../../..; do if [ -n \"$d\" ] && [ -f \"$d/src/Naz.js\" ] && [ -d \"$d/site\" ]; then R=\"$d\"; break; fi; done; if [ -z \"$R\" ]; then echo \"naz sources not found from $(pwd)\"; ls -la; exit 1; fi; rm -rf dist && mkdir -p dist/examples && cp -R \"$R/site\" \"$R/src\" \"$R/demo\" dist/ && cp -R \"$R/examples/jsm\" dist/examples/jsm",
   "outputDirectory": "dist",
   "redirects": [
-    { "source": "/", "destination": "/site/", "permanent": false }
+    {
+      "source": "/",
+      "destination": "/site/",
+      "permanent": false
+    }
   ]
 }
