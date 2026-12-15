@@ -57,7 +57,7 @@ export function assemblyFigure( container, sliderEl ) {
 		params: { t: 0 },
 		draw( f, ctx ) {
 
-			const half = 192, aspect = f.width / f.height, t = f.params.t;
+			const half = 200, aspect = f.width / f.height, t = f.params.t;
 			camera.left = - half * aspect;
 			camera.right = half * aspect;
 			camera.top = half;
@@ -97,7 +97,7 @@ export function assemblyFigure( container, sliderEl ) {
 			root.quaternion.copy( control.quaternion );
 			root.position.set( 0, 0, 0 );
 			root.updateMatrixWorld( true );
-			root.position.copy( root.localToWorld( centre.set( 0, - 78, 14 ) ) ).negate();
+			root.position.copy( root.localToWorld( centre.set( 0, - 92, 14 ) ) ).negate();
 			root.updateMatrixWorld( true );
 			f.renderScene( scene, camera );
 
