@@ -217,3 +217,13 @@ body {
     border-bottom: 1px solid rgba(17, 17, 17, 0.25);
   }
 }
+
+/* Code colours in printer's inks. */
+.tok-keyword { color: #9a3a22; }
+.tok-string { color: #2f6f5e; }
+.tok-number { color: #9a7420; }
+.tok-class { color: #2b4f7a; }
+.tok-call { color: #2b4f7a; }
+.tok-comment { color: #7a7a7a; font-style: italic; }
+.tok-tag { color: #2b4f7a; }
+.tok-attr { color: #9a7420; }
