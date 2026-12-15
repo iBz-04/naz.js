@@ -120,6 +120,21 @@ gas.position.y = crownHeight;
 gas.height = deckHeight - crownHeight;
 gas.flameCentre.set( 0, gas.height - 4, 0 );
 gas.set( density, flameRadius, heat, fig.time );</code></pre>
+      <h2>A whole engine</h2>
+      <p>An <code>EngineModel</code> builds every part of a piston engine, places it and moves it all from one crank angle, so that a figure about any part of an engine is a few lines that switch on the groups it needs, cut the castings open across a cylinder or along the crankshaft and pose the model each frame.</p>
+      <pre><code>import { EngineModel } from 'naz.js/explain';
+
+const engine = new EngineModel( { cylinders: 4 } );
+scene.add( engine.root );
+engine.show( { castings: false, timing: false } ); // groups: crank, pistons, rods, valveTrain, cams, timing, flywheel, gas, plugs, injectors, castings
+engine.cut( 'along' ); // or 'across', or 'none'
+
+// in draw
+engine.pose( angle, fig.time ).place( control.quaternion );
+fig.renderScene( scene, camera );</code></pre>
+      <p>The same module holds the engine's physics, in which <code>pistonMotion</code> gives the piston's position, velocity and acceleration exactly, <code>pressureCycle</code> works out the cylinder pressure through the four strokes from the gas law and a burn curve, <code>cylinderTorque</code> turns that pressure and the inertia of the moving parts into torque on the crank, and <code>engineCycle</code> adds the cylinders together and shows how much a flywheel of a given inertia steadies the speed.</p>
+      <h2>Plots</h2>
+      <p>The <code>plot</code> function draws a curve of samples in a box on the 2D context, with a zero line, named divisions such as the four strokes, an optional shaded area and a cursor that reports the value under it, which is how a figure sets a graph beside the mechanism it describes.</p>
       <h2>Machine parts</h2>
       <p>The <code>parts</code> namespace builds real components as closed solids from their working proportions in millimetres, so a figure starts from a piston with ring grooves and pin bosses instead of a plain cylinder, and each function returns geometry that you colour and outline with <code>inkedMesh</code>.</p>
       <dl>
@@ -137,8 +152,8 @@ gas.set( density, flameRadius, heat, fig.time );</code></pre>
         <dd>This makes a fuel injector whose nozzle sits on the origin, so that a <code>Spray</code> added to it comes out of its tip.</dd>
         <dt>spurGearGeometry, keyedShaftGeometry</dt>
         <dd>These make machined involute gears with a rim, web and keyed hub, and the shafts that carry them.</dd>
-        <dt>crankSlider, revolve, extrude, finish</dt>
-        <dd>The first gives exact crank and piston positions for an angle, and the others are the lathe, the extruder and the normal smoothing that every part is built with, which you can use to model parts of your own.</dd>
+        <dt>crankSlider, revolve, extrude, finish, assemble, sector, polygon, circlePath</dt>
+        <dd>The first gives exact crank and piston positions for an angle, and the others are the lathe, the extruder, the normal smoothing, the merging of pieces into one part and the outline helpers that every part is built with, which you can use to model parts of your own.</dd>
       </dl>
       <p class="next"><a href="simulations.html">Continue with Simulations</a></p>
     </article>
