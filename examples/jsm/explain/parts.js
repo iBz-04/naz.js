@@ -505,7 +505,8 @@ function journal( radius, length, flare = 2.6 ) {
 
 /**
  * A crankshaft along Z, centred on the origin, in separate geometries so its regions can be
- * coloured apart. An inline four gets the usual flat-plane layout with the outer pins up.
+ * coloured apart. An inline four gets the usual flat-plane layout with the outer pins up, and
+ * other counts get the pin spacing that makes a four-stroke fire evenly.
  *
  * @param {Object} [o]
  * @param {number} [o.cylinders=4]
@@ -524,7 +525,9 @@ export function crankshaftGeometry( { cylinders = 4, pitch = 104, throw: t = 43,
 	const phases = [], centres = [];
 	for ( let i = 0; i < cylinders; i ++ ) {
 
-		phases.push( cylinders === 4 ? ( i === 1 || i === 2 ? Math.PI : 0 ) : i * TAU / cylinders );
+		// a four-stroke fires each cylinder once in two turns, so evenly spaced firings put the pins two turns apart divided
+		// by the cylinder count: in line for a twin, 120 degrees apart for a triple; a four uses the usual flat-plane layout
+		phases.push( cylinders === 4 ? ( i === 1 || i === 2 ? Math.PI : 0 ) : ( ( - i * 2 * TAU / cylinders ) % TAU + TAU ) % TAU );
 		centres.push( ( i - ( cylinders - 1 ) / 2 ) * pitch );
 
 	}
