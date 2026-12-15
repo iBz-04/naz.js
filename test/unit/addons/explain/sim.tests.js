@@ -7,6 +7,7 @@ import { TrailBuffer } from '../../../../examples/jsm/explain/sim/TrailBuffer.js
 import { Chain, ModalString, lennardJones } from '../../../../examples/jsm/explain/sim/springs.js';
 import { Diffusion1D, BoundaryLayer } from '../../../../examples/jsm/explain/sim/fields1d.js';
 import { FluidGrid } from '../../../../examples/jsm/explain/sim/FluidGrid.js';
+import { AirfoilFlow } from '../../../../examples/jsm/explain/sim/AirfoilFlow.js';
 
 const close = ( assert, a, b, eps, msg ) => assert.ok( Math.abs( a - b ) <= eps, `${ msg }: ${ a } ≈ ${ b } (±${ eps })` );
 
@@ -301,6 +302,45 @@ export default QUnit.module( 'Explain', () => {
 			close( assert, bl.thickness( i ), blasius, 0.08 * blasius, 'δ99 at x = 1' );
 			const shear = 0.332 / Math.sqrt( nu * x );
 			close( assert, bl.wallShear( i ), shear, 0.08 * shear, 'wall shear at x = 1' );
+
+		} );
+
+		QUnit.test( 'AirfoilFlow solves its Poisson equation exactly', ( assert ) => {
+
+			const f = new AirfoilFlow( { radial: 24, around: 32 } );
+			const { ns, nt, ds, dth } = f;
+			const ex = new Float64Array( ns * nt ), rhs = new Float64Array( ns * nt ), out = new Float64Array( ns * nt );
+			for ( let j = 0; j < ns; j ++ ) for ( let i = 0; i < nt; i ++ ) ex[ j * nt + i ] = Math.sin( 3 * i * dth ) * Math.exp( - j * ds ) + ( j * ds ) ** 2;
+			for ( let j = 1; j < ns - 1; j ++ ) for ( let i = 0; i < nt; i ++ ) {
+
+				const k = j * nt + i, ip = j * nt + ( i + 1 ) % nt, im = j * nt + ( i - 1 + nt ) % nt;
+				rhs[ k ] = ( ex[ k + nt ] - 2 * ex[ k ] + ex[ k - nt ] ) / ( ds * ds ) + ( ex[ ip ] - 2 * ex[ k ] + ex[ im ] ) / ( dth * dth );
+
+			}
+
+			f._poisson( out, rhs, ex.subarray( 0, nt ), ex.subarray( ( ns - 1 ) * nt ) );
+			let err = 0;
+			for ( let k = 0; k < ns * nt; k ++ ) err = Math.max( err, Math.abs( out[ k ] - ex[ k ] ) );
+			assert.ok( err < 1e-10, `largest error ${ err }` );
+
+		} );
+
+		QUnit.test( 'AirfoilFlow conserves circulation and gives no lift to a symmetric wing at zero angle', ( assert ) => {
+
+			const sym = new AirfoilFlow( { radial: 40, around: 64, camber: 0, angle: 0, reynolds: 500 } );
+			while ( sym.time < 0.6 ) sym.step();
+			const F = sym.forces();
+			assert.ok( Math.abs( F.cl ) < 1e-6, `lift coefficient ${ F.cl }` );
+			assert.ok( F.cd > 0, `drag coefficient ${ F.cd } is positive` );
+
+			const lifting = new AirfoilFlow( { radial: 40, around: 64, angle: 8 * Math.PI / 180, reynolds: 500 } );
+			while ( lifting.time < 0.6 ) lifting.step();
+			assert.ok( Math.abs( lifting.circulation ) < 1e-3, `total circulation stays zero (${ lifting.circulation })` );
+			assert.ok( lifting.forces().cl > 0.1, 'a wing at eight degrees lifts' );
+			const p = lifting.computePressure();
+			let pmax = - Infinity;
+			for ( let i = 0; i < lifting.nt; i ++ ) pmax = Math.max( pmax, p[ i ] );
+			assert.ok( Math.abs( pmax / 0.5 - 1 ) < 0.15, `pressure coefficient at the stagnation point ${ pmax / 0.5 } is close to 1` );
 
 		} );
 
