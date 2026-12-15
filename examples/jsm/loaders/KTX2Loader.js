@@ -212,24 +212,6 @@ class KTX2Loader extends Loader {
 
 
 	/**
-	 * Async version of {@link KTX2Loader#detectSupport}.
-	 *
-	 * @async
-	 * @deprecated
-	 * @param {WebGPURenderer} renderer - The renderer.
-	 * @return {Promise} A Promise that resolves when the support has been detected.
-	 */
-	async detectSupportAsync( renderer ) {
-
-		console.warn( 'KTX2Loader: "detectSupportAsync()" has been deprecated. Use "detectSupport()" and "await renderer.init();" when creating the renderer.' ); // @deprecated r181
-
-		await renderer.init();
-
-		return this.detectSupport( renderer );
-
-	}
-
-	/**
 	 * Detects hardware support for available compressed texture formats, to determine
 	 * the output format for the transcoder. Must be called before loading a texture.
 	 *
