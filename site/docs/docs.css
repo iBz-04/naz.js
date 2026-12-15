@@ -2,12 +2,12 @@
 
 :root {
   /* Figures in the guide use muted printer's inks, like the hand-coloured plates of an old manual. */
-  --naz-c0: #b8902a;
-  --naz-c1: #a8462a;
-  --naz-c2: #2f6f5e;
-  --naz-c3: #2b4f7a;
-  --naz-c4: #8a5a78;
-  --naz-c5: #6b2238;
+  --naz-c0: #d2a63a;
+  --naz-c1: #cf6238;
+  --naz-c2: #3f9b83;
+  --naz-c3: #4279b4;
+  --naz-c4: #b5789c;
+  --naz-c5: #b23c58;
   --naz-ink: #111;
   --naz-text: #222;
   --naz-muted: #6f6f6f;
@@ -220,10 +220,10 @@ body {
 
 /* Code colours in printer's inks. */
 .tok-keyword { color: #9a3a22; }
-.tok-string { color: #2f6f5e; }
+.tok-string { color: #3f9b83; }
 .tok-number { color: #9a7420; }
-.tok-class { color: #2b4f7a; }
-.tok-call { color: #2b4f7a; }
+.tok-class { color: #4279b4; }
+.tok-call { color: #4279b4; }
 .tok-comment { color: #7a7a7a; font-style: italic; }
-.tok-tag { color: #2b4f7a; }
+.tok-tag { color: #4279b4; }
 .tok-attr { color: #9a7420; }
