@@ -395,7 +395,7 @@ a.toc-entry:focus-visible .toc-title {
   background: rgba(17, 17, 17, 0.035);
   font-size: 0.82em;
   line-height: 1.6;
-  /* Wrap long lines instead of scrolling; continuation lines indent past the margin. */
+  /* Wrap long lines instead of scrolling. */
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   overflow: visible;
