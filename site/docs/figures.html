@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Figures · naz documentation</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&display=swap">
+  <link rel="stylesheet" href="../../examples/jsm/explain/explain.css">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="docs.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "naz.js": "../../src/Naz.js",
+      "naz.js/addons/": "../../examples/jsm/",
+      "naz.js/explain": "../../examples/jsm/explain/index.js",
+      "naz.js/explain/sim": "../../examples/jsm/explain/sim/index.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header class="running-head">
+    <a class="mark" href="../index.html">naz</a>
+    <span class="section">Documentation</span>
+  </header>
+  <div class="docs">
+    <nav class="docs-nav" aria-label="Documentation contents">
+      <h2>Contents</h2>
+      <ol>
+        <li><a href="index.html"><span>I.</span>Overview</a></li>
+        <li><a href="getting-started.html"><span>II.</span>Getting started</a></li>
+        <li><a href="figures.html" aria-current="page"><span>III.</span>Figures</a></li>
+        <li><a href="simulations.html"><span>IV.</span>Simulations</a></li>
+        <li><a href="examples.html"><span>V.</span>Examples</a></li>
+      </ol>
+    </nav>
+    <article>
+      <h1><small>Part III</small>Figures</h1>
+      <p>Every figure is an instance of <code>Figure</code>, which owns a canvas inside your container, repaints it only when something has changed, and shares one GPU context with every other figure on the page through the <code>Stage</code>.</p>
+      <h2>Parameters and controls</h2>
+      <p>Parameters are the values a reader can change, and you declare them in <code>params</code>, read them in the draw function as <code>f.params</code>, and change them with <code>f.set( key, value )</code>, which also repaints the figure.</p>
+      <pre><code>fig.slider( element, &#x27;speed&#x27;, { label: &#x27;Speed&#x27;, map: ( t ) =&gt; t * 4 } );
+fig.segmented( element, &#x27;view&#x27;, [ &#x27;Closed&#x27;, &#x27;Cut open&#x27; ] );</code></pre>
+      <p>A slider maps its position from 0 to 1 onto the parameter through an optional <code>map</code> function, a segmented control stores the index of the chosen option, and both can be operated from the keyboard and read by screen readers.</p>
+      <h2>Animation and time</h2>
+      <dl>
+        <dt>animated: true</dt>
+        <dd>This option adds a play and pause button and calls <code>update( f, dt )</code> on every frame while the figure plays, with <code>f.time</code> counting the seconds it has played.</dd>
+        <dt>fixedStep: 1 / 240</dt>
+        <dd>This option calls <code>step( f, h )</code> in steps of exactly that size, so a simulation behaves identically whatever the refresh rate of the screen.</dd>
+        <dt>simulated: true</dt>
+        <dd>This option runs the figure without a play button and puts it to sleep when <code>settled( f )</code> returns true, after which any change or drag wakes it again.</dd>
+        <dt>exclusive: true</dt>
+        <dd>This option marks an expensive figure that should only run while it is the most visible exclusive figure on the page, so the others dim and wait.</dd>
+      </dl>
+      <h2>Handles</h2>
+      <p>A <code>Handle</code> is a point that the reader can drag, whose position is stored relative to the width of the figure so that it survives resizing, and whose movement can be constrained by a <code>limit</code> function.</p>
+      <pre><code>import { Figure, Handle, palette, arrow, label, drawHandle } from &#x27;naz.js/explain&#x27;;
+
+const P = palette();
+const tip = new Handle( { x: 0.7, y: 0.18 } );
+
+const fig = new Figure( document.getElementById( &#x27;vector&#x27; ), {
+  aspect: 2.5,
+  draw( f, ctx ) {
+    const o = { x: f.width * 0.25, y: f.height * 0.7 };
+    const p = tip.px( f );
+    arrow( ctx, o.x, o.y, p.x, p.y, P.c3 );
+    const length = Math.hypot( p.x - o.x, p.y - o.y ) / f.height;
+    label( ctx, `length ${ length.toFixed( 2 ) }`, ( o.x + p.x ) / 2, ( o.y + p.y ) / 2 - 18, { color: P.c3 } );
+    drawHandle( ctx, tip, f, P.c3 );
+  }
+} );
+
+fig.addHandle( tip );</code></pre>
+      <figure class="example">
+        <div id="vector"></div>
+        <figcaption><span>Figure 3</span> is a vector whose tip you can drag, while the label in the middle reports its length.</figcaption>
+      </figure>
+      <h2>Cameras</h2>
+      <p><code>ArcBall</code> turns an object freely in any direction, <code>Orbit</code> turns it like a turntable with limits on how far it tilts, and both carry on spinning briefly after a drag in a way that feels the same at every frame rate.</p>
+      <h2>Labels and overlays</h2>
+      <p>The overlay functions draw on the 2D context above the 3D image, so <code>label</code> writes text with a halo that keeps it readable over lines, <code>arrow</code> and <code>line</code> draw annotations, and <code>project( point, camera, width, height )</code> tells you where a 3D point lands on screen so that a label can follow a moving part.</p>
+      <h2>Materials</h2>
+      <dl>
+        <dt>engraved( geometry, options )</dt>
+        <dd>This helper shades a mesh with black hatch lines that follow its form, the way an engraved plate in an old book does, and outlines it in ink.</dd>
+        <dt>inkedMesh( geometry, options )</dt>
+        <dd>This helper gives a mesh flat colour lit from the viewer, constant-width ink edges and an optional hatched cut face for cutaway views.</dd>
+        <dt>HeadlightMaterial, EngravingMaterial, inkEdges, silhouette</dt>
+        <dd>These are the building blocks behind the two helpers, available on their own when you need finer control.</dd>
+      </dl>
+      <p class="next"><a href="simulations.html">Continue with Simulations</a></p>
+    </article>
+  </div>
+  <script type="module">
+import { Figure, Handle, palette, arrow, label, drawHandle } from 'naz.js/explain';
+
+const P = palette();
+const tip = new Handle( { x: 0.7, y: 0.18 } );
+
+const fig = new Figure( document.getElementById( 'vector' ), {
+  aspect: 2.5,
+  draw( f, ctx ) {
+    const o = { x: f.width * 0.25, y: f.height * 0.7 };
+    const p = tip.px( f );
+    arrow( ctx, o.x, o.y, p.x, p.y, P.c3 );
+    const length = Math.hypot( p.x - o.x, p.y - o.y ) / f.height;
+    label( ctx, `length ${ length.toFixed( 2 ) }`, ( o.x + p.x ) / 2, ( o.y + p.y ) / 2 - 18, { color: P.c3 } );
+    drawHandle( ctx, tip, f, P.c3 );
+  }
+} );
+
+fig.addHandle( tip );
+  </script>
+</body>
+</html>
