@@ -26,5 +26,3 @@ An actively exploited vulnerability is reported to the EU within 24 hours of our
 ## Scope
 
 The engine (`src/`), the add-ons (`examples/jsm/`), and the releases and bundles built from this repository.
-
-This product is not for use in safety functions.
