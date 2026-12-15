@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How a piston engine works</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../../examples/jsm/explain/explain.css">
+<style>
+	body { margin: 0; background: var(--naz-paper); color: var(--naz-text); font-family: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; }
+	main { max-width: 44rem; margin: 0 auto; padding: 2rem 3rem 6rem; }
+	p { font-size: 1.2em; line-height: 1.6em; margin: 0.7em 0; }
+	h1, h2 { color: #535353; font-weight: 600; }
+	h2 { margin-top: 2.6em; }
+	nav { font-size: 1em; line-height: 1.9em; columns: 2; margin: 1.5em 0 0; }
+	nav a { color: #0181eb; text-decoration: none; display: block; }
+	@media (max-width: 450px) { main { padding: 1rem 1.2rem 4rem; } p { font-size: 1.1em; } nav { columns: 1; } }
+</style>
+<script type="importmap">
+{
+	"imports": {
+		"naz.js": "../../src/Naz.js",
+		"naz.js/addons/": "../../examples/jsm/",
+		"naz.js/explain": "../../examples/jsm/explain/index.js",
+		"naz.js/explain/sim": "../../examples/jsm/explain/sim/index.js"
+	}
+}
+</script>
+</head>
+<body>
+<main>
+	<h1>How a piston engine works</h1>
+	<p>Every figure on this page is built from the same engine model and the same library of parts, each one switching on the pieces it needs, and all of them can be dragged, played or scrubbed with the sliders beneath them.</p>
+	<nav id="contents" aria-label="Figures on this page"></nav>
+	<div id="figures"></div>
+</main>
+<script type="module">
+	// Each chapter module exports `figures`: a list of { id, title, text, controls, build }. The page lays
+	// out a heading, the text, the figure and one element per control, then hands them to `build`.
+	const chapters = [ 'whole', 'basics', 'crank', 'piston', 'valves', 'ignition', 'forces' ];
+	const host = document.getElementById( 'figures' ), contents = document.getElementById( 'contents' );
+	window.figures = {};
+	const only = new URLSearchParams( location.search ).get( 'only' ); // ?only=id,id shows just those figures
+	for ( const name of chapters ) {
+
+		let module;
+		try {
+
+			module = await import( `./${ name }.js` );
+
+		} catch ( error ) {
+
+			if ( ! /Failed to fetch|404|Cannot find module/i.test( String( error.message ) ) ) console.error( name, error );
+			continue;
+
+		}
+
+		for ( const entry of module.figures ) {
+
+			if ( only && ! only.split( ',' ).includes( entry.id ) ) continue;
+			const section = document.createElement( 'section' );
+			section.innerHTML = `<h2 id="${ entry.id }-title"></h2><p></p><div id="${ entry.id }"></div>`;
+			section.querySelector( 'h2' ).textContent = entry.title;
+			section.querySelector( 'p' ).innerHTML = entry.text;
+			const slots = ( entry.controls || [] ).map( ( kind, i ) => {
+
+				const el = document.createElement( 'div' );
+				el.id = `${ entry.id }_${ kind === 'segmented' ? 'seg' : 'sl' }${ i }`;
+				section.appendChild( el );
+				return el;
+
+			} );
+			host.appendChild( section );
+			const link = document.createElement( 'a' );
+			link.href = `#${ entry.id }-title`;
+			link.textContent = entry.title;
+			contents.appendChild( link );
+			try {
+
+				window.figures[ entry.id ] = entry.build( section.querySelector( `#${ CSS.escape( entry.id ) }` ), ...slots );
+
+			} catch ( error ) {
+
+				console.error( entry.id, error );
+
+			}
+
+		}
+
+	}
+</script>
+</body>
+</html>
