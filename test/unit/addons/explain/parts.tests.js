@@ -1,5 +1,6 @@
 import { BoxGeometry, Group, Vector3 } from 'naz.js';
 import { inkedMesh, tint } from '../../../../examples/jsm/explain/materials.js';
+import { shade } from '../../../../examples/jsm/explain/overlay.js';
 import { Section } from '../../../../examples/jsm/explain/section.js';
 import * as parts from '../../../../examples/jsm/explain/parts.js';
 
@@ -84,8 +85,31 @@ export default QUnit.module( 'Explain', () => {
 			assert.strictEqual( openEdges( parts.cylinderBarrelGeometry() ), 0, 'cylinder barrel' );
 			assert.strictEqual( openEdges( parts.crankcaseGeometry() ), 0, 'crankcase' );
 			assert.strictEqual( openEdges( parts.cylinderHeadGeometry() ), 0, 'cylinder head' );
+			assert.strictEqual( openEdges( parts.spurGearGeometry( { teeth: 20 } ) ) + openEdges( parts.spurGearGeometry( { teeth: 12 } ) ), 0, 'spur gears with and without a web' );
 			const rod = parts.connectingRodGeometry();
 			assert.strictEqual( openEdges( rod.rod ) + openEdges( rod.cap ), 0, 'connecting rod and cap' );
+
+		} );
+
+		QUnit.test( 'flat faces shade flat and curved walls shade round', ( assert ) => {
+
+			const g = parts.wristPinGeometry( { radius: 10, half: 20 } ), p = g.attributes.position.array, n = g.attributes.normal.array;
+			let wall = 0, end = 0;
+			for ( let i = 0; i < p.length; i += 3 ) {
+
+				const r = Math.hypot( p[ i ], p[ i + 1 ] );
+				if ( Math.abs( r - 10 ) < 1e-3 && Math.abs( p[ i + 2 ] ) < 19.5 && Math.abs( n[ i + 2 ] ) < 1e-3 ) {
+
+					wall ++;
+					close( assert, ( n[ i ] * p[ i ] + n[ i + 1 ] * p[ i + 1 ] ) / r, 1, 1e-3, 'wall normal is radial' );
+
+				}
+
+				if ( Math.abs( Math.abs( n[ i + 2 ] ) - 1 ) < 1e-6 ) end ++;
+
+			}
+
+			assert.ok( wall > 0 && end > 0, 'the pin has both a round wall and flat end faces' );
 
 		} );
 
@@ -107,6 +131,7 @@ export default QUnit.module( 'Explain', () => {
 
 			const c = tint( '#808080', 0.5 ).convertLinearToSRGB();
 			close( assert, c.r, 0.5 * 128 / 255, 1e-3, 'half the displayed grey' );
+			assert.strictEqual( shade( '#804020', 0.5 ), '#402010', 'the 2D counterpart agrees' );
 
 		} );
 
