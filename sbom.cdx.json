@@ -55,6 +55,21 @@
           }
         }
       ]
+    },
+    {
+      "type": "data",
+      "bom-ref": "SR-3",
+      "name": "SR-3",
+      "version": "imported map data",
+      "description": "Outlines of the world's land in demo/land.js; origin in supplier register entry SR-3.",
+      "scope": "optional",
+      "licenses": [
+        {
+          "license": {
+            "name": "Public domain"
+          }
+        }
+      ]
     }
   ],
   "dependencies": [
@@ -62,7 +77,8 @@
       "ref": "naz.js",
       "dependsOn": [
         "SR-1",
-        "SR-2"
+        "SR-2",
+        "SR-3"
       ]
     }
   ]
