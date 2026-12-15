@@ -1,4 +1,4 @@
-import { RenderTarget, Vector2, NodeMaterial, RendererUtils, QuadMesh, Node, NodeUpdateType, warnOnce } from 'naz.js/webgpu';
+import { RenderTarget, Vector2, NodeMaterial, RendererUtils, QuadMesh, Node, NodeUpdateType } from 'naz.js/webgpu';
 import { Fn, float, uv, uniform, convertToTexture, vec2, vec4, passTexture, premultiplyAlpha, unpremultiplyAlpha, context, texture } from 'naz.js/tsl';
 
 const _quadMesh = /*@__PURE__*/ new QuadMesh();
@@ -9,7 +9,7 @@ let _rendererState;
  * Post processing node for creating a gaussian blur effect.
  *
  * @augments Node
- * @naz_import import { gaussianBlur, premultipliedGaussianBlur } from 'naz.js/addons/tsl/display/GaussianBlurNode.js';
+ * @naz_import import { gaussianBlur } from 'naz.js/addons/tsl/display/GaussianBlurNode.js';
  */
 class GaussianBlurNode extends Node {
 
@@ -350,29 +350,6 @@ class GaussianBlurNode extends Node {
 
 	}
 
-	/**
-	 * The resolution scale.
-	 *
-	 * @deprecated
-	 * @type {Vector2}
-	 * @default {(1,1)}
-	 */
-	get resolution() {
-
-		warnOnce( 'NAZ.GaussianBlurNode: The "resolution" property has been renamed to "resolutionScale" and is now of type `number`.' ); // @deprecated r180
-
-		return new Vector2( this.resolutionScale, this.resolutionScale );
-
-	}
-
-	set resolution( value ) {
-
-		warnOnce( 'NAZ.GaussianBlurNode: The "resolution" property has been renamed to "resolutionScale" and is now of type `number`.' ); // @deprecated r180
-
-		this.resolutionScale = value.x;
-
-	}
-
 }
 
 export default GaussianBlurNode;
@@ -391,22 +368,3 @@ export default GaussianBlurNode;
  * @returns {GaussianBlurNode}
  */
 export const gaussianBlur = ( node, directionNode, sigma, options = {} ) => new GaussianBlurNode( convertToTexture( node ), directionNode, sigma, options );
-
-/**
- * TSL function for creating a gaussian blur node for post processing with enabled premultiplied alpha.
- *
- * @tsl
- * @function
- * @deprecated since r180. Use `gaussianBlur()` with `premultipliedAlpha: true` option instead.
- * @param {Node<vec4>} node - The node that represents the input of the effect.
- * @param {Node<vec2|float>} directionNode - Defines the direction and radius of the blur.
- * @param {number} sigma - Controls the kernel of the blur filter. Higher values mean a wider blur radius.
- * @returns {GaussianBlurNode}
- */
-export function premultipliedGaussianBlur( node, directionNode, sigma ) {
-
-	warnOnce( 'NAZ.TSL: "premultipliedGaussianBlur()" is deprecated. Use "gaussianBlur()" with "premultipliedAlpha: true" option instead.' ); // @deprecated r180
-
-	return gaussianBlur( node, directionNode, sigma, { premultipliedAlpha: true } );
-
-}
