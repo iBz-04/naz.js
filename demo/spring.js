@@ -1,5 +1,5 @@
 // Mass on a damped spring: fixed-step RK4 simulation, a draggable mass, reset, and a live plot.
-import { Figure, Handle, palette, withAlpha, label, line, polyline, drawHandle, rk4, labelSize } from 'naz.js/explain';
+import { Figure, Handle, palette, withAlpha, shade, label, line, polyline, coil, drawHandle, rk4, labelSize } from 'naz.js/explain';
 
 export function springFigure( container, stiffEl, dampEl ) {
 
@@ -70,34 +70,60 @@ export function springFigure( container, stiffEl, dampEl ) {
 			const y = mass.y * W;
 			const wallX = 0.08 * W;
 
-			// wall and floor
-			line( ctx, wallX, y - 40, wallX, y + 40, P.ink, 3 );
-			line( ctx, wallX, y + 24, 0.92 * W, y + 24, withAlpha( P.ink, 0.3 ), 1.5 );
+			const steel = '#D2D2D2', iron = '#C9CDD2', half = 24;
 
-			// spring as a zig-zag from the wall to the mass
-			const mx = mass.px( f ).x - 22, coils = 12, pts = [ wallX, y ];
-			const lead = 12, span = mx - wallX - 2 * lead;
-			pts.push( wallX + lead, y );
-			for ( let i = 1; i < coils * 2; i ++ ) pts.push( wallX + lead + span * i / ( coils * 2 ), y + ( i % 2 ? - 14 : 14 ) );
-			pts.push( mx - lead, y, mx, y );
-			polyline( ctx, pts, P.ink, 2 );
+			// rail the mass slides on, with a mark at the rest position
+			ctx.lineWidth = 1.2;
+			ctx.fillStyle = iron;
+			ctx.strokeStyle = shade( iron );
+			ctx.beginPath();
+			ctx.roundRect( wallX, y + half, 0.92 * W - wallX, 7, 2 );
+			ctx.fill();
+			ctx.stroke();
+			ctx.fillStyle = P.muted;
+			ctx.beginPath();
+			ctx.moveTo( rest * W, y + half + 12 );
+			ctx.lineTo( rest * W - 5, y + half + 21 );
+			ctx.lineTo( rest * W + 5, y + half + 21 );
+			ctx.fill();
+
+			// wall, hatched like a cut section
+			const wx = wallX - 16, wy = y - 46, wh = 46 + half + 7;
+			ctx.save();
+			ctx.beginPath();
+			ctx.rect( wx, wy, 16, wh );
+			ctx.fillStyle = shade( iron, 0.9 );
+			ctx.fill();
+			ctx.clip();
+			ctx.strokeStyle = shade( iron, 1.06 );
+			ctx.lineWidth = 3;
+			ctx.lineCap = 'butt';
+			for ( let d = - wh; d < 16 + wh; d += 8 ) line( ctx, wx + d, wy + wh, wx + d + wh, wy, shade( iron, 1.06 ), 3 );
+			ctx.restore();
+			ctx.strokeStyle = shade( iron );
+			ctx.lineWidth = 1.2;
+			ctx.strokeRect( wx, wy, 16, wh );
+
+			// coil spring from the wall to the mass
+			const m = mass.px( f ), mx = m.x - half;
+			coil( ctx, wallX, y, mx, y, { turns: 11, radius: 15, wire: 3.6, lead: 9, color: steel } );
 
 			// mass block
-			const m = mass.px( f );
 			ctx.fillStyle = P.c1;
-			ctx.strokeStyle = P.ink;
-			ctx.lineWidth = 1.5;
+			ctx.strokeStyle = shade( P.c1 );
+			ctx.lineWidth = 1.2;
 			ctx.beginPath();
-			ctx.roundRect( m.x - 22, y - 22, 44, 44, 6 );
+			ctx.roundRect( m.x - half, y - half, half * 2, half * 2, 5 );
 			ctx.fill();
+			ctx.stroke();
+			ctx.strokeStyle = shade( P.c1, 0.82 );
+			ctx.beginPath();
+			ctx.roundRect( m.x - half + 5, y - half + 5, half * 2 - 10, half * 2 - 10, 3 );
 			ctx.stroke();
 			drawHandle( ctx, mass, f, P.c3 );
 
-			// rest marker
-			line( ctx, rest * W, y + 28, rest * W, y + 40, P.muted, 1.5 );
-
 			// position over time
-			const top = y + 70, h = H - top - 16, mid = top + h / 2;
+			const top = y + 84, h = H - top - 14, mid = top + h / 2;
 			line( ctx, wallX, mid, 0.92 * W, mid, withAlpha( P.ink, 0.2 ), 1 );
 			const plot = [];
 			for ( let i = 0; i < HISTORY; i ++ ) {
