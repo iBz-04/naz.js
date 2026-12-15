@@ -54,25 +54,6 @@
   max-width: 30rem;
 }
 
-.imprint {
-  margin: clamp(1.25rem, 3vh, 2rem) 0 0;
-  font-size: clamp(0.9rem, 1.3vw, 1.05rem);
-  font-variant: small-caps;
-  letter-spacing: 0.1em;
-}
-
-.epigraph {
-  max-width: 24rem;
-  margin: clamp(2.5rem, 7vh, 4.5rem) auto 0;
-  font-size: clamp(1.15rem, 1.9vw, 1.45rem);
-  font-style: italic;
-  line-height: 1.5;
-}
-
-.epigraph p {
-  margin: 0;
-}
-
 /* --- contents ------------------------------------------------------------------------------- */
 
 .contents {
