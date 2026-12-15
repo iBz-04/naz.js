@@ -1,6 +1,7 @@
 # naz
 
-naz (Narrative, Animation, Z-depth) is a JavaScript 3D engine for interactive technical articles, It runs in the browser on WebGL 2 and WebGPU, and adds an explanation layer (figures, sliders, arcball and orbit cameras with inertia, draggable handles, labelled 2D overlays, cutaway and ink-outline materials) and a simulation layer (incompressible flow on the GPU with streak lines, hard-sphere gas, orbits, self-gravitating fluid, vibrating strings and chains, diffusion, boundary layers, Web Audio). 
+naz (Narrative, Animation, Z-depth) is a JavaScript 3D engine for interactive technical articles. It runs in the browser on WebGL 2 and WebGPU, and adds an explanation layer (figures, sliders, arcball and orbit cameras with inertia, draggable handles, labelled 2D overlays, cutaway and ink-outline materials) and a simulation layer (incompressible flow on the GPU with streak lines, hard-sphere gas, orbits, self-gravitating fluid, vibrating strings and chains, diffusion, boundary layers, Web Audio).
+
 ## Quick start
 
 ```bash
