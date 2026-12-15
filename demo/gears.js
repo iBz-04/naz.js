@@ -1,6 +1,6 @@
 // A pair of machined involute spur gears on keyed shafts, with the line of action drawn over them.
 import { Scene, OrthographicCamera, Group, Quaternion, Euler, Vector3 } from 'naz.js';
-import { Figure, ArcBall, inkedMesh, palette, withAlpha, label, fadeWindow, labelSize, project, parts, PRESSURE_ANGLE as PRESSURE } from 'naz.js/explain';
+import { Figure, ArcBall, inkedMesh, palette, withAlpha, label, fadeWindow, smoothstep, labelSize, project, parts, PRESSURE_ANGLE as PRESSURE } from 'naz.js/explain';
 
 export function gearsFigure( container, sliderEl ) {
 
@@ -95,8 +95,10 @@ export function gearsFigure( container, sliderEl ) {
 			const s = labelSize( 18 );
 			const below = ( x, r ) => at( f, x, - r * 1.02 );
 			const b1 = below( x1, g1.ra ), b2 = below( x2, g2.ra );
-			label( ctx, `${ N1 } teeth`, b1.x, b1.y + s * 1.7, { color: P.c1, size: s } );
-			label( ctx, `${ N2 } teeth`, b2.x, b2.y + s * 1.7, { color: P.c2, size: s } );
+			// captions belong to the face-on view: they fade as the gears are turned edge-on, and stay inside the figure
+			const q = control.quaternion, facing = Math.abs( 1 - 2 * ( q.x * q.x + q.y * q.y ) ), shown = smoothstep( 0.6, 0.82, facing ), floor = f.height - s * 0.7;
+			label( ctx, `${ N1 } teeth`, b1.x, Math.min( b1.y + s * 1.7, floor ), { color: P.c1, size: s, alpha: shown } );
+			label( ctx, `${ N2 } teeth`, b2.x, Math.min( b2.y + s * 1.7, floor ), { color: P.c2, size: s, alpha: shown } );
 			label( ctx, 'line of action', p1.x + 8, p1.y - 6, { color: P.c5, size: s * 0.85, align: 'left', alpha: fadeWindow( f.params.speed, - 1, 0.9, 0.2 ) } );
 
 		}
