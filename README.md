@@ -35,7 +35,6 @@ import { FluidGrid, NBody, ParticleGas } from 'naz.js/explain/sim';
 | `sbom.cdx.json` | Software bill of materials with the licences of imported components |
 | `SECURITY.md` | Security bug process |
 
-
 ## Documentation
 
 [explanation layer](examples/jsm/explain/index.js), [simulation layer](examples/jsm/explain/sim/index.js), [figure demo](demo/index.html), [simulation demo](demo/sim.html), [running the tests](test/unit/README.md), [licence](LICENSE).
