@@ -114,7 +114,8 @@
 new Figure( document.getElementById( 'plate' ), {
   aspect: 2,
   draw( f, ctx ) {
-    ctx.arc( f.width / 2, f.height / 2, f.height / 3, 0, 2 * Math.PI );
+    const r = f.height / 3;
+    ctx.arc( f.width / 2, f.height / 2, r, 0, 2 * Math.PI );
     ctx.stroke();
   }
 } );</code></pre>
