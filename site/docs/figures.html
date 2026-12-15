@@ -91,9 +91,39 @@ fig.addHandle( tip );</code></pre>
         <dt>engraved( geometry, options )</dt>
         <dd>This helper shades a mesh with black hatch lines that follow its form, the way an engraved plate in an old book does, and outlines it in ink.</dd>
         <dt>inkedMesh( geometry, options )</dt>
-        <dd>This helper gives a mesh flat colour lit from the viewer, constant-width ink edges and an optional hatched cut face for cutaway views.</dd>
-        <dt>HeadlightMaterial, EngravingMaterial, inkEdges, silhouette</dt>
+        <dd>This helper gives a mesh flat colour lit from the viewer and outlines it along its silhouette and its hard edges in a darker tint of the same colour, which reads as ink without turning a busy figure black.</dd>
+        <dt>HeadlightMaterial, EngravingMaterial, inkEdges, silhouette, tint</dt>
         <dd>These are the building blocks behind the two helpers, available on their own when you need finer control.</dd>
+      </dl>
+      <h2>Section cuts</h2>
+      <p>A <code>Section</code> is a cutting plane attached to a group, and every closed part you add to it is sliced open along that plane, with the cut face hatched in the part's own colour and its contour inked, so that the cut can be moved, turned with the model or switched off while the figure runs.</p>
+      <pre><code>import { Section, inkedMesh, parts } from 'naz.js/explain';
+
+const barrel = inkedMesh( parts.cylinderBarrelGeometry(), { color: '#C9CDD2', cap: 'none' } );
+root.add( barrel );
+
+const section = new Section( root, { normal: new Vector3( 0, 0, - 1 ) } ); // keeps the half behind z = 0
+section.add( barrel, { angle: 45, spacing: 9 } );
+
+// in draw, once the root has its pose for this frame
+section.update();</code></pre>
+      <h2>Machine parts</h2>
+      <p>The <code>parts</code> namespace builds real components as closed solids from their working proportions in millimetres, so a figure starts from a piston with ring grooves and pin bosses instead of a plain cylinder, and each function returns geometry that you colour and outline with <code>inkedMesh</code>.</p>
+      <dl>
+        <dt>pistonGeometry, pistonRingGeometry, wristPinGeometry, circlipGeometry</dt>
+        <dd>These make a slipper piston with its three rings, the hollow pin and the wire clips that hold it.</dd>
+        <dt>connectingRodGeometry, crankWebGeometry, crankshaftGeometry</dt>
+        <dd>These make an I-beam rod with its bolted cap and a counterweighted crankshaft for any number of cylinders, whose journals, pins and webs come back separately so that you can colour them apart.</dd>
+        <dt>valveGeometry, springGeometry, tappetGeometry, retainerGeometry, camshaftGeometry</dt>
+        <dd>These make the valve train, and <code>camLift</code> gives the lift of a flat tappet riding the same lobe so that the valves move exactly as the cams push them.</dd>
+        <dt>timingPulleyGeometry, beltPath, beltGeometry, flywheelGeometry, sparkPlugGeometry</dt>
+        <dd>These make the timing drive, with a toothed belt that follows any loop of pulleys, a flywheel with its starter ring gear and a spark plug.</dd>
+        <dt>crankcaseGeometry, cylinderBarrelGeometry, cylinderHeadGeometry</dt>
+        <dd>These make the block of a single-cylinder engine with its coolant jacket, ports and pent-roof chamber, ready to be cut open with a <code>Section</code>.</dd>
+        <dt>spurGearGeometry, keyedShaftGeometry</dt>
+        <dd>These make machined involute gears with a rim, web and keyed hub, and the shafts that carry them.</dd>
+        <dt>crankSlider, revolve, extrude, finish</dt>
+        <dd>The first gives exact crank and piston positions for an angle, and the others are the lathe, the extruder and the normal smoothing that every part is built with, which you can use to model parts of your own.</dd>
       </dl>
       <p class="next"><a href="simulations.html">Continue with Simulations</a></p>
     </article>
