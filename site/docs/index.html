@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Overview · naz documentation</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&display=swap">
+  <link rel="stylesheet" href="../../examples/jsm/explain/explain.css">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="docs.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "naz.js": "../../src/Naz.js",
+      "naz.js/addons/": "../../examples/jsm/",
+      "naz.js/explain": "../../examples/jsm/explain/index.js",
+      "naz.js/explain/sim": "../../examples/jsm/explain/sim/index.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header class="running-head">
+    <a class="mark" href="../index.html">naz</a>
+    <span class="section">Documentation</span>
+  </header>
+  <div class="docs">
+    <nav class="docs-nav" aria-label="Documentation contents">
+      <h2>Contents</h2>
+      <ol>
+        <li><a href="index.html" aria-current="page"><span>I.</span>Overview</a></li>
+        <li><a href="getting-started.html"><span>II.</span>Getting started</a></li>
+        <li><a href="figures.html"><span>III.</span>Figures</a></li>
+        <li><a href="simulations.html"><span>IV.</span>Simulations</a></li>
+        <li><a href="examples.html"><span>V.</span>Examples</a></li>
+      </ol>
+    </nav>
+    <article>
+      <h1><small>Part I</small>A guide to naz</h1>
+      <p>This guide explains how to build interactive technical figures with naz, beginning with installation and a first figure, continuing through the tools that let a figure explain something, and ending with the simulations and a gallery of complete examples that you can try on the page itself.</p>
+      <p>naz is made of three parts, namely the 3D engine, which you import from <code>naz.js</code>, the figure kit in <code>naz.js/explain</code>, which turns any container in your page into a live figure, and the physics in <code>naz.js/explain/sim</code>, which gives those figures something real to show.</p>
+      <h2>What each part covers</h2>
+      <dl>
+        <dt><a href="getting-started.html">Getting started</a></dt>
+        <dd>This part shows how to install the package, load it with or without a bundler, and draw your first figure in two and in three dimensions.</dd>
+        <dt><a href="figures.html">Figures</a></dt>
+        <dd>This part describes parameters and controls, animation and time, draggable handles, cameras, labels and the illustrative materials that give figures their look.</dd>
+        <dt><a href="simulations.html">Simulations</a></dt>
+        <dd>This part introduces each simulation, from flow on the GPU to gases, orbits, planets, vibrating strings and sound.</dd>
+        <dt><a href="examples.html">Examples</a></dt>
+        <dd>This part gathers every demonstration in one place, running live, with a link to the source of each one.</dd>
+      </dl>
+      <p class="next"><a href="getting-started.html">Continue with Getting started</a></p>
+    </article>
+  </div>
+</body>
+</html>
