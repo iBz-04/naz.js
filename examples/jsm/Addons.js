@@ -33,7 +33,6 @@ export * from './geometries/TeapotGeometry.js';
 export * from './geometries/TextGeometry.js';
 
 export * from './helpers/AnimationPathHelper.js';
-export * from './helpers/LightProbeHelper.js';
 export * from './helpers/OctreeHelper.js';
 export * from './helpers/PositionalAudioHelper.js';
 export * from './helpers/RapierHelper.js';
@@ -44,7 +43,6 @@ export * from './helpers/VertexTangentsHelper.js';
 export * from './helpers/ViewHelper.js';
 
 
-export * from './lights/LightProbeGenerator.js';
 export * from './lights/RectAreaLightTexturesLib.js';
 export * from './lights/RectAreaLightUniformsLib.js';
 
