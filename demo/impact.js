@@ -20,8 +20,10 @@ export function impactFigure( container ) {
 
 	const toPx = ( f, x, y ) => [ f.width / 2 + x / VIEW * f.width, f.height / 2 - y / VIEW * f.width ];
 	const toWorld = ( f, h ) => [ ( h.x - 0.5 ) * VIEW, ( f.height / f.width / 2 - h.y ) * VIEW ];
-	const body = new Handle( { x: 0.5 - 40 / VIEW, y: 0.333 - 14 / VIEW } );
-	const tip = new Handle( { x: 0.5 - 28 / VIEW, y: 0.333 - 14 / VIEW } );
+	// the impactor starts up and to the left of the planet, well inside the figure, aimed to strike it off-centre;
+	// handle positions are fractions of the figure's width, and the figure is 0.8 of its width tall
+	const body = new Handle( { x: 0.5 - 23 / VIEW, y: 0.4 - 13 / VIEW } );
+	const tip = new Handle( { x: 0.5 - 13 / VIEW, y: 0.4 - 10.5 / VIEW } );
 	body.onDrag = ( h, prev ) => {
 
 		tip.x += h.x - prev.x;
@@ -114,7 +116,9 @@ export function impactFigure( container ) {
 				arrow( ctx, b.x, b.y, t.x, t.y, P.c2, { width: 3, headWidth: 12, headLength: 12 } );
 				drawHandle( ctx, body, f, P.c1 );
 				drawHandle( ctx, tip, f, P.c2 );
-				label( ctx, 'velocity', t.x, t.y - 20, { color: P.c2, size: labelSize( 16 ) } );
+				// the caption rides above the arrow's tip but never leaves the figure
+				const size = labelSize( 16 ), half = size * 2.2;
+				label( ctx, 'velocity', Math.min( Math.max( t.x, half ), f.width - half ), Math.max( t.y - 20, size ), { color: P.c2, size } );
 
 			} else label( ctx, `t = ${ sph.time.toFixed( 1 ) }`, 12, 18, { align: 'left', size: labelSize( 16 ), color: withAlpha( P.text, 0.8 ) } );
 
