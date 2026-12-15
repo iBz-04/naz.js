@@ -62,15 +62,26 @@ function breathe( gas, cycle, crown, time ) {
 
 }
 
-export function engineFigure( container, angleEl ) {
+export function engineFigure( container, angleEl, viewEl ) {
 
 	const P = palette();
-	const steel = '#D2D2D2', dark = '#6A6A6A';
+	const steel = '#D2D2D2', dark = '#6A6A6A', iron = '#C9CDD2';
 	const part = ( g, color, o ) => inkedMesh( g, Object.assign( { color, cap: 'none' }, o ) );
 
 	const scene = new Scene();
 	const root = new Group();
 	scene.add( root );
+
+	// --- block and head, shown or cut open on request
+	const casting = new Group();
+	const crankcase = part( parts.crankcaseGeometry( { cylinders: 4 } ), iron );
+	const block = part( parts.cylinderBlockGeometry( { cylinders: 4, bore: BORE, deck: DECK } ), iron );
+	const head = part( parts.cylinderHeadGeometry( { cylinders: 4, valves: 4, bore: BORE } ), iron );
+	head.position.y = DECK;
+	casting.add( crankcase, block, head );
+	root.add( casting );
+	const section = new Section( root );
+	section.add( crankcase, { angle: 45, spacing: 9 } ).add( block, { angle: - 45, spacing: 9 } ).add( head, { angle: 45, spacing: 9 } );
 
 	// --- crank train
 	const shaft = parts.crankshaftGeometry( { throw: THROW } );
@@ -147,13 +158,15 @@ export function engineFigure( container, angleEl ) {
 		plug.position.set( 0, DECK + 14, z );
 		root.add( plug );
 
-		const gas = new GasVolume( { radius: BORE / 2 - 0.3 } );
+		const gas = new GasVolume( { radius: BORE / 2 - 0.3, cut: section.plane } );
 		gas.position.z = z;
 		root.add( gas );
 
 		return { piston, rod, gas, phase: shaft.phases[ i ], cycle: CYCLE[ i ] };
 
 	} );
+
+	const drive = []; // the timing drive, hidden when it would stand in front of a cut
 
 	// --- camshafts: each lobe's nose is set so it meets its tappet at that valve's peak
 	const camX = VALVE_X + ( TAPPET + CAM_BASE ) * Math.sin( TILT ), camY = DECK + VALVE_Y + ( TAPPET + CAM_BASE ) * Math.cos( TILT );
@@ -171,7 +184,7 @@ export function engineFigure( container, angleEl ) {
 			}
 
 		} );
-		const g = parts.camshaftGeometry( { centres, noses, base: CAM_BASE, front: frontZ - centres[ centres.length - 1 ] + 6 } );
+		const g = parts.camshaftGeometry( { centres, noses, base: CAM_BASE, span: [ centres[ 0 ] - 44, frontZ + 6 ] } );
 		const cam = new Group();
 		cam.add( part( g.shaft, P.c1 ), part( g.lobes, P.c1 ) );
 		const pulley = part( parts.timingPulleyGeometry( { teeth: 40 } ), P.c4 );
@@ -179,6 +192,7 @@ export function engineFigure( container, angleEl ) {
 		cam.add( pulley );
 		cam.position.set( side * camX, camY, 0 );
 		root.add( cam );
+		drive.push( pulley );
 		return cam;
 
 	} );
@@ -187,6 +201,7 @@ export function engineFigure( container, angleEl ) {
 	const crankPulley = part( parts.timingPulleyGeometry( { teeth: 20, bore: 12 } ), P.c4 );
 	crankPulley.position.z = frontZ;
 	crank.add( crankPulley );
+	drive.push( crankPulley );
 
 	const path = parts.beltPath( [ { x: 0, y: 0, r: 20 }, { x: camX, y: camY, r: 40 }, { x: - camX, y: camY, r: 40 } ] );
 	const BELT_PHASES = 8, pitch = path.length / Math.round( path.length / ( Math.PI * 2 ) );
@@ -215,7 +230,7 @@ export function engineFigure( container, angleEl ) {
 		animated: true,
 		control,
 		label: 'A four-cylinder engine shown without its block: crankshaft, pistons, valves, camshafts and timing belt running together',
-		params: { angle: 0 },
+		params: { angle: 0, view: 0 },
 		update( f, dt ) {
 
 			f.params.angle = ( f.params.angle + dt * 2 ) % ( Math.PI * 4 ); // one full four-stroke cycle is two turns
@@ -257,7 +272,15 @@ export function engineFigure( container, angleEl ) {
 			// the belt moves at the crank pulley's rim speed; its teeth repeat every pitch
 			const travel = ( ( theta * 20 / pitch ) % 1 + 1 ) % 1;
 			const shown = Math.floor( travel * BELT_PHASES ) % BELT_PHASES;
-			for ( let i = 0; i < BELT_PHASES; i ++ ) belts[ i ].visible = i === shown;
+			// views: bare mechanism, inside the castings, cut across the front cylinder, cut along the crankshaft
+			const view = f.params.view, across = view === 2;
+			casting.visible = view > 0;
+			section.enabled = view > 1;
+			if ( across ) section.local.normal.set( 0, 0, - 1 );
+			else section.local.normal.set( 1, 0, 0 );
+			section.local.constant = across ? shaft.centres[ shaft.centres.length - 1 ] : 0;
+			for ( const d of drive ) d.visible = ! across;
+			for ( let i = 0; i < BELT_PHASES; i ++ ) belts[ i ].visible = i === shown && ! across;
 
 			// keep the engine's middle on the figure's centre however it is turned
 			root.quaternion.copy( control.quaternion );
@@ -265,6 +288,7 @@ export function engineFigure( container, angleEl ) {
 			root.updateMatrixWorld( true );
 			root.position.copy( root.localToWorld( centre.set( 0, 150, 12 ) ) ).negate();
 			root.updateMatrixWorld( true );
+			section.update();
 			f.renderScene( scene, camera );
 
 		}
@@ -278,6 +302,7 @@ export function engineFigure( container, angleEl ) {
 		format: ( t ) => `${ Math.round( t * 720 ) } degrees`,
 		color: P.c2
 	} );
+	if ( viewEl ) fig.segmented( viewEl, 'view', [ 'Bare', 'In the block', 'Cut across', 'Cut along' ], { label: 'Engine view' } );
 
 	return fig;
 

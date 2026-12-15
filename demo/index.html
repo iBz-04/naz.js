@@ -40,6 +40,7 @@
 	<p>Drag the figure to turn it. The <span class="naz-c2">crankshaft</span> swings four <span class="naz-c3">connecting rods</span> that carry the <span class="naz-c0">pistons</span>, while the timing belt turns the <span class="naz-c1">camshafts</span> at half speed so that every <span class="naz-c3">intake</span> and <span class="naz-c5">exhaust</span> valve opens once in two turns.</p>
 	<div id="engine"></div>
 	<div id="engine_sl0"></div>
+	<div id="engine_seg0"></div>
 
 	<h2>Inside one cylinder</h2>
 	<p>The crankcase, barrel and head are sliced along the cylinder's centre line, and the gas above the <span class="naz-c0">piston</span> is fresh air on the intake stroke, turns to mixture as it is compressed, burns on the power stroke and leaves as smoke.</p>
@@ -65,7 +66,7 @@
 	const $ = ( id ) => document.getElementById( id );
 	window.figures = {
 		gears: gearsFigure( $( 'gears' ), $( 'gears_sl0' ) ),
-		engine: engineFigure( $( 'engine' ), $( 'engine_sl0' ) ),
+		engine: engineFigure( $( 'engine' ), $( 'engine_sl0' ), $( 'engine_seg0' ) ),
 		cutaway: cutawayFigure( $( 'cutaway' ), $( 'cutaway_sl0' ), $( 'cutaway_seg0' ) ),
 		spring: springFigure( $( 'spring' ), $( 'spring_sl0' ), $( 'spring_sl1' ) ),
 		globe: globeFigure( $( 'globe' ) )

@@ -54,6 +54,7 @@
       <figure class="example">
         <div id="engine"></div>
         <div id="engine_sl0"></div>
+        <div id="engine_seg0"></div>
         <figcaption><span>Example 2</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/engine.js">engine.js</a> from the parts in <code>naz.js/explain</code>, each of which is modelled from its real proportions in millimetres.</figcaption>
       </figure>
       <h2 id="ex-cutaway">Inside one cylinder</h2>
@@ -136,7 +137,7 @@
     import { stringFigure } from '../../demo/string.js';
     const $ = ( id ) => document.getElementById( id );
     gearsFigure( $( 'gears' ), $( 'gears_sl0' ) );
-    engineFigure( $( 'engine' ), $( 'engine_sl0' ) );
+    engineFigure( $( 'engine' ), $( 'engine_sl0' ), $( 'engine_seg0' ) );
     cutawayFigure( $( 'cutaway' ), $( 'cutaway_sl0' ), $( 'cutaway_seg0' ) );
     springFigure( $( 'spring' ), $( 'spring_sl0' ), $( 'spring_sl1' ) );
     globeFigure( $( 'globe' ) );
