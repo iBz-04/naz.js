@@ -1503,39 +1503,6 @@ class Renderer {
 
 	}
 
-	/**
-	 * Renders the scene in an async fashion.
-	 *
-	 * @async
-	 * @deprecated
-	 * @param {Object3D} scene - The scene or 3D object to render.
-	 * @param {Camera} camera - The camera.
-	 * @return {Promise} A Promise that resolves when the render has been finished.
-	 */
-	async renderAsync( scene, camera ) {
-
-		warnOnce( 'Renderer: "renderAsync()" has been deprecated. Use "render()" and "await renderer.init();" when creating the renderer.' ); // @deprecated r181
-
-		await this.init();
-
-		this.render( scene, camera );
-
-	}
-
-	/**
-	 * Can be used to synchronize CPU operations with GPU tasks. So when this method is called,
-	 * the CPU waits for the GPU to complete its operation (e.g. a compute task).
-	 *
-	 * @async
-	 * @deprecated
-	 * @return {Promise} A Promise that resolves when synchronization has been finished.
-	 */
-	async waitForGPU() {
-
-		error( 'Renderer: waitForGPU() has been removed..' );
-
-	}
-
 	//
 
 	set inspector( value ) {
@@ -1636,20 +1603,6 @@ class Renderer {
 	getOutputBufferType() {
 
 		return this._outputBufferType;
-
-	}
-
-	/**
-	 * Returns the output buffer type.
-	 *
-	 * @deprecated since r182. Use `.getOutputBufferType()` instead.
-	 * @return {number} The output buffer type.
-	 */
-	getColorBufferType() { // @deprecated, r182
-
-		warnOnce( 'Renderer: ".getColorBufferType()" has been renamed to ".getOutputBufferType()".' );
-
-		return this.getOutputBufferType();
 
 	}
 
@@ -2893,71 +2846,6 @@ class Renderer {
 	}
 
 	/**
-	 * Async version of {@link Renderer#clear}.
-	 *
-	 * @async
-	 * @deprecated
-	 * @param {boolean} [color=true] - Whether the color buffer should be cleared or not.
-	 * @param {boolean} [depth=true] - Whether the depth buffer should be cleared or not.
-	 * @param {boolean} [stencil=true] - Whether the stencil buffer should be cleared or not.
-	 * @return {Promise} A Promise that resolves when the clear operation has been executed.
-	 */
-	async clearAsync( color = true, depth = true, stencil = true ) {
-
-		warnOnce( 'Renderer: "clearAsync()" has been deprecated. Use "clear()" and "await renderer.init();" when creating the renderer.' ); // @deprecated r181
-
-		await this.init();
-
-		this.clear( color, depth, stencil );
-
-	}
-
-	/**
-	 * Async version of {@link Renderer#clearColor}.
-	 *
-	 * @async
-	 * @deprecated
-	 * @return {Promise} A Promise that resolves when the clear operation has been executed.
-	 */
-	async clearColorAsync() {
-
-		warnOnce( 'Renderer: "clearColorAsync()" has been deprecated. Use "clearColor()" and "await renderer.init();" when creating the renderer.' ); // @deprecated r181
-
-		this.clear( true, false, false );
-
-	}
-
-	/**
-	 * Async version of {@link Renderer#clearDepth}.
-	 *
-	 * @async
-	 * @deprecated
-	 * @return {Promise} A Promise that resolves when the clear operation has been executed.
-	 */
-	async clearDepthAsync() {
-
-		warnOnce( 'Renderer: "clearDepthAsync()" has been deprecated. Use "clearDepth()" and "await renderer.init();" when creating the renderer.' ); // @deprecated r181
-
-		this.clear( false, true, false );
-
-	}
-
-	/**
-	 * Async version of {@link Renderer#clearStencil}.
-	 *
-	 * @async
-	 * @deprecated
-	 * @return {Promise} A Promise that resolves when the clear operation has been executed.
-	 */
-	async clearStencilAsync() {
-
-		warnOnce( 'Renderer: "clearStencilAsync()" has been deprecated. Use "clearStencil()" and "await renderer.init();" when creating the renderer.' ); // @deprecated r181
-
-		this.clear( false, false, true );
-
-	}
-
-	/**
 	 * Returns `true` if a framebuffer target is needed to perform tone mapping, color space conversion or dithering.
 	 * If this is the case, the renderer allocates an internal render target for that purpose.
 	 *
@@ -3406,37 +3294,6 @@ class Renderer {
 	}
 
 	/**
-	 * Checks if the given feature is supported by the selected backend.
-	 *
-	 * @async
-	 * @deprecated
-	 * @param {string} name - The feature's name.
-	 * @return {Promise<boolean>} A Promise that resolves with a bool that indicates whether the feature is supported or not.
-	 */
-	async hasFeatureAsync( name ) {
-
-		warnOnce( 'Renderer: "hasFeatureAsync()" has been deprecated. Use "hasFeature()" and "await renderer.init();" when creating the renderer.' ); // @deprecated r181
-
-		await this.init();
-
-		return this.hasFeature( name );
-
-	}
-
-	/**
-	 * @async
-	 * @deprecated since r188. Use {@link GPUTimer} instead.
-	 * @return {Promise<null>} A Promise that resolves with `null`.
-	 */
-	async resolveTimestampsAsync() {
-
-		warnOnce( 'Renderer: "resolveTimestampsAsync()" has been removed. Use "GPUTimer" instead.' ); // @deprecated r188
-
-		return null;
-
-	}
-
-	/**
 	 * Checks if the given feature is supported by the selected backend. The renderer
 	 * must be initialized via {@link Renderer#init} before, otherwise this method throws.
 	 *
@@ -3463,25 +3320,6 @@ class Renderer {
 	hasInitialized() {
 
 		return this._initialized;
-
-	}
-
-	/**
-	 * Initializes the given textures. Useful for preloading a texture rather than waiting until first render
-	 * (which can cause noticeable lags due to decode and GPU upload overhead).
-	 *
-	 * @async
-	 * @deprecated
-	 * @param {Texture} texture - The texture.
-	 * @return {Promise} A Promise that resolves when the texture has been initialized.
-	 */
-	async initTextureAsync( texture ) {
-
-		warnOnce( 'Renderer: "initTextureAsync()" has been deprecated. Use "initTexture()" and "await renderer.init();" when creating the renderer.' ); // @deprecated r181
-
-		await this.init();
-
-		this.initTexture( texture );
 
 	}
 
