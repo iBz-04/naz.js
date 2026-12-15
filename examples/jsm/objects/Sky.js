@@ -15,8 +15,7 @@ import {
 	UniformsUtils,
 	Vector3,
 	Vector4,
-	WebGLRenderTarget,
-	warnOnce
+	WebGLRenderTarget
 } from 'naz.js';
 
 // The cloud noise is baked into a texture of NOISE_SIZE texels that tiles over NOISE_CELLS noise cells.
@@ -24,23 +23,6 @@ const NOISE_SIZE = 512;
 const NOISE_CELLS = 32;
 
 const _viewport = /*@__PURE__*/ new Vector4();
-
-// warns when the deprecated uniform is set, reads stay silent for the renderer
-function deprecateValue( uniform, message ) {
-
-	let value = uniform.value;
-
-	Object.defineProperty( uniform, 'value', {
-		get: () => value,
-		set: ( newValue ) => {
-
-			warnOnce( message );
-			value = newValue;
-
-		}
-	} );
-
-}
 
 /**
  * Represents a skydome for scene backgrounds. Based on [A Practical Analytic Model for Daylight](https://www.researchgate.net/publication/220720443_A_Practical_Analytic_Model_for_Daylight)
@@ -93,8 +75,6 @@ class Sky extends Mesh {
 		} );
 
 		super( new BoxGeometry( 1, 1, 1 ), material );
-
-		deprecateValue( material.uniforms.turbidity, 'Sky: "turbidity" has been deprecated. Multiply "mieCoefficient" by turbidity / 2 instead.' ); // @deprecated r188
 
 		/**
 		 * This flag can be used for type testing.
@@ -267,7 +247,6 @@ Sky.SkyShader = {
 	name: 'SkyShader',
 
 	uniforms: {
-		'turbidity': { value: 2 },
 		'rayleigh': { value: 1 },
 		'mieCoefficient': { value: 0.005 },
 		'mieDirectionalG': { value: 0.8 },
@@ -293,7 +272,6 @@ Sky.SkyShader = {
 	vertexShader: /* glsl */`
 		uniform vec3 sunPosition;
 		uniform float rayleigh;
-		uniform float turbidity;
 		uniform float mieCoefficient;
 		uniform vec3 mieColor;
 		uniform vec3 mieAlbedo;
@@ -374,7 +352,8 @@ Sky.SkyShader = {
 			vBetaR = totalRayleigh * rayleighCoefficient;
 
 			// mie coefficients, the aerosols scatter mieAlbedo of the light they extinguish
-			vBetaMExt = totalMie( turbidity ) * mieCoefficient * mieColor;
+			// (a turbidity of 2, scale mieCoefficient for a hazier sky)
+			vBetaMExt = totalMie( 2.0 ) * mieCoefficient * mieColor;
 			vBetaM = vBetaMExt * mieAlbedo;
 
 			// sun-path transmittance through lower troposphere to cloud altitude (~2km)

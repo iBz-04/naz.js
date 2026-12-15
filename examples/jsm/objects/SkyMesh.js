@@ -10,8 +10,7 @@ import {
 	RepeatWrapping,
 	Vector3,
 	Vector4,
-	NodeMaterial,
-	warnOnce
+	NodeMaterial
 } from 'naz.js/webgpu';
 
 import { Fn, float, floor, fract, vec2, vec3, abs, acos, add, mul, clamp, dot, exp, inverseSqrt, max, min, mix, modelViewProjection, nodeObject, normalize, positionWorld, smoothstep, sqrt, sub, vec4, uniform, cameraPosition, time, If, Loop, rtt, uv, log2, varying } from 'naz.js/tsl';
@@ -22,23 +21,6 @@ const NOISE_CELLS = 32;
 const OCTAVE_LEVEL = 1.0566; // log2( 2.08 ), the mipmap step between noise octaves
 
 const _viewport = /*@__PURE__*/ new Vector4();
-
-// warns when the deprecated uniform is set, reads stay silent for the renderer
-function deprecateValue( uniform, message ) {
-
-	let value = uniform.value;
-
-	Object.defineProperty( uniform, 'value', {
-		get: () => value,
-		set: ( newValue ) => {
-
-			warnOnce( message );
-			value = newValue;
-
-		}
-	} );
-
-}
 
 // gradient at a lattice corner, wrapped so the texture tiles; sinless hash so every GPU produces the same clouds
 const gradient = /*@__PURE__*/ Fn( ( [ i ] ) => {
@@ -102,17 +84,6 @@ class SkyNode extends Node {
 		 * @type {Node<vec3>}
 		 */
 		this.directionNode = directionNode;
-
-		/**
-		 * The atmospheric turbidity which controls the amount of haze.
-		 * Higher values produce a hazier sky.
-		 *
-		 * @type {UniformNode<float>}
-		 * @deprecated since r188. Multiply {@link SkyMesh#mieCoefficient} by turbidity / 2 instead.
-		 */
-		this.turbidity = uniform( 2 );
-
-		deprecateValue( this.turbidity, 'SkyNode: "turbidity" has been deprecated. Multiply "mieCoefficient" by turbidity / 2 instead.' ); // @deprecated r188
 
 		/**
 		 * The strength of Rayleigh scattering by air molecules
@@ -342,7 +313,8 @@ class SkyNode extends Node {
 
 			// varying vBetaM, the aerosols scatter mieAlbedo of the light they extinguish
 
-			const concentration = float( 0.2 ).mul( this.turbidity ).mul( 10E-18 );
+			// a turbidity of 2, scale mieCoefficient for a hazier sky
+			const concentration = float( 0.2 * 2 ).mul( 10E-18 );
 			const totalMie = float( 0.434 ).mul( concentration ).mul( MieConst );
 			const betaMExt = totalMie.mul( this.mieCoefficient ).mul( this.mieColor );
 			const betaM = betaMExt.mul( this.mieAlbedo );
@@ -731,15 +703,6 @@ class SkyMesh extends Mesh {
 		 * @type {SkyNode}
 		 */
 		this.skyNode = new SkyNode( positionWorld.sub( cameraPosition ) );
-
-		/**
-		 * The atmospheric turbidity which controls the amount of haze.
-		 * Higher values produce a hazier sky.
-		 *
-		 * @type {UniformNode<float>}
-		 * @deprecated since r188. Multiply {@link SkyMesh#mieCoefficient} by turbidity / 2 instead.
-		 */
-		this.turbidity = this.skyNode.turbidity;
 
 		/**
 		 * The strength of Rayleigh scattering by air molecules
