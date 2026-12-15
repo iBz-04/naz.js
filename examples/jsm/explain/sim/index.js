@@ -2,6 +2,7 @@
  * naz.js/explain/sim — simulations behind explanation figures.
  *
  * GPU: FluidGrid (incompressible 2D flow), FlowMarkers (streak lines).
+ * CPU flow: AirfoilFlow (viscous flow round a wing on a wing-fitted grid).
  * CPU: ParticleGas (hard spheres), NBody (orbits), SPH (self-gravitating fluid),
  * Chain and ModalString (vibration), Diffusion1D, BoundaryLayer.
  * Audio: AudioEngine.
@@ -12,6 +13,7 @@
 export { ComputePass, PingPong, GLSL_COMMON, createTarget, floatTargetType, readTarget } from './GPUCompute.js';
 export { FluidGrid } from './FluidGrid.js';
 export { FlowMarkers } from './FlowMarkers.js';
+export { AirfoilFlow } from './AirfoilFlow.js';
 export { ROCKET, OCEAN, glslColormap, glslPressureMap, colormap } from './colormaps.js';
 export { ParticleGas, sortByDepth } from './ParticleGas.js';
 export { createParticlePoints } from './ParticlePoints.js';
