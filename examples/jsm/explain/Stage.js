@@ -89,6 +89,7 @@ class Stage {
 				antialias: this._antialias,
 				alpha: true,
 				premultipliedAlpha: true,
+				stencil: true, // section cuts count surfaces in the stencil buffer
 				preserveDrawingBuffer: false,
 				powerPreference: 'high-performance'
 			} );
