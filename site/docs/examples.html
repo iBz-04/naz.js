@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Examples · naz documentation</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&display=swap">
+  <link rel="stylesheet" href="../../examples/jsm/explain/explain.css">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="docs.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "naz.js": "../../src/Naz.js",
+      "naz.js/addons/": "../../examples/jsm/",
+      "naz.js/explain": "../../examples/jsm/explain/index.js",
+      "naz.js/explain/sim": "../../examples/jsm/explain/sim/index.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header class="running-head">
+    <a class="mark" href="../index.html">naz</a>
+    <span class="section">Documentation</span>
+  </header>
+  <div class="docs">
+    <nav class="docs-nav" aria-label="Documentation contents">
+      <h2>Contents</h2>
+      <ol>
+        <li><a href="index.html"><span>I.</span>Overview</a></li>
+        <li><a href="getting-started.html"><span>II.</span>Getting started</a></li>
+        <li><a href="figures.html"><span>III.</span>Figures</a></li>
+        <li><a href="simulations.html"><span>IV.</span>Simulations</a></li>
+        <li><a href="examples.html" aria-current="page"><span>V.</span>Examples</a></li>
+      </ol>
+    </nav>
+    <article>
+      <h1><small>Part V</small>Examples</h1>
+      <p>Each example below is a complete figure running live on this page, and the link under each one leads to its source, which you are free to copy into your own articles.</p>
+      <h2 id="ex-gears">Gears</h2>
+      <p>A small gear drives a larger one, and because their teeth are involute curves the point where they touch always travels along the same straight line of action.</p>
+      <figure class="example">
+        <div id="gears"></div>
+        <div id="gears_sl0"></div>
+        <figcaption><span>Example 1</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/gears.js">gears.js</a>, which you can read on GitHub.</figcaption>
+      </figure>
+      <h2 id="ex-engine">Crank and piston</h2>
+      <p>The crank turns, the connecting rod converts that rotation into the up-and-down motion of the piston, and you can drag the figure to turn it or open the cylinder to look inside.</p>
+      <figure class="example">
+        <div id="engine"></div>
+        <div id="engine_sl0"></div>
+        <div id="engine_seg0"></div>
+        <figcaption><span>Example 2</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/engine.js">engine.js</a>, which you can read on GitHub.</figcaption>
+      </figure>
+      <h2 id="ex-spring">Spring</h2>
+      <p>You can drag the mass and let it go, while the stiffness sets how fast it oscillates and the damping sets how quickly it settles.</p>
+      <figure class="example">
+        <div id="spring"></div>
+        <div id="spring_sl0"></div>
+        <div id="spring_sl1"></div>
+        <figcaption><span>Example 3</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/spring.js">spring.js</a>, which you can read on GitHub.</figcaption>
+      </figure>
+      <h2 id="ex-globe">Globe</h2>
+      <p>You can drag the globe to turn it, and its tilt is limited so that the poles never flip over.</p>
+      <figure class="example">
+        <div id="globe"></div>
+        <figcaption><span>Example 4</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/globe.js">globe.js</a>, which you can read on GitHub.</figcaption>
+      </figure>
+      <h2 id="ex-fluid">Wind tunnel</h2>
+      <p>Air flows past a tilted plate and sheds vortices, and you can drag in the flow to stir it or switch between speed, vorticity and pressure.</p>
+      <figure class="example">
+        <div id="fluid"></div>
+        <div id="fluid_sl0"></div>
+        <div id="fluid_seg0"></div>
+        <figcaption><span>Example 5</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/fluid.js">fluid.js</a>, which you can read on GitHub.</figcaption>
+      </figure>
+      <h2 id="ex-gas">Gas in a box</h2>
+      <p>Molecules bounce off each other and off the walls, and pushing the wall in raises the pressure because the moving wall speeds up every molecule it strikes.</p>
+      <figure class="example">
+        <div id="gas"></div>
+        <div id="gas_sl0"></div>
+        <figcaption><span>Example 6</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/gas.js">gas.js</a>, which you can read on GitHub.</figcaption>
+      </figure>
+      <h2 id="ex-orbit">Orbit</h2>
+      <p>You can drag the moon and the tip of its velocity arrow, watch the dotted line show where it will go, and then press play.</p>
+      <figure class="example">
+        <div id="orbit"></div>
+        <figcaption><span>Example 7</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/orbit.js">orbit.js</a>, which you can read on GitHub.</figcaption>
+      </figure>
+      <h2 id="ex-impact">Giant impact</h2>
+      <p>A planet made of fluid particles with a dense core is held together by its own gravity, and you can aim a smaller body at it and press play.</p>
+      <figure class="example">
+        <div id="impact"></div>
+        <figcaption><span>Example 8</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/impact.js">impact.js</a>, which you can read on GitHub.</figcaption>
+      </figure>
+      <h2 id="ex-string">Plucked string</h2>
+      <p>You can drag across the string and let it go to hear it ring, and moving the fret shortens it and raises the pitch.</p>
+      <figure class="example">
+        <div id="string"></div>
+        <div id="string_sl0"></div>
+        <figcaption><span>Example 9</span> is drawn by <a href="https://github.com/iBz-04/naz.js/blob/main/demo/string.js">string.js</a>, which you can read on GitHub.</figcaption>
+      </figure>
+    </article>
+  </div>
+  <script type="module">
+    import { gearsFigure } from '../../demo/gears.js';
+    import { engineFigure } from '../../demo/engine.js';
+    import { springFigure } from '../../demo/spring.js';
+    import { globeFigure } from '../../demo/globe.js';
+    import { fluidFigure } from '../../demo/fluid.js';
+    import { gasFigure } from '../../demo/gas.js';
+    import { orbitFigure } from '../../demo/orbit.js';
+    import { impactFigure } from '../../demo/impact.js';
+    import { stringFigure } from '../../demo/string.js';
+    const $ = ( id ) => document.getElementById( id );
+    gearsFigure( $( 'gears' ), $( 'gears_sl0' ) );
+    engineFigure( $( 'engine' ), $( 'engine_sl0' ), $( 'engine_seg0' ) );
+    springFigure( $( 'spring' ), $( 'spring_sl0' ), $( 'spring_sl1' ) );
+    globeFigure( $( 'globe' ) );
+    fluidFigure( $( 'fluid' ), $( 'fluid_sl0' ), $( 'fluid_seg0' ) );
+    gasFigure( $( 'gas' ), $( 'gas_sl0' ) );
+    orbitFigure( $( 'orbit' ) );
+    impactFigure( $( 'impact' ) );
+    stringFigure( $( 'string' ), $( 'string_sl0' ) );
+  </script>
+</body>
+</html>
