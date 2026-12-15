@@ -1001,22 +1001,23 @@ function mirrored( half ) {
 }
 
 /**
- * A crankcase for one cylinder: a shell around the crank's sweep, open at the top for the
- * cylinder and closed at both ends by walls that carry the main bearings. The crank axis is
- * the origin's Z axis and the cylinder sits on the flat top face.
+ * A crankcase: a shell around the crank's sweep, open at the top for the cylinders, with a
+ * wall at each main bearing. The crank axis is the origin's Z axis and the cylinders sit on
+ * the flat top face.
  *
  * @param {Object} [o]
+ * @param {number} [o.cylinders=1]
+ * @param {number} [o.pitch=104] - Distance between cylinder centres.
  * @param {number} [o.sweep=80] - Radius the crank needs to turn freely.
- * @param {number} [o.top=92] - Height of the face the cylinder bolts to.
- * @param {number} [o.opening=48] - Half width of the opening for the cylinder.
- * @param {number} [o.length=74] - Length of the shell between the end walls.
- * @param {number} [o.wall=30] - Thickness of each end wall.
+ * @param {number} [o.top=92] - Height of the face the cylinders bolt to.
+ * @param {number} [o.opening=48] - Half width of the opening for the cylinders.
+ * @param {number} [o.wall=30] - Thickness of each bearing wall.
  * @param {number} [o.bearing=27.2] - Main bearing bore radius.
  * @return {BufferGeometry}
  */
-export function crankcaseGeometry( { sweep = 80, top = 92, opening = 48, length = 74, wall = 30, bearing = 27.2 } = {} ) {
+export function crankcaseGeometry( { cylinders = 1, pitch = 104, sweep = 80, top = 92, opening = 48, wall = 30, bearing = 27.2 } = {} ) {
 
-	const W = sweep + 14, floor = - sweep - 16, foot = 22;
+	const W = sweep + 14, floor = - sweep - 16, foot = 22, length = pitch - wall;
 	// right half of the outside, from the top edge down to the centre of the floor
 	const outside = [[ W, top ], [ W, floor + 12 ], [ W + foot, floor + 12 ], [ W + foot, floor ], [ 0, floor ]];
 	const outer = mirrored( outside );
@@ -1036,13 +1037,81 @@ export function crankcaseGeometry( { sweep = 80, top = 92, opening = 48, length 
 	end.closePath();
 	end.holes.push( circlePath( 0, 0, bearing ) );
 
-	const ink = [];
-	for ( const side of [ 1, - 1 ] ) inkCircleXY( ink, 0, 0, side * ( length / 2 + wall ), bearing + 9, 64 ); // bearing boss
+	const pieces = [], ink = [], half = cylinders * pitch / 2;
+	for ( let i = 0; i < cylinders; i ++ ) pieces.push( extrude( shell, length, { curveSegments: 64 } ).translate( 0, 0, ( i + 0.5 ) * pitch - half ) );
+	for ( let i = 0; i <= cylinders; i ++ ) pieces.push( extrude( end, wall, { curveSegments: 48 } ).translate( 0, 0, i * pitch - half ) );
+	for ( const side of [ 1, - 1 ] ) inkCircleXY( ink, 0, 0, side * ( half + wall / 2 ), bearing + 9, 64 ); // bearing boss
+	return assemble( pieces, ink, true );
+
+}
+
+/** Turns a solid inside out, so that it reads as a cavity within another solid. */
+function hollow( g ) {
+
+	const p = g.attributes.position.array, n = g.attributes.normal.array;
+	for ( let i = 0; i < p.length; i += 9 ) {
+
+		for ( let j = 0; j < 3; j ++ ) {
+
+			const t = p[ i + 3 + j ], m = n[ i + 3 + j ];
+			p[ i + 3 + j ] = p[ i + 6 + j ];
+			p[ i + 6 + j ] = t;
+			n[ i + 3 + j ] = n[ i + 6 + j ];
+			n[ i + 6 + j ] = m;
+
+		}
+
+	}
+
+	for ( let i = 0; i < n.length; i ++ ) n[ i ] = - n[ i ];
+	return g;
+
+}
+
+/**
+ * The cylinder block of an inline engine: one casting with a bore per cylinder and a coolant
+ * jacket that wraps all of them. The crankshaft runs along Z below it; heights are measured
+ * from the crank axis.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.cylinders=4]
+ * @param {number} [o.pitch=104] - Distance between cylinder centres.
+ * @param {number} [o.bore=86]
+ * @param {number} [o.base=92] - Height of the crankcase face it stands on.
+ * @param {number} [o.deck=221] - Height of the top face that meets the head.
+ * @return {BufferGeometry}
+ */
+export function cylinderBlockGeometry( { cylinders = 4, pitch = 104, bore = 86, base = 92, deck = 221 } = {} ) {
+
+	const r = bore / 2, centres = [];
+	for ( let i = 0; i < cylinders; i ++ ) centres.push( ( i - ( cylinders - 1 ) / 2 ) * pitch );
+	const L = centres[ cylinders - 1 ] + r + 27, Wd = r + 27, c = 18;
+
+	// plan view, cylinders along the shape's X: a rounded slab with the bores through it
+	const plan = new Shape();
+	plan.moveTo( - L + c, - Wd );
+	plan.lineTo( L - c, - Wd );
+	plan.absarc( L - c, - Wd + c, c, - Math.PI / 2, 0, false );
+	plan.lineTo( L, Wd - c );
+	plan.absarc( L - c, Wd - c, c, 0, Math.PI / 2, false );
+	plan.lineTo( - L + c, Wd );
+	plan.absarc( - L + c, Wd - c, c, Math.PI / 2, Math.PI, false );
+	plan.lineTo( - L, - Wd + c );
+	plan.absarc( - L + c, - Wd + c, c, Math.PI, Math.PI * 1.5, false );
+	for ( const x of centres ) plan.holes.push( circlePath( x, 0, r ) );
+
+	// the jacket follows the bores: the outline of overlapping circles around them, less a liner wall each
+	const R = r + 14, lap = pitch < 2 * R ? Math.acos( pitch / 2 / R ) : 0;
+	const jacket = new Shape();
+	centres.forEach( ( x, i ) => jacket.absarc( x, 0, R, Math.PI + ( i > 0 ? lap : 0 ), TAU - ( i < cylinders - 1 ? lap : 0 ), false ) );
+	for ( let i = cylinders - 1; i >= 0; i -- ) jacket.absarc( centres[ i ], 0, R, i < cylinders - 1 ? lap : 0, Math.PI - ( i > 0 ? lap : 0 ), false );
+	for ( const x of centres ) jacket.holes.push( circlePath( x, 0, r + 6 ) );
+
+	const stand = ( g, y0, y1 ) => g.rotateX( - Math.PI / 2 ).rotateY( Math.PI / 2 ).translate( 0, ( y0 + y1 ) / 2, 0 );
 	return assemble( [
-		extrude( shell, length, { curveSegments: 64 } ),
-		extrude( end, wall, { curveSegments: 48 } ).translate( 0, 0, ( length + wall ) / 2 ),
-		extrude( end, wall, { curveSegments: 48 } ).translate( 0, 0, - ( length + wall ) / 2 )
-	], ink, true );
+		stand( extrude( plan, deck - base, { curveSegments: 64 } ), base, deck ),
+		hollow( stand( extrude( jacket, deck - base - 45, { curveSegments: 64 } ), base + 34, deck - 11 ) )
+	] );
 
 }
 
@@ -1070,18 +1139,22 @@ export function cylinderBarrelGeometry( { bore = 86, base = 92, deck = 221 } = {
 }
 
 /**
- * A twin-cam cylinder head for one cylinder, with one inclined valve per side: pent-roof
- * chamber, ports, pockets for the springs and tappets, a spark plug well and towers that
- * carry the camshafts. The origin is the centre of its bottom face; valves lean `tilt`
- * degrees outwards in the XY plane.
+ * A twin-cam cylinder head: pent-roof chambers, ports, pockets for the springs and tappets,
+ * spark plug wells and towers that carry the camshafts. The origin is the centre of its
+ * bottom face, the cylinders lie along Z and the valves lean `tilt` degrees outwards in X.
+ * With two valves per cylinder they sit on the cylinder's centre line; with four they sit
+ * 18 either side of it, around the plug.
  *
  * @param {Object} [o]
+ * @param {number} [o.cylinders=1]
+ * @param {number} [o.pitch=104] - Distance between cylinder centres.
+ * @param {number} [o.valves=2] - Valves per cylinder, 2 or 4.
  * @param {number} [o.bore=86]
  * @param {number} [o.tilt=20]
- * @return {BufferGeometry} With `userData.valve` (position of the valve head centre on the +X
+ * @return {BufferGeometry} With `userData.valve` (position of a valve head centre on the +X
  *     side) and `userData.cam` (camshaft centre on the +X side, for a valve train of the default sizes).
  */
-export function cylinderHeadGeometry( { bore = 86, tilt = 20 } = {} ) {
+export function cylinderHeadGeometry( { cylinders = 1, pitch = 104, valves = 2, bore = 86, tilt = 20 } = {} ) {
 
 	const r = bore / 2, t = tilt * DEG, sn = Math.sin( t ), cs = Math.cos( t );
 	const apex = r * Math.tan( t ), W = r + 35, H = 100;
@@ -1094,31 +1167,51 @@ export function cylinderHeadGeometry( { bore = 86, tilt = 20 } = {} ) {
 	const exitTop = 42, exitBottom = 16;
 	const inner = along( seat, - pocket ), outerCorner = along( seat, pocket );
 	const up = ( p ) => [ p[ 0 ] + ( H - p[ 1 ] ) / cs * sn, H ]; // follow the valve axis to the top face
+	const well = [[ 11, H ], [ 11, 38 ], [ 0, 38 ]];
 
-	// centre slice, right half: chamber roof, port roof, side, tappet pocket, plug well
-	const centre = [[ 0, apex ], p1, p1up, ...bend( p1up, [ 24, exitTop ], [ 50, exitTop ] ), [ W, exitTop ], [ W, H ],
-		up( outerCorner ), outerCorner, inner, up( inner ), [ 11, H ], [ 11, 38 ], [ 0, 38 ]];
+	// right halves of the head's cross-sections, from the chamber's ridge round to the top centre
+	// Slices that touch share every corner along their common outline, so that the joints
+	// between them can be recognised and left out of the part's edges.
+	const t0 = [ cam[ 0 ] + 18, H ], t1 = [ cam[ 0 ] - 18, H ], side = [[ W, 0 ], [ W, exitBottom ], [ W, exitTop ], [ W, H ]];
+	const solidTop = [ t0, up( outerCorner ), t1, up( inner ) ];
+	const ported = ( withWell ) => [[ 0, apex ], p1, p1up, ...bend( p1up, [ 24, exitTop ], [ 50, exitTop ] ), [ W, exitTop ], [ W, H ], t0,
+		up( outerCorner ), outerCorner, inner, up( inner ), ...( withWell ? well : [[ 11, H ], [ 0, H ]] ) ];
+	const profiles = {
+		ported: ported( false ), // through a valve: port, tappet pocket
+		portedWell: ported( true ), // through a valve and the plug together
+		welled: [[ 0, apex ], p1, p2, [ r, 0 ], ...side, ...solidTop, ...well ], // through the plug only
+		flank: [[ 0, apex ], p1, p2, [ r, 0 ], ...side, ...solidTop, [ 11, H ], [ 0, H ]] // solid above the chamber
+	};
 	// the island under each port, which carries the valve seat
 	const island = [[ r, 0 ], [ W, 0 ], [ W, exitBottom ], [ 50, exitBottom ], ...bend( [ 50, exitBottom ], [ 40, exitBottom ], p2up, 6 ), p2 ];
-	// beside the valves the head is solid above the chamber; at its ends it is solid throughout and rises into the cam towers
-	const flank = [[ 0, apex ], [ r, 0 ], [ W, 0 ], [ W, H ], [ 0, H ]];
-	const tower = [[ 0, 0 ], [ W, 0 ], [ W, H ], [ cam[ 0 ] + 18, H ], [ cam[ 0 ] + 18, cam[ 1 ] ]];
+	const tower = [[ 0, 0 ], [ r, 0 ], ...side, t0, [ cam[ 0 ] + 18, cam[ 1 ] ]];
 	for ( let i = 1; i <= 16; i ++ ) tower.push( [ cam[ 0 ] + 18 * Math.cos( i / 16 * Math.PI ), cam[ 1 ] + 18 * Math.sin( i / 16 * Math.PI ) ] );
-	tower.push( [ cam[ 0 ] - 18, H ], [ 0, H ] );
+	tower.push( t1, up( inner ), [ 11, H ], [ 0, H ] );
 	const end = polygon( mirrored( tower ) );
 	end.holes.push( circlePath( cam[ 0 ], cam[ 1 ], 10.7 ), circlePath( - cam[ 0 ], cam[ 1 ], 10.7 ) );
 
-	const pieces = [
-		extrude( polygon( mirrored( centre ) ), 32 ),
-		extrude( polygon( island ), 32 ),
-		extrude( polygon( island.map( ( [ x, y ] ) => [ - x, y ] ) ), 32 )
-	];
-	for ( const side of [ 1, - 1 ] ) {
+	// slices across one cylinder, as [ profile, centre, width ]; the towers stand between cylinders
+	const towerWidth = 16, reach = ( pitch - towerWidth ) / 2;
+	const layout = valves === 4 ?
+		[[ 'welled', 0, 4 ], [ 'ported', 18, 32 ], [ 'ported', - 18, 32 ], [ 'flank', ( 34 + reach ) / 2, reach - 34 ], [ 'flank', - ( 34 + reach ) / 2, reach - 34 ]] :
+		[[ 'portedWell', 0, 32 ], [ 'flank', ( 16 + reach ) / 2, reach - 16 ], [ 'flank', - ( 16 + reach ) / 2, reach - 16 ]];
 
-		pieces.push( extrude( polygon( mirrored( flank ) ), 28 ).translate( 0, 0, side * 30 ) );
-		pieces.push( extrude( end, 16, { curveSegments: 32 } ).translate( 0, 0, side * 52 ) );
+	const pieces = [], half = cylinders * pitch / 2;
+	for ( let i = 0; i < cylinders; i ++ ) {
+
+		const z = ( i + 0.5 ) * pitch - half;
+		for ( const [ kind, dz, width ] of layout ) {
+
+			pieces.push( extrude( polygon( mirrored( profiles[ kind ] ) ), width ).translate( 0, 0, z + dz ) );
+			if ( kind === 'flank' || kind === 'welled' ) continue;
+			pieces.push( extrude( polygon( island ), width ).translate( 0, 0, z + dz ) );
+			pieces.push( extrude( polygon( island.map( ( [ x, y ] ) => [ - x, y ] ) ), width ).translate( 0, 0, z + dz ) );
+
+		}
 
 	}
+
+	for ( let i = 0; i <= cylinders; i ++ ) pieces.push( extrude( end, towerWidth, { curveSegments: 32 } ).translate( 0, 0, i * pitch - half ) );
 
 	const g = assemble( pieces, [], true );
 	g.userData.valve = { x: vx, y: vy };
