@@ -1,7 +1,8 @@
-import { BoxGeometry, Group, Vector3 } from 'naz.js';
+import { BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, Vector3 } from 'naz.js';
 import { inkedMesh, tint } from '../../../../examples/jsm/explain/materials.js';
 import { shade } from '../../../../examples/jsm/explain/overlay.js';
 import { Section } from '../../../../examples/jsm/explain/section.js';
+import { GasVolume, Spray } from '../../../../examples/jsm/explain/volume.js';
 import * as parts from '../../../../examples/jsm/explain/parts.js';
 
 const close = ( assert, a, b, eps, msg ) => assert.ok( Math.abs( a - b ) <= eps, `${ msg }: ${ a } ≈ ${ b }` );
@@ -85,6 +86,11 @@ export default QUnit.module( 'Explain', () => {
 			assert.strictEqual( openEdges( parts.cylinderBarrelGeometry() ), 0, 'cylinder barrel' );
 			assert.strictEqual( openEdges( parts.crankcaseGeometry() ), 0, 'crankcase' );
 			assert.strictEqual( openEdges( parts.cylinderHeadGeometry() ), 0, 'cylinder head' );
+			assert.strictEqual( openEdges( parts.cylinderHeadGeometry( { cylinders: 4, valves: 4 } ) ), 0, 'sixteen-valve head' );
+			assert.strictEqual( openEdges( parts.crankcaseGeometry( { cylinders: 4 } ) ), 0, 'four-cylinder crankcase' );
+			assert.strictEqual( openEdges( parts.cylinderBlockGeometry() ), 0, 'cylinder block with its coolant jacket' );
+			const injector = parts.injectorGeometry();
+			assert.strictEqual( openEdges( injector.body ) + openEdges( injector.coil ), 0, 'injector' );
 			assert.strictEqual( openEdges( parts.spurGearGeometry( { teeth: 20 } ) ) + openEdges( parts.spurGearGeometry( { teeth: 12 } ) ), 0, 'spur gears with and without a web' );
 			const rod = parts.connectingRodGeometry();
 			assert.strictEqual( openEdges( rod.rod ) + openEdges( rod.cap ), 0, 'connecting rod and cap' );
@@ -125,6 +131,30 @@ export default QUnit.module( 'Explain', () => {
 
 	} );
 
+	QUnit.module( 'volume', () => {
+
+		QUnit.test( 'gas column and spray take their state', ( assert ) => {
+
+			const gas = new GasVolume( { radius: 40 } );
+			gas.height = 55;
+			assert.strictEqual( gas.scale.y, 55, 'the column stretches to its height' );
+			gas.height = 0;
+			assert.ok( gas.scale.y > 0, 'and never collapses to nothing' );
+			gas.set( 0.01, 30, 0.5, 2 );
+			assert.strictEqual( gas.material.uniforms.flameRadius.value, 30 );
+
+			const spray = new Spray();
+			spray.progress = 0;
+			assert.notOk( spray.visible, 'nothing shows before injection' );
+			spray.progress = 0.7;
+			assert.ok( spray.visible, 'droplets show while fuel is going in' );
+			spray.progress = 2;
+			assert.notOk( spray.visible, 'and are gone afterwards' );
+
+		} );
+
+	} );
+
 	QUnit.module( 'section', () => {
 
 		QUnit.test( 'tint scales the displayed colour', ( assert ) => {
@@ -148,6 +178,30 @@ export default QUnit.module( 'Explain', () => {
 			assert.strictEqual( contour.geometry.instanceCount, 8, 'two triangles per wall, one segment each' );
 			const a = contour.geometry.attributes.instanceStart.data.array;
 			for ( let i = 0; i < 8 * 6; i += 3 ) close( assert, a[ i + 2 ], 0.5, 1e-6, 'the contour lies in the plane' );
+
+			// two blocks laid face to face cut as one: the joint between them leaves no contour
+			const pair = new BoxGeometry( 2, 2, 2 ).toNonIndexed().translate( - 1, 0, 0 );
+			const other = new BoxGeometry( 2, 2, 2 ).toNonIndexed().translate( 1, 0, 0 );
+			const p = new Float32Array( pair.attributes.position.array.length * 2 );
+			p.set( pair.attributes.position.array );
+			p.set( other.attributes.position.array, pair.attributes.position.array.length );
+			const n = new Float32Array( p.length );
+			n.set( pair.attributes.normal.array );
+			n.set( other.attributes.normal.array, pair.attributes.normal.array.length );
+			const joined = new BufferGeometry();
+			joined.setAttribute( 'position', new Float32BufferAttribute( p, 3 ) );
+			joined.setAttribute( 'normal', new Float32BufferAttribute( n, 3 ) );
+			joined.userData.seams = true;
+			const slab = inkedMesh( joined, { cap: 'none' } );
+			root.add( slab );
+			root.updateMatrixWorld( true );
+			const through = new Section( root, { normal: new Vector3( 0, 0, - 1 ), constant: 0.5 } );
+			through.add( slab );
+			through.update();
+			const outline = through.entries[ 0 ].contour, o = outline.geometry.attributes.instanceStart.data.array;
+			assert.strictEqual( outline.geometry.instanceCount, 12, 'the outer rectangle only, not the two walls at the joint' );
+			for ( let i = 0; i < 12 * 6; i += 6 ) assert.notOk( Math.abs( o[ i ] ) < 1e-6 && Math.abs( o[ i + 3 ] ) < 1e-6, 'no segment lies on the joint' );
+			assert.strictEqual( slab.children.find( ( c ) => c.isLineSegments2 && c !== outline ).geometry.instanceCount, 16, 'and the joined blocks are inked as one box: its twelve edges, four of them in two halves' );
 
 			section.enabled = false;
 			section.update();
