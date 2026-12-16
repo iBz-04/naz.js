@@ -1,5 +1,5 @@
 import { Vector3 } from 'naz.js';
-import { clamp, smoothstep, smootherstep, fadeWindow, logLerp, decay, FixedStepper, rk4, symplecticEuler } from '../../../../examples/jsm/explain/math.js';
+import { clamp, smoothstep, smootherstep, fadeWindow, logLerp, decay, seededRandom, FixedStepper, rk4, symplecticEuler } from '../../../../examples/jsm/explain/math.js';
 import { ArcBall, Orbit, Handle } from '../../../../examples/jsm/explain/interaction.js';
 
 const close = ( assert, a, b, eps, msg ) => assert.ok( Math.abs( a - b ) <= eps, `${ msg }: ${ a } ≈ ${ b }` );
@@ -26,6 +26,25 @@ export default QUnit.module( 'Explain', () => {
 			for ( let i = 0; i < 60; i ++ ) a *= decay( 1000 / 60, 200 );
 			for ( let i = 0; i < 120; i ++ ) b *= decay( 1000 / 120, 200 );
 			close( assert, a, b, 1e-12, 'one second at 60 Hz equals one second at 120 Hz' );
+
+		} );
+
+		QUnit.test( 'seededRandom repeats itself and fills the unit interval evenly', ( assert ) => {
+
+			const a = seededRandom( 7 ), b = seededRandom( 7 ), c = seededRandom( 8 );
+			let sum = 0, same = true, inside = true, differs = false;
+			for ( let i = 0; i < 4000; i ++ ) {
+
+				const v = a();
+				sum += v;
+				same = same && v === b();
+				inside = inside && v >= 0 && v < 1;
+				differs = differs || v !== c();
+
+			}
+
+			assert.ok( same && inside && differs );
+			close( assert, sum / 4000, 0.5, 0.02, 'mean' );
 
 		} );
 
