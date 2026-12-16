@@ -1,6 +1,6 @@
 {
   "name": "naz.js",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "naz (Narrative, Animation, Z-depth): 3D engine for interactive technical explanations",
   "homepage": "https://www.nazjs.site/",
   "repository": {
@@ -14,20 +14,52 @@
   "type": "module",
   "main": "./build/naz.module.js",
   "module": "./build/naz.module.js",
+  "types": "./types/src/Naz.d.ts",
   "exports": {
     ".": {
-      "import": "./build/naz.module.js"
+      "types": "./types/src/Naz.d.ts",
+      "default": "./build/naz.module.js"
+    },
+    "./webgpu": {
+      "types": "./types/src/Naz.WebGPU.d.ts",
+      "default": "./build/naz.webgpu.js"
+    },
+    "./tsl": {
+      "types": "./types/src/Naz.TSL.d.ts",
+      "default": "./build/naz.tsl.js"
+    },
+    "./explain": {
+      "types": "./types/examples/jsm/explain/index.d.ts",
+      "default": "./examples/jsm/explain/index.js"
+    },
+    "./explain/sim": {
+      "types": "./types/examples/jsm/explain/sim/index.d.ts",
+      "default": "./examples/jsm/explain/sim/index.js"
+    },
+    "./explain/sky": {
+      "types": "./types/examples/jsm/explain/sky/index.d.ts",
+      "default": "./examples/jsm/explain/sky/index.js"
+    },
+    "./explain.css": "./examples/jsm/explain/explain.css",
+    "./addons": {
+      "types": "./types/examples/jsm/Addons.d.ts",
+      "default": "./examples/jsm/Addons.js"
+    },
+    "./addons/*.js": {
+      "types": "./types/examples/jsm/*.d.ts",
+      "default": "./examples/jsm/*.js"
+    },
+    "./addons/*": "./examples/jsm/*",
+    "./examples/jsm/*.js": {
+      "types": "./types/examples/jsm/*.d.ts",
+      "default": "./examples/jsm/*.js"
     },
     "./examples/jsm/*": "./examples/jsm/*",
-    "./addons": "./examples/jsm/Addons.js",
-    "./addons/*": "./examples/jsm/*",
+    "./src/*.js": {
+      "types": "./types/src/*.d.ts",
+      "default": "./src/*.js"
+    },
     "./src/*": "./src/*",
-    "./webgpu": "./build/naz.webgpu.js",
-    "./tsl": "./build/naz.tsl.js",
-    "./explain": "./examples/jsm/explain/index.js",
-    "./explain/sim": "./examples/jsm/explain/sim/index.js",
-    "./explain/sky": "./examples/jsm/explain/sky/index.js",
-    "./explain.css": "./examples/jsm/explain/explain.css",
     "./package.json": "./package.json"
   },
   "sideEffects": [
@@ -41,6 +73,7 @@
     "package.json",
     "README.md",
     "src",
+    "types",
     "sbom.cdx.json"
   ],
   "browserslist": [
@@ -49,8 +82,9 @@
   "scripts": {
     "start": "npm run dev",
     "test": "npm run lint && npm run test-unit && npm run test-unit-addons",
-    "prepack": "npm run build",
+    "prepack": "npm run build && npm run types",
     "build": "rollup -c utils/build/rollup.config.js",
+    "types": "node utils/build/types.js",
     "dev": "node utils/build/dev.js && node utils/server.js -p 8080",
     "preview": "node utils/build/preview.js",
     "lint-core": "eslint src",
@@ -90,7 +124,8 @@
     "globals": "^17.0.0",
     "magic-string": "^1.0.0",
     "puppeteer": "^26.0.0",
-    "rollup": "^4.6.0"
+    "rollup": "^4.6.0",
+    "typescript": "^6.0.3"
   },
   "allowScripts": {
     "puppeteer": true,
