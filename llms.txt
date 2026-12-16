@@ -11,13 +11,8 @@ The source is at https://github.com/iBz-04/naz.js under the MIT licence. Import 
 - [Figures](https://www.nazjs.site/site/docs/figures.html): `Figure`, `Stage`, `Slider`, `SegmentedControl`, `ArcBall`, `Orbit`, `Handle`, overlay drawing and `plot`, `inkedMesh`, `Section` (live hatched cuts), `GasVolume` and `Spray`, `parts` (engine and gear components as closed solids), `EngineModel` (a whole engine posed from one crank angle, with `pressureCycle`, `cylinderTorque` and `engineCycle` physics)
 - [Simulations](https://www.nazjs.site/site/docs/simulations.html): `FluidGrid`, `FlowMarkers`, `ParticleGas`, `NBody`, `SPH`, `Chain`, `ModalString`, `Diffusion1D`, `BoundaryLayer`, `AudioEngine`
 - [Sky](https://www.nazjs.site/site/docs/sky.html): ephemeris, eclipses, atmosphere, Moon shading and stars
-- [Examples](https://www.nazjs.site/site/docs/examples.html): live figures with links to their source
-
-## Demos
-
-- [Figures](https://www.nazjs.site/demo/): gears, four-cylinder engine, cutaway, piston assembly, spring, globe
-- [Simulations](https://www.nazjs.site/demo/sim.html): wind tunnel, gas, orbits, giant impact, string, wing
-- [Engine article](https://www.nazjs.site/site/docs/engine.html): an article whose chapters are lists of figures built on `EngineModel`
+- [Examples](https://www.nazjs.site/site/docs/examples.html): live figures with links to their source, among them gears, a four-cylinder engine, a cutaway, a piston assembly, a spring, a globe, a wind tunnel, a wing, a gas, orbits, a giant impact and a string
+- [Engine](https://www.nazjs.site/site/docs/engine.html): an article on how a piston engine works, whose chapters are lists of figures built on `EngineModel`
 
 ## Source
 
