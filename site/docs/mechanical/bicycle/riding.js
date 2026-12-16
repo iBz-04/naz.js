@@ -2,7 +2,7 @@
 // push on a pedal becomes a push on the road, what grip is and where it ends, and what the two
 // brakes do to the load on each wheel.
 import { Vector3 } from 'naz.js';
-import { BICYCLE, BicycleModel, Figure, Projection, palette, shade, withAlpha, font, labelSize, line, place, tone, write, reading, forceArrow, turnArrow3, massMark, clamp, smoothstep, hash } from 'naz.js/explain';
+import { BICYCLE, BicycleModel, Figure, Projection, palette, shade, withAlpha, font, labelSize, line, place, tone, write, reading, forceArrow, turnArrow3, massMark, clamp, smoothstep, hash, chainRun } from 'naz.js/explain';
 import { Ride, tyreGrip } from 'naz.js/explain/sim';
 import { stage } from '../../common.js';
 
@@ -500,25 +500,6 @@ function tangents( ctx, x0, y0, r0, x1, y1, r1, color ) {
 }
 
 // --- turning forces ---------------------------------------------------------------------
-
-/**
- * Where the upper run of the chain leaves a sprocket: the unit vector from the sprocket's
- * axle to that point, the same for both sprockets, and the direction the run travels in.
- *
- * @param {Object} layout - The bicycle's layout.
- * @param {{nx: number, ny: number, dx: number, dy: number}} out
- * @return {Object} `out`.
- */
-function chainRun( layout, out ) {
-
-	const ex = layout.bb[ 0 ] - layout.rear[ 0 ], ey = layout.bb[ 1 ] - layout.rear[ 1 ], c = Math.hypot( ex, ey ), sb = ( RING - COG ) / c, cb = Math.sqrt( 1 - sb * sb );
-	out.nx = ( - sb * ex - cb * ey ) / c;
-	out.ny = ( - sb * ey + cb * ex ) / c;
-	out.dx = out.ny;
-	out.dy = - out.nx;
-	return out;
-
-}
 
 // --- riding in a straight line -------------------------------------------------------------
 

@@ -1,7 +1,7 @@
 // Turning and balance: why a bicycle falls over when it stands still, how it is leaned into a
 // turn and held there, and why one that is rolling fast enough stays up with nobody on it.
 import { Group, Quaternion, Vector3 } from 'naz.js';
-import { BICYCLE, BicycleModel, Figure, Orbit, Projection, tone, forceArrow, turnArrow3, massMark, wheelGeometry, parts, palette, withAlpha, label, labelSize, line, circle, feather, smoothstep, smootherstep, fadeWindow, clamp, hash } from 'naz.js/explain';
+import { BICYCLE, BicycleModel, Figure, Orbit, Projection, tone, forceArrow, turnArrow3, massMark, wheelGeometry, parts, palette, withAlpha, label, labelSize, line, circle, feather, smoothstep, smootherstep, fadeWindow, clamp, hash, bicycleBodies } from 'naz.js/explain';
 import { Lateral, bicycleMatrices, steadyBand, recordRide, sampleRide, RIDE_RATE } from 'naz.js/explain/sim';
 import { stage, part, callout, STEEL, DARK } from '../../common.js';
 
@@ -10,17 +10,8 @@ const W = BICYCLE.wheelbase, LAMBDA = Math.PI / 2 - BICYCLE.headAngle;
 const GREY = { frame: '#C9CDD2', fork: '#C9CDD2', rider: '#DDD9D1' };
 const DASH = [ 6, 5 ], DOTS = [ 2, 5 ], SOLID = [];
 
-/** The bodies of the bicycle of this article, with nobody on it or with its rider sitting still. */
-const bodies = ( rider, change ) => Object.assign( {
-	w: W / 1000, c: BICYCLE.wheelRadius * Math.sin( LAMBDA ) / Math.cos( LAMBDA ) / 1000 - BICYCLE.forkOffset / Math.cos( LAMBDA ) / 1000, lam: LAMBDA,
-	rR: BICYCLE.wheelRadius / 1000, mR: 1.7, IRxx: 0.05, IRyy: 0.1,
-	xB: 0.33, zB: - 0.53, mB: 5.3, IBxx: 0.32, IBzz: 0.3, IBxz: 0.05,
-	xH: 0.89, zH: - 0.72, mH: 1.7, IHxx: 0.035, IHzz: 0.006, IHxz: - 0.005,
-	rF: BICYCLE.wheelRadius / 1000, mF: 1.3, IFxx: 0.0425, IFyy: 0.085
-}, rider ? { xB: 0.45, zB: - 1.0255, mB: BICYCLE.riderMass + 5.3, IBxx: 8.5, IBzz: 2.6, IBxz: 2.0 } : null, change );
-
-const BARE = /*@__PURE__*/ bicycleMatrices( bodies( false ) );
-const RIDDEN = /*@__PURE__*/ bicycleMatrices( bodies( true ) );
+const BARE = /*@__PURE__*/ bicycleMatrices( bicycleBodies( { rider: false } ) );
+const RIDDEN = /*@__PURE__*/ bicycleMatrices( bicycleBodies() );
 
 // --- recorded rides, for the figures whose slider is time ------------------------------
 
@@ -1193,7 +1184,7 @@ export const figures = [
 		build( container, speedEl, kindEl ) {
 
 			const P = palette(), T = tones( P ), KEEP = 420, DOWN = 1.24, STOP = 0.85;
-			const models = [ BARE, bicycleMatrices( bodies( false, { IRyy: 0, IFyy: 0 } ) ), bicycleMatrices( bodies( false, { c: 0, xH: 0.84 } ) ) ], bands = models.map( steadyBand );
+			const models = [ BARE, bicycleMatrices( bicycleBodies( { rider: false, change: { IRyy: 0, IFyy: 0 } } ) ), bicycleMatrices( bicycleBodies( { rider: false, change: { c: 0, xH: 0.84 } } ) ) ], bands = models.map( steadyBand );
 			const { scene, root, camera, control, ground, aim } = rig( { yaw: Math.PI / 2 - 0.5, pitch: 0.5 } );
 			const bike = new BicycleModel( { rider: false, colors: GREY } ), state = { distance: 0, crank: 1.02, lean: 0, steer: 0 }, body = new Projection(), centre = new Vector3(), view = { width: 1, height: 1 };
 			const sim = new Lateral( BARE ), rear = new Track(), front = new Track(), leans = new Float32Array( KEEP ), steers = new Float32Array( KEEP );
