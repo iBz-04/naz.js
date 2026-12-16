@@ -1,91 +1,13 @@
 // Pressure: molecules striking a solid, the push that many small impacts add up to, and pressure
 // drawn as colour, as contour lines and as a landscape that parcels of air roll across.
 import { BoxGeometry, BufferAttribute, BufferGeometry, Color, Curve, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, SphereGeometry, TubeGeometry, Vector3, Vector4 } from 'naz.js';
-import { Figure, Handle, Orbit, HeadlightMaterial, palette, withAlpha, shade, label, labelSize, arrowPath, line, circle, feather, parts, smoothstep, fadeWindow, clamp } from 'naz.js/explain';
+import { Figure, Handle, Orbit, HeadlightMaterial, palette, withAlpha, shade, label, labelSize, place, seededRandom, vectorArrow, line, circle, feather, parts, smoothstep, fadeWindow, clamp } from 'naz.js/explain';
 import { ParticleGas, createParticlePoints, AirfoilFlow, glslPressureMap } from 'naz.js/explain/sim';
 import { stage, part } from '../../common.js';
 
 const TAU = Math.PI * 2;
 
 // --- small shared helpers ------------------------------------------------------------------
-
-/**
- * A repeatable random number generator, so that every visit starts from the same arrangement.
- *
- * @param {number} seed
- * @return {function():number} Values in [0, 1).
- */
-function seeded( seed ) {
-
-	let a = seed >>> 0;
-	return () => {
-
-		a = ( a + 0x6D2B79F5 ) | 0;
-		let t = Math.imul( a ^ ( a >>> 15 ), 1 | a );
-		t = ( t + Math.imul( t ^ ( t >>> 7 ), 61 | t ) ) ^ t;
-		return ( ( t ^ ( t >>> 14 ) ) >>> 0 ) / 4294967296;
-
-	};
-
-}
-
-const _p = /*@__PURE__*/ new Vector3();
-
-/**
- * Where a point in an object's own coordinates lands on the figure, written into `out`.
- *
- * @param {{width: number, height: number}} f
- * @param {Object3D} object
- * @param {Camera} camera
- * @param {number} x
- * @param {number} y
- * @param {number} z
- * @param {{x: number, y: number}} out
- * @return {{x: number, y: number}} `out`, in CSS pixels.
- */
-function toScreen( f, object, camera, x, y, z, out ) {
-
-	_p.set( x, y, z ).applyMatrix4( object.matrixWorld ).project( camera );
-	out.x = ( _p.x * 0.5 + 0.5 ) * f.width;
-	out.y = ( - _p.y * 0.5 + 0.5 ) * f.height;
-	return out;
-
-}
-
-const ARROW = { width: 3, headWidth: 12, headLength: 12 };
-
-/**
- * A filled arrow whose head shrinks with it, so that a short arrow stays an arrow.
- *
- * @param {CanvasRenderingContext2D} ctx
- * @param {number} x0
- * @param {number} y0
- * @param {number} x1
- * @param {number} y1
- * @param {string} color
- * @param {number} [width=3] - Shaft width, px.
- * @param {?string} [outline] - Stroke drawn round the arrow.
- */
-function scaledArrow( ctx, x0, y0, x1, y1, color, width = 3, outline = null ) {
-
-	const length = Math.hypot( x1 - x0, y1 - y0 );
-	if ( length < 0.5 ) return;
-	const k = Math.min( 1, length / ( width * 6 ) );
-	ARROW.width = width * ( 0.5 + 0.5 * k );
-	ARROW.headWidth = width * 3.6 * k + 1;
-	ARROW.headLength = width * 4 * k + 1;
-	arrowPath( ctx, x0, y0, x1, y1, ARROW );
-	ctx.fillStyle = color;
-	ctx.fill();
-	if ( outline ) {
-
-		ctx.strokeStyle = outline;
-		ctx.lineWidth = 1.2;
-		ctx.stroke();
-
-	}
-
-}
 
 // --- molecules and a solid block -----------------------------------------------------------
 
@@ -154,7 +76,7 @@ function gasFigure( container, o, timeEl, extraEl ) {
 
 	const P = palette(), top = !! o.top, block = o.block !== false, dense = o.dense === undefined ? 0.5 : o.dense;
 	const { scene, root, camera, control, frame } = stage( top ? { euler: [ 0, 0, 0 ], drag: false } : { euler: [ 0.52, - 0.62, 0 ] } );
-	const random = seeded( 11 );
+	const random = seededRandom( 11 );
 	const gas = new ParticleGas( { count: GAS_COUNT, radius: GAS_RADIUS, speed: 1, random } );
 	const points = createParticlePoints( GAS_COUNT, { radius: 0.0075, color: '#707070', highlightColor: P.c5 } );
 	const highlight = new Float32Array( GAS_COUNT );
@@ -355,7 +277,7 @@ function gasFigure( container, o, timeEl, extraEl ) {
 			frame( f, half );
 
 			// the box the gas is shut in, drawn first so that the block and the molecules cover it
-			for ( let k = 0; k < 8; k ++ ) toScreen( f, root, camera, k & 1 ? 1 : - 1, k & 2 ? 1 : - 1, k & 4 ? 1 : - 1, CORNERS[ k ] );
+			for ( let k = 0; k < 8; k ++ ) place( f, root, camera, k & 1 ? 1 : - 1, k & 2 ? 1 : - 1, k & 4 ? 1 : - 1, CORNERS[ k ] );
 			for ( let k = 0; k < 24; k += 2 ) line( ctx, CORNERS[ EDGES[ k ] ].x, CORNERS[ EDGES[ k ] ].y, CORNERS[ EDGES[ k + 1 ] ].x, CORNERS[ EDGES[ k + 1 ] ].y, edge, 1.2, DASH );
 			f.renderScene( scene, camera );
 
@@ -369,9 +291,9 @@ function gasFigure( container, o, timeEl, extraEl ) {
 					const k = j >> 1, sign = j & 1 ? 1 : - 1;
 					if ( sign * E[ k * 4 + 2 ] < 0.03 ) continue;
 					const ox = k === 0 ? sign * CUBE : 0, oy = k === 1 ? sign * CUBE : 0, oz = k === 2 ? sign * CUBE : 0;
-					toScreen( f, body, camera, ox, oy, oz, s0 );
-					toScreen( f, body, camera, ox + ( k === 2 ? 1 : 0 ), oy + ( k === 0 ? 1 : 0 ), oz + ( k === 1 ? 1 : 0 ), s1 );
-					toScreen( f, body, camera, ox + ( k === 1 ? 1 : 0 ), oy + ( k === 2 ? 1 : 0 ), oz + ( k === 0 ? 1 : 0 ), s2 );
+					place( f, body, camera, ox, oy, oz, s0 );
+					place( f, body, camera, ox + ( k === 2 ? 1 : 0 ), oy + ( k === 0 ? 1 : 0 ), oz + ( k === 1 ? 1 : 0 ), s1 );
+					place( f, body, camera, ox + ( k === 1 ? 1 : 0 ), oy + ( k === 2 ? 1 : 0 ), oz + ( k === 0 ? 1 : 0 ), s2 );
 					ctx.save();
 					ctx.transform( s1.x - s0.x, s1.y - s0.y, s2.x - s0.x, s2.y - s0.y, s0.x, s0.y );
 					ctx.beginPath();
@@ -398,7 +320,7 @@ function gasFigure( container, o, timeEl, extraEl ) {
 			if ( o.parcel ) {
 
 				const b = f.params.size;
-				toScreen( f, root, camera, 0, 0, 0, s0 );
+				place( f, root, camera, 0, 0, 0, s0 );
 				ctx.strokeStyle = P.c5;
 				ctx.lineWidth = 2;
 				ctx.setLineDash( DOTS );
@@ -406,7 +328,7 @@ function gasFigure( container, o, timeEl, extraEl ) {
 				ctx.setLineDash( [] );
 				const k = 0.5 * unit / FACE_FORCE / ( b * b / ( CUBE * CUBE ) );
 				const reach = Math.hypot( forceX, forceY ) * k, cap = reach > unit * 0.95 ? unit * 0.95 / reach : 1;
-				scaledArrow( ctx, s0.x, s0.y, s0.x + forceX * k * cap, s0.y - forceY * k * cap, P.ink, 5, P.paper );
+				vectorArrow( ctx, s0.x, s0.y, s0.x + forceX * k * cap, s0.y - forceY * k * cap, P.ink, 5, P.paper );
 				circle( ctx, s0.x, s0.y, 4, P.ink, P.paper, 1.2 );
 				label( ctx, 'net push on the parcel', s0.x, s0.y + b * unit + labelSize( 16 ), { color: P.c5, size: labelSize( 16 ), alpha: smoothstep( 0.2, 0.3, 1 - b ) } );
 
@@ -581,7 +503,7 @@ function ballsFigure( container, o, ...slots ) {
 	boxShadow.position.y = 0.001;
 	world.add( boxShadow, box );
 
-	const random = seeded( 5 ), zAxis = new Vector3( 0, 0, 1 ), tilt = new Vector3();
+	const random = seededRandom( 5 ), zAxis = new Vector3( 0, 0, 1 ), tilt = new Vector3();
 	const balls = [], shadows = [];
 	for ( let i = 0; i < BALLS; i ++ ) {
 
@@ -895,7 +817,7 @@ function drawWing( f, ctx, P, absolute, net, arrows = true ) {
 		const inward = absolute || p > 0;
 		const ax = x * W + nx * ( inward ? gap + reach : gap ), ay = y * W + ny * ( inward ? gap + reach : gap );
 		const bx = x * W + nx * ( inward ? gap : gap + reach ), by = y * W + ny * ( inward ? gap : gap + reach );
-		scaledArrow( ctx, ax, ay, bx, by, P.ink, 1.5 );
+		vectorArrow( ctx, ax, ay, bx, by, P.ink, 1.5 );
 
 	}
 
@@ -905,7 +827,7 @@ function drawWing( f, ctx, P, absolute, net, arrows = true ) {
 		const x0 = WING.cx * W, y0 = WING.cy * W, x1 = x0 + fx * k, y1 = y0 + fy * k;
 		ctx.save();
 		ctx.globalAlpha = alpha;
-		scaledArrow( ctx, x0, y0, x1, y1, P.c2, 5, shade( P.c2, 0.55 ) );
+		vectorArrow( ctx, x0, y0, x1, y1, P.c2, 5, shade( P.c2, 0.55 ) );
 		ctx.restore();
 
 	}
@@ -1540,7 +1462,7 @@ function crossingFigure( container, timeEl ) {
 		path( end, b );
 		const dx = ( b.x - a.x ) * w, dy = ( b.y - a.y ) * h, l = Math.hypot( dx, dy ) || 1, px = x + b.x * w, py = y + b.y * h, reach = Math.max( 22, w * 0.085 );
 		ctx.globalAlpha = fade;
-		scaledArrow( ctx, px, py, px + dx / l * reach, py + dy / l * reach, color, 3 );
+		vectorArrow( ctx, px, py, px + dx / l * reach, py + dy / l * reach, color, 3 );
 		circle( ctx, px, py, Math.max( 5, w * 0.02 ), color, P.paper, 1.5 );
 		ctx.globalAlpha = 1;
 
