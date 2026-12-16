@@ -18,6 +18,11 @@
  * field equals the total vorticity in the domain, so lift develops on its own as the
  * starting vortex is shed.
  *
+ * A wing section of any other shape (a NACA section, a plate with round ends, a blunt body)
+ * can be given as an outline instead. The map then gains one more analytic factor,
+ * ζ → μ + R ζ exp( Σ cₖ ζ⁻ᵏ ), whose coefficients are found so that the unit circle lands on
+ * the given outline, and everything else stays as it was.
+ *
  * Lengths are in chords and the free stream has unit speed, so time is in chord transits.
  */
 export class AirfoilFlow {
@@ -33,8 +38,13 @@ export class AirfoilFlow {
 	 * @param {number} [o.around=256] - Grid points round the wing (a power of two).
 	 * @param {number} [o.farField=18] - Distance of the outer boundary, in chords.
 	 * @param {number} [o.rounding=0.02] - Rounds the trailing edge slightly so the grid has no singular point.
+	 * @param {number} [o.wallSpacing=1] - Height of the cells on the surface as a fraction of what even spacing would
+	 *     give. Values below 1 crowd the grid lines towards the surface, which a thin boundary layer needs.
+	 * @param {number} [o.courant=0.4] - Courant number of the convection step; up to about 0.8 stays stable and runs faster.
+	 * @param {?Object} [o.shape=null] - A section outline from `AirfoilFlow.naca`, `AirfoilFlow.plate` or `AirfoilFlow.ellipse`
+	 *     (or any `{ points, nose, tail, tailAngle }` of the same form); replaces `thickness`, `camber`, `trailingEdgeAngle` and `rounding`.
 	 */
-	constructor( { thickness = 0.1, camber = 0.04, trailingEdgeAngle = 0.15, angle = 0.1, reynolds = 1000, radial = 96, around = 256, farField = 18, rounding = 0.02 } = {} ) {
+	constructor( { thickness = 0.1, camber = 0.04, trailingEdgeAngle = 0.15, angle = 0.1, reynolds = 1000, radial = 96, around = 256, farField = 18, rounding = 0.02, wallSpacing = 1, courant = 0.4, shape = null } = {} ) {
 
 		if ( around & ( around - 1 ) ) throw new Error( 'AirfoilFlow: `around` must be a power of two' );
 		this.ns = radial;
@@ -43,7 +53,10 @@ export class AirfoilFlow {
 		this.nu = 1 / reynolds;
 		this.angle = angle;
 		this.time = 0;
-		this.params = { thickness, camber, trailingEdgeAngle, farField, rounding };
+		this.params = { thickness, camber, trailingEdgeAngle, farField, rounding, wallSpacing };
+		this.shape = shape;
+		this.courant = courant;
+		this._series = null;
 
 		const N = radial * around;
 		this.x = new Float64Array( N );
@@ -51,6 +64,9 @@ export class AirfoilFlow {
 		this.xs = new Float64Array( N ); // ∂x/∂s, ∂y/∂s: the outward direction scaled by h
 		this.ys = new Float64Array( N );
 		this.h2 = new Float64Array( N );
+		this.s = new Float64Array( radial ); // outward coordinate of each grid line
+		this._mh = new Float64Array( radial ); // spacing between lines j and j + 1, in units of ds
+		this._ms = new Float64Array( radial ); // width of the cell round line j, in units of ds
 		this.psi = new Float64Array( N );
 		this.omega = new Float64Array( N );
 		this.pressure = new Float64Array( N );
@@ -73,6 +89,7 @@ export class AirfoilFlow {
 
 	_buildGrid() {
 
+		if ( this.shape ) return this._buildShapeGrid();
 		const { thickness, camber, trailingEdgeAngle, farField, rounding } = this.params;
 		const n = 2 - trailingEdgeAngle / Math.PI, b = 1;
 		const mu = [ - thickness * b, camber * b ];
@@ -93,14 +110,15 @@ export class AirfoilFlow {
 
 		this._scale = 1 / ( xmax - xmin );
 		this._shift = - xmin;
-		this.smax = Math.log( farField / ( R * this._scale ) );
-		this.ds = this.smax / ( this.ns - 1 );
-		this.dth = 2 * Math.PI / this.nt;
+		// what the potential flow needs: the map's scale far away, and where on the circle the trailing edge is
+		this._farScale = { re: R * this._scale, im: 0 };
+		this._tailTheta = Math.atan2( - mu[ 1 ], b - mu[ 0 ] );
+		this._spaceLines( Math.log( farField / ( R * this._scale ) ) );
 
 		for ( let j = 0; j < this.ns; j ++ ) for ( let i = 0; i < this.nt; i ++ ) {
 
 			const k = j * this.nt + i;
-			const p = this._mapPoint( j * this.ds, i * this.dth );
+			const p = this._mapPoint( this.s[ j ], i * this.dth );
 			this.x[ k ] = p.x;
 			this.y[ k ] = p.y;
 			this.xs[ k ] = p.xs;
@@ -111,9 +129,58 @@ export class AirfoilFlow {
 
 	}
 
+	/**
+	 * Places the grid lines between the surface (s = 0) and the outer boundary (s = smax):
+	 * evenly, or crowded towards the surface along a hyperbolic sine when `wallSpacing` is below 1.
+	 */
+	_spaceLines( smax ) {
+
+		const ns = this.ns, ratio = Math.min( 1, this.params.wallSpacing );
+		this.smax = smax;
+		this.ds = smax / ( ns - 1 );
+		this.dth = 2 * Math.PI / this.nt;
+		// κ / sinh κ is the first cell's share of an even cell
+		let lo = 0, hi = 40;
+		for ( let it = 0; it < 80 && ratio < 1; it ++ ) {
+
+			const mid = ( lo + hi ) / 2;
+			if ( mid / Math.sinh( mid ) > ratio ) lo = mid; else hi = mid;
+
+		}
+
+		const kappa = ratio < 1 ? ( lo + hi ) / 2 : 0;
+		for ( let j = 0; j < ns; j ++ ) this.s[ j ] = kappa > 0 ? smax * Math.sinh( kappa * j / ( ns - 1 ) ) / Math.sinh( kappa ) : j * this.ds;
+		this.s[ ns - 1 ] = smax;
+		for ( let j = 0; j < ns - 1; j ++ ) this._mh[ j ] = kappa > 0 ? ( this.s[ j + 1 ] - this.s[ j ] ) / this.ds : 1;
+		this._mh[ ns - 1 ] = this._mh[ ns - 2 ];
+		for ( let j = 1; j < ns; j ++ ) this._ms[ j ] = 0.5 * ( this._mh[ j - 1 ] + this._mh[ j ] );
+		this._ms[ 0 ] = this._mh[ 0 ];
+
+	}
+
+	/** The fractional line index of outward coordinate s. */
+	_line( s ) {
+
+		const ns = this.ns, S = this.s;
+		if ( this.params.wallSpacing >= 1 ) return s / this.ds;
+		if ( s <= 0 ) return 0;
+		if ( s >= this.smax ) return ns - 1;
+		let lo = 0, hi = ns - 1;
+		while ( hi - lo > 1 ) {
+
+			const mid = ( lo + hi ) >> 1;
+			if ( S[ mid ] > s ) hi = mid; else lo = mid;
+
+		}
+
+		return lo + ( s - S[ lo ] ) / ( S[ hi ] - S[ lo ] );
+
+	}
+
 	/** Physical position and ∂(x, y)/∂s of grid coordinate (s, θ). */
 	_mapPoint( s, th ) {
 
+		if ( this._series ) return this._mapInto( s, th, { x: 0, y: 0, xs: 0, ys: 0 } );
 		const { n, b, mu, R } = this._map;
 		const e = R * Math.exp( s );
 		const zr = mu[ 0 ] + e * Math.cos( th ), zi = mu[ 1 ] + e * Math.sin( th ); // ζ
@@ -147,6 +214,257 @@ export class AirfoilFlow {
 		}
 
 		return { x, y, xs, ys };
+
+	}
+
+	// --- sections given as an outline -------------------------------------------------------------
+
+	/**
+	 * Finds the map for `this.shape`. The outline is first carried through the inverse of a
+	 * Kármán–Trefftz map whose two singular points sit just inside the nose and the tail,
+	 * which turns it into a curve close to a circle; the series that takes the unit circle
+	 * onto that curve then follows from the fact that the logarithm of its radius and the
+	 * shift of its angle are a harmonic function and its conjugate on the circle, found by
+	 * repeated Fourier transforms.
+	 */
+	_fitShape() {
+
+		const { points, nose, tail, tailAngle = 0 } = this.shape;
+		const m = points.length / 2, n = 2 - tailAngle / Math.PI;
+		const cr = ( tail[ 0 ] + nose[ 0 ] ) / 2, ci = ( tail[ 1 ] + nose[ 1 ] ) / 2;
+		const dr = ( tail[ 0 ] - nose[ 0 ] ) / ( 2 * n ), di = ( tail[ 1 ] - nose[ 1 ] ) / ( 2 * n ), dd = dr * dr + di * di;
+
+		// the outline in the plane of the near-circle
+		const wr = new Float64Array( m ), wi = new Float64Array( m );
+		let area = 0;
+		for ( let k = 0; k < m; k ++ ) {
+
+			const ax = points[ 2 * k ] - cr, ay = points[ 2 * k + 1 ] - ci;
+			const zr = ( ax * dr + ay * di ) / dd, zi = ( ay * dr - ax * di ) / dd;
+			// q = ((z − n)/(z + n))^(1/n), then w = (1 + q)/(1 − q)
+			const br = zr + n, den = br * br + zi * zi;
+			const rr = ( ( zr - n ) * br + zi * zi ) / den, ri = ( zi * br - ( zr - n ) * zi ) / den;
+			const mod = Math.pow( Math.hypot( rr, ri ), 1 / n ), arg = Math.atan2( ri, rr ) / n;
+			const qr = mod * Math.cos( arg ), qi = mod * Math.sin( arg );
+			const er = 1 - qr, ei = - qi, ee = er * er + ei * ei;
+			wr[ k ] = ( ( 1 + qr ) * er + qi * ei ) / ee;
+			wi[ k ] = ( qi * er - ( 1 + qr ) * ei ) / ee;
+			const k1 = ( k + 1 ) % m;
+			area += points[ 2 * k ] * points[ 2 * k1 + 1 ] - points[ 2 * k1 ] * points[ 2 * k + 1 ];
+
+		}
+
+		// centre of the near-circle: the mean of the curve weighted by its length
+		let mr = 0, mi = 0, len = 0;
+		for ( let k = 0; k < m; k ++ ) {
+
+			const k1 = ( k + 1 ) % m, l = Math.hypot( wr[ k1 ] - wr[ k ], wi[ k1 ] - wi[ k ] );
+			mr += ( wr[ k ] + wr[ k1 ] ) / 2 * l;
+			mi += ( wi[ k ] + wi[ k1 ] ) / 2 * l;
+			len += l;
+
+		}
+
+		mr /= len;
+		mi /= len;
+
+		// log radius against angle, with the angle increasing
+		const phi = new Float64Array( m + 1 ), lr = new Float64Array( m + 1 );
+		const dir = area > 0 ? 1 : - 1;
+		let prev = 0;
+		for ( let k = 0; k < m; k ++ ) {
+
+			const kk = dir > 0 ? k : ( m - k ) % m;
+			let a = Math.atan2( wi[ kk ] - mi, wr[ kk ] - mr );
+			if ( k > 0 ) while ( a < prev - Math.PI ) a += 2 * Math.PI;
+			phi[ k ] = a;
+			lr[ k ] = Math.log( Math.hypot( wr[ kk ] - mr, wi[ kk ] - mi ) );
+			prev = a;
+
+		}
+
+		phi[ m ] = phi[ 0 ] + 2 * Math.PI;
+		lr[ m ] = lr[ 0 ];
+		let cursor = 0;
+		const radius = ( a ) => {
+
+			a -= 2 * Math.PI * Math.floor( ( a - phi[ 0 ] ) / ( 2 * Math.PI ) );
+			if ( a < phi[ cursor ] ) cursor = 0;
+			while ( cursor < m - 1 && phi[ cursor + 1 ] < a ) cursor ++;
+			const span = phi[ cursor + 1 ] - phi[ cursor ];
+			const f = span > 0 ? ( a - phi[ cursor ] ) / span : 0;
+			return lr[ cursor ] + ( lr[ cursor + 1 ] - lr[ cursor ] ) * f;
+
+		};
+
+		const M = 512, re = new Float64Array( M ), im = new Float64Array( M ), eps = new Float64Array( M ), psi = new Float64Array( M );
+		for ( let it = 0; it < 60; it ++ ) {
+
+			for ( let j = 0; j < M; j ++ ) {
+
+				psi[ j ] = radius( 2 * Math.PI * j / M + eps[ j ] );
+				re[ j ] = psi[ j ];
+				im[ j ] = 0;
+
+			}
+
+			fft( re, im, false );
+			// the conjugate function: multiply each mode by i sign( k )
+			for ( let k = 0; k < M; k ++ ) {
+
+				const sign = k === 0 || k === M / 2 ? 0 : ( k < M / 2 ? 1 : - 1 );
+				const t = re[ k ];
+				re[ k ] = - sign * im[ k ];
+				im[ k ] = sign * t;
+
+			}
+
+			fft( re, im, true );
+			let change = 0;
+			for ( let j = 0; j < M; j ++ ) {
+
+				const e = 0.5 * ( eps[ j ] + re[ j ] );
+				change = Math.max( change, Math.abs( e - eps[ j ] ) );
+				eps[ j ] = e;
+
+			}
+
+			if ( change < 1e-11 ) break;
+
+		}
+
+		for ( let j = 0; j < M; j ++ ) {
+
+			re[ j ] = psi[ j ];
+			im[ j ] = 0;
+
+		}
+
+		fft( re, im, false );
+		const K = 96, a = new Float64Array( K + 1 ), b = new Float64Array( K + 1 );
+		for ( let k = 1; k <= K; k ++ ) {
+
+			// cₖ = 2 conj( Cₖ ), tapered so that the cut-off leaves no ripples on the surface
+			const x = Math.PI * k / ( K + 1 ), taper = Math.sin( x ) / x;
+			a[ k ] = 2 * re[ k ] / M * taper;
+			b[ k ] = - 2 * im[ k ] / M * taper;
+
+		}
+
+		this._series = { n, cr, ci, dr, di, mr, mi, R: Math.exp( re[ 0 ] / M ), K, a, b };
+
+	}
+
+	_buildShapeGrid() {
+
+		this._fitShape();
+		const S = this._series, scale = Math.hypot( S.dr, S.di ) * S.R;
+		this._farScale = { re: S.dr * S.R, im: S.di * S.R };
+		this._spaceLines( Math.log( this.params.farField / scale ) );
+		const p = { x: 0, y: 0, xs: 0, ys: 0 };
+		for ( let j = 0; j < this.ns; j ++ ) for ( let i = 0; i < this.nt; i ++ ) {
+
+			const k = j * this.nt + i;
+			this._mapInto( this.s[ j ], i * this.dth, p );
+			this.x[ k ] = p.x;
+			this.y[ k ] = p.y;
+			this.xs[ k ] = p.xs;
+			this.ys[ k ] = p.ys;
+			this.h2[ k ] = p.xs * p.xs + p.ys * p.ys;
+
+		}
+
+		// the trailing edge is the wall point furthest along the line from the nose to the tail
+		const { nose, tail } = this.shape, ax = tail[ 0 ] - nose[ 0 ], ay = tail[ 1 ] - nose[ 1 ];
+		let best = 0, far = - Infinity;
+		for ( let i = 0; i < this.nt; i ++ ) {
+
+			const d = this.x[ i ] * ax + this.y[ i ] * ay;
+			if ( d > far ) {
+
+				far = d;
+				best = i;
+
+			}
+
+		}
+
+		const at = ( i ) => {
+
+			const k = ( i + this.nt ) % this.nt;
+			return this.x[ k ] * ax + this.y[ k ] * ay;
+
+		};
+
+		const curve = at( best - 1 ) - 2 * at( best ) + at( best + 1 );
+		this._tailTheta = ( best + ( curve < 0 ? 0.5 * ( at( best - 1 ) - at( best + 1 ) ) / curve : 0 ) ) * this.dth;
+
+	}
+
+	/**
+	 * Position and ∂(x, y)/∂s of grid coordinate (s, θ) for a section given as an outline, written into `out`.
+	 *
+	 * @param {number} s
+	 * @param {number} th
+	 * @param {{x: number, y: number, xs: number, ys: number}} out
+	 * @return {{x: number, y: number, xs: number, ys: number}} `out`.
+	 */
+	_mapInto( s, th, out ) {
+
+		const { n, cr, ci, dr, di, mr, mi, R, a, b } = this._series;
+		// S = Σ cₖ ζ⁻ᵏ and T = Σ k cₖ ζ⁻ᵏ by Horner's rule, skipping the terms too small to matter far from the wall
+		const e = Math.exp( - s ), ur = e * Math.cos( th ), ui = - e * Math.sin( th );
+		const K = s > 0.3 ? Math.min( this._series.K, Math.ceil( 30 / s ) ) : this._series.K;
+		let sr = 0, si = 0, tr = 0, ti = 0;
+		for ( let k = K; k >= 1; k -- ) {
+
+			let x = sr + a[ k ], y = si + b[ k ];
+			sr = x * ur - y * ui;
+			si = x * ui + y * ur;
+			x = tr + k * a[ k ];
+			y = ti + k * b[ k ];
+			tr = x * ur - y * ui;
+			ti = x * ui + y * ur;
+
+		}
+
+		// w − μ = R ζ exp( S ), and dw/ds = ( w − μ )( 1 − T )
+		const g = R / e * Math.exp( sr ), gr = g * Math.cos( th + si ), gi = g * Math.sin( th + si );
+		const wr = mr + gr, wi = mi + gi;
+		const wsr = gr * ( 1 - tr ) + gi * ti, wsi = gi * ( 1 - tr ) - gr * ti;
+		// q = ((w − 1)/(w + 1))^n, z = n (1 + q)/(1 − q), dz/dw = 4 n² q / ((1 − q)² (w² − 1))
+		const br = wr + 1, den = br * br + wi * wi;
+		const rr = ( ( wr - 1 ) * br + wi * wi ) / den, ri = ( wi * br - ( wr - 1 ) * wi ) / den;
+		const mod = Math.pow( Math.hypot( rr, ri ), n ), arg = n * Math.atan2( ri, rr );
+		const qr = mod * Math.cos( arg ), qi = mod * Math.sin( arg );
+		const er = 1 - qr, ei = - qi, ee = er * er + ei * ei;
+		const zr = n * ( ( 1 + qr ) * er + qi * ei ) / ee, zi = n * ( qi * er - ( 1 + qr ) * ei ) / ee;
+		const omr = er * er - ei * ei, omi = 2 * er * ei;
+		const w2r = wr * wr - wi * wi - 1, w2i = 2 * wr * wi;
+		const fr = omr * w2r - omi * w2i, fi = omr * w2i + omi * w2r, ff = fr * fr + fi * fi;
+		const k4 = 4 * n * n;
+		const pr = k4 * ( qr * fr + qi * fi ) / ff, pi = k4 * ( qi * fr - qr * fi ) / ff;
+		const zsr = pr * wsr - pi * wsi, zsi = pr * wsi + pi * wsr;
+		out.x = cr + dr * zr - di * zi;
+		out.y = ci + dr * zi + di * zr;
+		out.xs = dr * zsr - di * zsi;
+		out.ys = dr * zsi + di * zsr;
+		return out;
+
+	}
+
+	/**
+	 * Replaces the section with another outline while the flow keeps running: the grid is
+	 * rebuilt in place and the vorticity stays where it was in grid coordinates, so a small
+	 * change of shape disturbs the flow only as much as the change itself.
+	 *
+	 * @param {Object} shape - As for the constructor.
+	 */
+	setShape( shape ) {
+
+		this.shape = shape;
+		this._buildShapeGrid();
+		this._solveStream();
 
 	}
 
@@ -232,12 +550,12 @@ export class AirfoilFlow {
 	}
 
 	/**
-	 * Solves f_ss + f_θθ = rhs on the grid. Row 0 is Dirichlet with values `wall`, or Neumann
+	 * Solves f_ss + f_θθ = rhs on the grid (with the s-derivatives taken on the lines as they are spaced). Row 0 is Dirichlet with values `wall`, or Neumann
 	 * with ∂f/∂s = `wall` when `neumann` is true; the last row is Dirichlet with values `far`.
 	 */
 	_poisson( out, rhs, wall, far, neumann = false ) {
 
-		const ns = this.ns, nt = this.nt, ds2 = this.ds * this.ds;
+		const ns = this.ns, nt = this.nt, ds2 = this.ds * this.ds, mh = this._mh, ms = this._ms;
 		const SR = this._specRe, SI = this._specIm, re = this._re, im = this._im;
 
 		for ( let j = 0; j < ns; j ++ ) {
@@ -279,9 +597,9 @@ export class AirfoilFlow {
 			const j0 = neumann ? 0 : 1;
 			for ( let j = j0; j < ns - 1; j ++ ) {
 
-				a[ j ] = 1 / ds2;
-				b[ j ] = - 2 / ds2 + lam;
-				c[ j ] = 1 / ds2;
+				a[ j ] = 1 / ( ds2 * ms[ j ] * mh[ j > 0 ? j - 1 : 0 ] );
+				c[ j ] = 1 / ( ds2 * ms[ j ] * mh[ j ] );
+				b[ j ] = - a[ j ] - c[ j ] + lam;
 				dr[ j ] = SR[ j * nt + k ];
 				di[ j ] = SI[ j * nt + k ];
 
@@ -290,19 +608,19 @@ export class AirfoilFlow {
 			if ( neumann ) {
 
 				// ghost f(-1) = f(1) − 2 ds g
-				c[ 0 ] = 2 / ds2;
-				dr[ 0 ] += 2 * wallRe[ k ] / this.ds;
-				di[ 0 ] += 2 * wallIm[ k ] / this.ds;
+				c[ 0 ] *= 2;
+				dr[ 0 ] += 2 * wallRe[ k ] / ( this.ds * mh[ 0 ] );
+				di[ 0 ] += 2 * wallIm[ k ] / ( this.ds * mh[ 0 ] );
 
 			} else {
 
-				dr[ 1 ] -= SR[ k ] / ds2;
-				di[ 1 ] -= SI[ k ] / ds2;
+				dr[ 1 ] -= SR[ k ] * a[ 1 ];
+				di[ 1 ] -= SI[ k ] * a[ 1 ];
 
 			}
 
-			dr[ ns - 2 ] -= SR[ ( ns - 1 ) * nt + k ] / ds2;
-			di[ ns - 2 ] -= SI[ ( ns - 1 ) * nt + k ] / ds2;
+			dr[ ns - 2 ] -= SR[ ( ns - 1 ) * nt + k ] * c[ ns - 2 ];
+			di[ ns - 2 ] -= SI[ ( ns - 1 ) * nt + k ] * c[ ns - 2 ];
 
 			// Thomas algorithm on real and imaginary parts at once
 			for ( let j = j0 + 1; j < ns - 1; j ++ ) {
@@ -374,12 +692,13 @@ export class AirfoilFlow {
 
 	_solveStream() {
 
-		const ns = this.ns, nt = this.nt, ds = this.ds, ds2 = ds * ds;
+		const ns = this.ns, nt = this.nt, ds = this.ds, ms = this._ms;
+		const first = this.s[ 1 ], ds2 = first * first; // the wall formulas use the height of the first cell
 		const rhs = this._rhs, h2 = this.h2, omega = this.omega, psi = this.psi;
 
 		// circulation in the far field equals the total vorticity (the wall carries none)
 		let gamma = 0;
-		for ( let j = 1; j < ns - 1; j ++ ) for ( let i = 0; i < nt; i ++ ) gamma += omega[ j * nt + i ] * h2[ j * nt + i ];
+		for ( let j = 1; j < ns - 1; j ++ ) for ( let i = 0; i < nt; i ++ ) gamma += omega[ j * nt + i ] * h2[ j * nt + i ] * ms[ j ];
 		this.circulation = gamma * ds * this.dth;
 
 		for ( let k = 0; k < ns * nt; k ++ ) rhs[ k ] = - h2[ k ] * omega[ k ];
@@ -390,7 +709,7 @@ export class AirfoilFlow {
 
 		// add ψ_w (1 − s/smax), choosing ψ_w so that ∮ ∂ω/∂s dθ = 0 at the wall (single-valued pressure)
 		let num = 0, den = 0;
-		const frac = ds / this.smax;
+		const frac = first / this.smax;
 		for ( let i = 0; i < nt; i ++ ) {
 
 			const w = 2 / ( h2[ i ] * ds2 );
@@ -402,7 +721,7 @@ export class AirfoilFlow {
 		this.psiWall = num / den;
 		for ( let j = 0; j < ns; j ++ ) {
 
-			const add = this.psiWall * ( 1 - j * ds / this.smax );
+			const add = this.psiWall * ( 1 - this.s[ j ] / this.smax );
 			for ( let i = 0; i < nt; i ++ ) psi[ j * nt + i ] += add;
 
 		}
@@ -416,13 +735,13 @@ export class AirfoilFlow {
 	 * Advances by one time step. Convection is an explicit finite-volume update whose face
 	 * fluxes come from the streamfunction at cell corners, so vorticity (and with it the
 	 * total circulation) is conserved exactly, with a step set from the current flow
-	 * (Courant number 0.4); diffusion is implicit, split into a tridiagonal solve
+	 * (Courant number `courant`); diffusion is implicit, split into a tridiagonal solve
 	 * outward and a periodic one round the wing, so the tiny cells at the wall and at the
 	 * trailing edge do not limit the step.
 	 */
 	step() {
 
-		const ns = this.ns, nt = this.nt, ds = this.ds, dth = this.dth;
+		const ns = this.ns, nt = this.nt, ds = this.ds, dth = this.dth, ms = this._ms;
 		const psi = this.psi, w = this.omega, wn = this._omegaNew, h2 = this.h2;
 		const at = ( j, i ) => j * nt + ( ( i + nt ) % nt );
 		// streamfunction at cell corners (j + ½, i + ½); differences of it give face fluxes that cancel exactly between neighbours
@@ -449,11 +768,11 @@ export class AirfoilFlow {
 
 			const k = j * nt + i;
 			const out = Math.abs( fs[ k ] ) + Math.abs( fs[ k - nt ] ) + Math.abs( ft[ k ] ) + Math.abs( ft[ at( j, i - 1 ) ] );
-			courant = Math.max( courant, out / ( 2 * h2[ k ] * ds * dth ) );
+			courant = Math.max( courant, out / ( 2 * h2[ k ] * ms[ j ] * ds * dth ) );
 
 		}
 
-		const dt = Math.min( 0.4 / courant, this.maxStep );
+		const dt = Math.min( this.courant / courant, this.maxStep );
 		this.dt = dt;
 
 		// limited upwind value on a face, from the upstream node u, its upstream neighbour uu and the downstream node d
@@ -491,7 +810,7 @@ export class AirfoilFlow {
 
 			const k = j * nt + i;
 			const net = fsw[ k ] - fsw[ k - nt ] + ftw[ k ] - ftw[ at( j, i - 1 ) ];
-			wn[ k ] = w[ k ] - dt * net / ( h2[ k ] * ds * dth );
+			wn[ k ] = w[ k ] - dt * net / ( h2[ k ] * ms[ j ] * ds * dth );
 
 		}
 
@@ -516,7 +835,7 @@ export class AirfoilFlow {
 	/** Implicit diffusion ω ← (1 − dt ν Δ / h²)⁻¹ ω, split by direction. */
 	_diffuse( f, dt ) {
 
-		const ns = this.ns, nt = this.nt, nu = this.nu, h2 = this.h2;
+		const ns = this.ns, nt = this.nt, nu = this.nu, h2 = this.h2, mh = this._mh, ms = this._ms;
 		const rs = dt * nu / ( this.ds * this.ds ), rt = dt * nu / ( this.dth * this.dth );
 		const n = Math.max( ns, nt );
 		const a = this._da || ( this._da = new Float64Array( n ) ), b = this._db || ( this._db = new Float64Array( n ) );
@@ -527,16 +846,16 @@ export class AirfoilFlow {
 
 			for ( let j = 1; j < ns - 1; j ++ ) {
 
-				const r = rs / h2[ j * nt + i ];
-				a[ j ] = - r;
-				b[ j ] = 1 + 2 * r;
-				c[ j ] = - r;
+				const r = rs / ( h2[ j * nt + i ] * ms[ j ] );
+				a[ j ] = - r / mh[ j - 1 ];
+				c[ j ] = - r / mh[ j ];
+				b[ j ] = 1 - a[ j ] - c[ j ];
 				d[ j ] = f[ j * nt + i ];
 
 			}
 
-			d[ 1 ] += rs / h2[ nt + i ] * f[ i ];
-			d[ ns - 2 ] += rs / h2[ ( ns - 2 ) * nt + i ] * f[ ( ns - 1 ) * nt + i ];
+			d[ 1 ] -= a[ 1 ] * f[ i ];
+			d[ ns - 2 ] -= c[ ns - 2 ] * f[ ( ns - 1 ) * nt + i ];
 			for ( let j = 2; j < ns - 1; j ++ ) {
 
 				const m = a[ j ] / b[ j - 1 ];
@@ -638,15 +957,15 @@ export class AirfoilFlow {
 	/** Fills `u`, `v` with the physical velocity at every node. */
 	computeVelocity() {
 
-		const ns = this.ns, nt = this.nt, ds = this.ds, dth = this.dth, psi = this.psi;
+		const ns = this.ns, nt = this.nt, dth = this.dth, psi = this.psi, S = this.s;
 		for ( let j = 0; j < ns; j ++ ) for ( let i = 0; i < nt; i ++ ) {
 
 			const k = j * nt + i;
 			const ip = j * nt + ( i + 1 ) % nt, im = j * nt + ( i - 1 + nt ) % nt;
 			let ps;
-			if ( j === 0 ) ps = ( - 3 * psi[ k ] + 4 * psi[ k + nt ] - psi[ k + 2 * nt ] ) / ( 2 * ds );
-			else if ( j === ns - 1 ) ps = ( psi[ k ] - psi[ k - nt ] ) / ds;
-			else ps = ( psi[ k + nt ] - psi[ k - nt ] ) / ( 2 * ds );
+			if ( j === 0 ) ps = ( - 3 * psi[ k ] + 4 * psi[ k + nt ] - psi[ k + 2 * nt ] ) / ( 4 * S[ 1 ] - S[ 2 ] );
+			else if ( j === ns - 1 ) ps = ( psi[ k ] - psi[ k - nt ] ) / ( S[ j ] - S[ j - 1 ] );
+			else ps = ( psi[ k + nt ] - psi[ k - nt ] ) / ( S[ j + 1 ] - S[ j - 1 ] );
 			const pt = ( psi[ ip ] - psi[ im ] ) / ( 2 * dth );
 			const h2 = this.h2[ k ], xs = this.xs[ k ], ys = this.ys[ k ];
 			// ds/dt = ψ_θ / h², dθ/dt = −ψ_s / h², and (x_θ, y_θ) = (−y_s, x_s)
@@ -666,16 +985,16 @@ export class AirfoilFlow {
 	computePressure() {
 
 		this.computeVelocity();
-		const ns = this.ns, nt = this.nt, ds = this.ds, dth = this.dth;
+		const ns = this.ns, nt = this.nt, dth = this.dth, S = this.s;
 		const u = this.u, v = this.v, rhs = this._rhs;
 		const d = ( f, j, i, dir ) => {
 
 			if ( dir === 0 ) {
 
 				const k = j * nt + i;
-				if ( j === 0 ) return ( - 3 * f[ k ] + 4 * f[ k + nt ] - f[ k + 2 * nt ] ) / ( 2 * ds );
-				if ( j === ns - 1 ) return ( f[ k ] - f[ k - nt ] ) / ds;
-				return ( f[ k + nt ] - f[ k - nt ] ) / ( 2 * ds );
+				if ( j === 0 ) return ( - 3 * f[ k ] + 4 * f[ k + nt ] - f[ k + 2 * nt ] ) / ( 4 * S[ 1 ] - S[ 2 ] );
+				if ( j === ns - 1 ) return ( f[ k ] - f[ k - nt ] ) / ( S[ j ] - S[ j - 1 ] );
+				return ( f[ k + nt ] - f[ k - nt ] ) / ( S[ j + 1 ] - S[ j - 1 ] );
 
 			}
 
@@ -714,25 +1033,71 @@ export class AirfoilFlow {
 	/**
 	 * Lift and drag per unit span, from surface pressure and skin friction, with their
 	 * coefficients (on the chord and the free-stream dynamic pressure 1/2).
+	 *
+	 * @param {boolean} [fresh=true] - Pass false to reuse the pressure of the last `computePressure` call.
+	 * @param {Object} [out] - Filled and returned instead of a new object. Also receives `fx`, `fy`, the force in
+	 *     the wing's own axes, and `px`, `py`, the part of it that pressure alone makes.
+	 * @return {{lift: number, drag: number, cl: number, cd: number}}
 	 */
-	forces() {
+	forces( fresh = true, out = {} ) {
 
-		this.computePressure();
+		if ( fresh ) this.computePressure();
 		const nt = this.nt, p = this.pressure, w = this.omega;
-		let fx = 0, fy = 0;
+		let fx = 0, fy = 0, px = 0, py = 0;
 		for ( let i = 0; i < nt; i ++ ) {
 
 			const h = Math.sqrt( this.h2[ i ] );
 			const nx = this.xs[ i ] / h, ny = this.ys[ i ] / h; // outward from the wing
 			const dl = h * this.dth;
+			px -= p[ i ] * nx * dl;
+			py -= p[ i ] * ny * dl;
 			fx += ( - p[ i ] * nx - this.nu * w[ i ] * ny ) * dl;
 			fy += ( - p[ i ] * ny + this.nu * w[ i ] * nx ) * dl;
 
 		}
 
 		const ca = Math.cos( this.angle ), sa = Math.sin( this.angle );
-		const drag = fx * ca + fy * sa, lift = - fx * sa + fy * ca;
-		return { lift, drag, cl: lift / 0.5, cd: drag / 0.5 };
+		out.drag = fx * ca + fy * sa;
+		out.lift = - fx * sa + fy * ca;
+		out.cl = out.lift / 0.5;
+		out.cd = out.drag / 0.5;
+		out.fx = fx;
+		out.fy = fy;
+		out.px = px;
+		out.py = py;
+		return out;
+
+	}
+
+	/**
+	 * Pressure of the ideal flow round the section: no viscosity, no wake, and just enough
+	 * circulation for the air to leave the trailing edge smoothly. It is known in closed
+	 * form on this grid, because the map turns the section into a circle.
+	 *
+	 * @param {number} [angle] - Angle of attack, radians; defaults to the current one.
+	 * @param {Float64Array} [out] - One value per node; defaults to a new array.
+	 * @return {Float64Array} Pressure relative to the free stream, density 1.
+	 */
+	potentialPressure( angle = this.angle, out = new Float64Array( this.ns * this.nt ) ) {
+
+		const ns = this.ns, nt = this.nt, far = this._farScale;
+		// far away z e^(−iα) = U e^(iβ) e^(s + iθ), so ψ = U ( e^s − e^(−s) ) sin( θ + β ) − Γ s / 2π
+		const U = Math.hypot( far.re, far.im ), beta = Math.atan2( far.im, far.re ) - angle;
+		const g = 2 * U * Math.sin( this._tailTheta + beta ); // Γ / 2π from the trailing-edge condition
+		for ( let j = 0; j < ns; j ++ ) {
+
+			const s = this.s[ j ], e = Math.exp( s ), ps = U * ( e + 1 / e ), pt = U * ( e - 1 / e );
+			for ( let i = 0; i < nt; i ++ ) {
+
+				const k = j * nt + i, th = i * this.dth + beta;
+				const a = ps * Math.sin( th ) - g, b = pt * Math.cos( th );
+				out[ k ] = 0.5 * ( 1 - ( a * a + b * b ) / this.h2[ k ] );
+
+			}
+
+		}
+
+		return out;
 
 	}
 
@@ -790,28 +1155,46 @@ export class AirfoilFlow {
 	/**
 	 * Grid coordinates (s, θ) of a physical point, found by Newton's method on the map.
 	 *
+	 * @param {number} x
+	 * @param {number} y
+	 * @param {?{s: number, t: number}} [from=null] - A nearby point to start from (such as where a marker was
+	 *     a moment ago); without it the search starts from the nearest grid node.
+	 * @param {{s: number, t: number}} [out] - Filled and returned instead of a new object.
 	 * @return {?{s: number, t: number}} null if the point is inside the wing or outside the grid.
 	 */
-	locate( x, y ) {
+	locate( x, y, from = null, out = { s: 0, t: 0 } ) {
 
-		// start from the nearest grid node
-		let best = 0, bd = Infinity;
-		for ( let k = 0; k < this.x.length; k += 3 ) {
+		let s, t;
+		if ( from ) {
 
-			const d = ( this.x[ k ] - x ) ** 2 + ( this.y[ k ] - y ) ** 2;
-			if ( d < bd ) {
+			s = from.s;
+			t = from.t;
 
-				bd = d;
-				best = k;
+		} else {
+
+			// start from the nearest grid node
+			let best = 0, bd = Infinity;
+			for ( let k = 0; k < this.x.length; k += 3 ) {
+
+				const d = ( this.x[ k ] - x ) ** 2 + ( this.y[ k ] - y ) ** 2;
+				if ( d < bd ) {
+
+					bd = d;
+					best = k;
+
+				}
 
 			}
 
+			s = this.s[ Math.floor( best / this.nt ) ];
+			t = ( best % this.nt ) * this.dth;
+
 		}
 
-		let s = Math.floor( best / this.nt ) * this.ds, t = ( best % this.nt ) * this.dth;
+		const scratch = this._locateScratch || ( this._locateScratch = { x: 0, y: 0, xs: 0, ys: 0 } );
 		for ( let it = 0; it < 20; it ++ ) {
 
-			const p = this._mapPoint( s, t );
+			const p = this._series ? this._mapInto( Math.max( s, - 0.05 ), t, scratch ) : this._mapPoint( s, t );
 			const ex = p.x - x, ey = p.y - y;
 			const h2 = p.xs * p.xs + p.ys * p.ys;
 			// inverse of [[x_s, x_θ], [y_s, y_θ]] = [[x_s, −y_s], [y_s, x_s]] is its transpose over h²
@@ -821,8 +1204,10 @@ export class AirfoilFlow {
 
 		}
 
-		if ( s < 0 || s > this.smax ) return null;
-		return { s, t: ( ( t % ( 2 * Math.PI ) ) + 2 * Math.PI ) % ( 2 * Math.PI ) };
+		if ( ! ( s >= 0 && s <= this.smax ) ) return null;
+		out.s = s;
+		out.t = ( ( t % ( 2 * Math.PI ) ) + 2 * Math.PI ) % ( 2 * Math.PI );
+		return out;
 
 	}
 
@@ -830,14 +1215,14 @@ export class AirfoilFlow {
 	gridVelocity( s, t, out = [ 0, 0 ] ) {
 
 		const ns = this.ns, nt = this.nt, psi = this.psi;
-		const fj = Math.min( Math.max( s / this.ds, 0 ), ns - 1.0001 ), fi = t / this.dth;
+		const fj = Math.min( Math.max( this._line( s ), 0 ), ns - 1.0001 ), fi = t / this.dth;
 		const j = Math.floor( fj ), i = Math.floor( fi ), a = fj - j, b = fi - i;
 		const val = ( jj, ii ) => {
 
 			ii = ( ( ii % nt ) + nt ) % nt;
 			const k = jj * nt + ii;
 			const jp = Math.min( jj + 1, ns - 1 ), jm = Math.max( jj - 1, 0 );
-			const ps = ( psi[ jp * nt + ii ] - psi[ jm * nt + ii ] ) / ( ( jp - jm ) * this.ds );
+			const ps = ( psi[ jp * nt + ii ] - psi[ jm * nt + ii ] ) / ( this.s[ jp ] - this.s[ jm ] );
 			const pt = ( psi[ jj * nt + ( ii + 1 ) % nt ] - psi[ jj * nt + ( ii - 1 + nt ) % nt ] ) / ( 2 * this.dth );
 			return [ pt / this.h2[ k ], - ps / this.h2[ k ] ];
 
@@ -855,6 +1240,203 @@ export class AirfoilFlow {
 
 		const p = this._mapPoint( s, t );
 		return { x: p.x, y: p.y };
+
+	}
+
+	// --- section outlines -------------------------------------------------------------------------
+
+	/**
+	 * The outline of a NACA four-digit section, with the trailing edge closed by a small round cap.
+	 *
+	 * @param {Object} [o]
+	 * @param {number} [o.thickness=0.15] - Greatest thickness as a fraction of the chord.
+	 * @param {number} [o.camber=0] - Greatest height of the mean line as a fraction of the chord.
+	 * @param {number} [o.camberPosition=0.4] - Where along the chord the mean line is highest.
+	 * @param {number} [o.thickest=0.3] - Where along the chord the section is thickest; 0.3 is the classic
+	 *     section, larger values move the thickest point back as in the modified four-digit series.
+	 * @param {number} [o.upper=1] - Scales the thickness laid above the mean line.
+	 * @param {number} [o.lower=1] - Scales the thickness laid below it.
+	 * @param {number} [o.tailRadius=0.002] - Radius of the cap that closes the trailing edge.
+	 * @param {number} [o.points=140] - Points along each side.
+	 * @return {{points: Float64Array, nose: Array<number>, tail: Array<number>, tailAngle: number}}
+	 */
+	static naca( { thickness = 0.15, camber = 0, camberPosition = 0.4, thickest = 0.3, upper = 1, lower = 1, tailRadius = 0.002, points = 140 } = {} ) {
+
+		const t = thickness, mc = camber, pc = camberPosition, m = thickest;
+		let half, slopeEnd;
+		if ( Math.abs( m - 0.3 ) < 1e-6 ) {
+
+			half = ( x ) => 5 * t * ( 0.2969 * Math.sqrt( x ) - 0.1260 * x - 0.3516 * x * x + 0.2843 * x * x * x - 0.1015 * x * x * x * x );
+			slopeEnd = - 1.16925 * t;
+
+		} else {
+
+			// modified series, for a section 0.2 thick: a square-root nose joined to a cubic tail where the section is thickest
+			const d1t = [ 0.2, 0.2, 0.234, 0.315, 0.465, 0.7, 0.7 ], f = Math.min( Math.max( m * 10 - 1, 1 ), 5 ), fi = Math.floor( f );
+			const d1 = d1t[ fi ] + ( d1t[ fi + 1 ] - d1t[ fi ] ) * ( f - fi ), r = 1 - m;
+			const d0 = 0.002, d2 = ( 0.294 - 2 * r * d1 ) / ( r * r ), d3 = ( - 0.196 + r * d1 ) / ( r * r * r );
+			const a0 = 0.296904, rho = 0.2 * r * r / ( 0.588 - 2 * d1 * r );
+			const a1 = 0.3 / m - 15 / 8 * a0 / Math.sqrt( m ) - m / ( 10 * rho );
+			const a2 = - 0.3 / ( m * m ) + 5 / 4 * a0 / Math.pow( m, 1.5 ) + 1 / ( 5 * rho );
+			const a3 = 0.1 / ( m * m * m ) - 0.375 * a0 / Math.pow( m, 2.5 ) - 1 / ( 10 * rho * m );
+			half = ( x ) => t / 0.2 * ( x < m ? a0 * Math.sqrt( x ) + a1 * x + a2 * x * x + a3 * x * x * x : d0 + d1 * ( 1 - x ) + d2 * ( 1 - x ) ** 2 + d3 * ( 1 - x ) ** 3 );
+			slopeEnd = - d1 * t / 0.2;
+
+		}
+
+		const end = half( 1 ), mean = ( upper + lower ) / 2;
+		const thick = ( x ) => half( x ) + ( tailRadius / mean - end ) * x; // a straight taper that brings the open end to the cap's radius
+		const line = ( x ) => mc === 0 ? 0 : ( x < pc ? mc / ( pc * pc ) * ( 2 * pc * x - x * x ) : mc / ( ( 1 - pc ) ** 2 ) * ( 1 - 2 * pc + 2 * pc * x - x * x ) );
+		const slope = ( x ) => mc === 0 ? 0 : ( x < pc ? 2 * mc / ( pc * pc ) * ( pc - x ) : 2 * mc / ( ( 1 - pc ) ** 2 ) * ( pc - x ) );
+		const cap = 12, out = new Float64Array( ( 2 * points + cap - 1 ) * 2 );
+		let o = 0;
+		// over the top from the tail to the nose, back underneath, then round the cap
+		for ( let side = 1; side >= - 1; side -= 2 ) for ( let i = 0; i < points; i ++ ) {
+
+			const u = i / points, x = side > 0 ? 0.5 * ( 1 + Math.cos( Math.PI * u ) ) : 0.5 * ( 1 - Math.cos( Math.PI * u ) );
+			const a = Math.atan( slope( x ) ), y = thick( x ) * ( side > 0 ? upper : lower );
+			out[ o ++ ] = x - side * y * Math.sin( a );
+			out[ o ++ ] = line( x ) + side * y * Math.cos( a );
+
+		}
+
+		const a1 = Math.atan( slope( 1 ) );
+		out[ o ++ ] = 1 + lower * tailRadius / mean * Math.sin( a1 );
+		out[ o ++ ] = - lower * tailRadius / mean * Math.cos( a1 );
+		for ( let i = 1; i < cap - 1; i ++ ) {
+
+			const b = a1 - Math.PI / 2 + Math.PI * i / ( cap - 1 ), r = tailRadius / mean * ( lower + ( upper - lower ) * i / ( cap - 1 ) );
+			out[ o ++ ] = 1 + r * Math.cos( b );
+			out[ o ++ ] = r * Math.sin( b );
+
+		}
+
+		const noseRadius = 1.1019 * t * t * mean * mean, a0n = Math.atan( slope( 0 ) );
+		const wedge = 2 * Math.atan( Math.max( 0, - slopeEnd - ( tailRadius / mean - end ) ) * mean );
+		return {
+			points: out,
+			nose: [ 0.5 * noseRadius * Math.cos( a0n ), 0.5 * noseRadius * Math.sin( a0n ) ],
+			tail: [ 1 - 0.3 * tailRadius * Math.cos( a1 ), - 0.3 * tailRadius * Math.sin( a1 ) ],
+			tailAngle: wedge
+		};
+
+	}
+
+	/**
+	 * The outline of a flat plate with round ends, one chord long.
+	 *
+	 * @param {Object} [o]
+	 * @param {number} [o.thickness=0.05] - Thickness as a fraction of the chord.
+	 * @param {number} [o.points=120] - Points along each side.
+	 * @return {{points: Float64Array, nose: Array<number>, tail: Array<number>, tailAngle: number}}
+	 */
+	static plate( { thickness = 0.05, points = 120 } = {} ) {
+
+		const r = thickness / 2, cap = 24, out = new Float64Array( ( 2 * points + 2 * cap ) * 2 );
+		let o = 0;
+		for ( let i = 0; i < points; i ++ ) {
+
+			out[ o ++ ] = 1 - r - ( 1 - 2 * r ) * 0.5 * ( 1 - Math.cos( Math.PI * i / points ) );
+			out[ o ++ ] = r;
+
+		}
+
+		for ( let i = 0; i < cap; i ++ ) {
+
+			const a = Math.PI / 2 + Math.PI * i / cap;
+			out[ o ++ ] = r + r * Math.cos( a );
+			out[ o ++ ] = r * Math.sin( a );
+
+		}
+
+		for ( let i = 0; i < points; i ++ ) {
+
+			out[ o ++ ] = r + ( 1 - 2 * r ) * 0.5 * ( 1 - Math.cos( Math.PI * i / points ) );
+			out[ o ++ ] = - r;
+
+		}
+
+		for ( let i = 0; i < cap; i ++ ) {
+
+			const a = - Math.PI / 2 + Math.PI * i / cap;
+			out[ o ++ ] = 1 - r + r * Math.cos( a );
+			out[ o ++ ] = r * Math.sin( a );
+
+		}
+
+		return { points: out, nose: [ 0.55 * r, 0 ], tail: [ 1 - 0.55 * r, 0 ], tailAngle: 0 };
+
+	}
+
+	/**
+	 * The outline of an ellipse one chord long: a blunt body when thick, a thin blade when not.
+	 *
+	 * @param {Object} [o]
+	 * @param {number} [o.thickness=0.5] - Thickness as a fraction of the chord.
+	 * @param {number} [o.points=240] - Points round the outline.
+	 * @return {{points: Float64Array, nose: Array<number>, tail: Array<number>, tailAngle: number}}
+	 */
+	static ellipse( { thickness = 0.5, points = 240 } = {} ) {
+
+		const a = 0.5, b = thickness / 2, out = new Float64Array( points * 2 );
+		for ( let i = 0; i < points; i ++ ) {
+
+			out[ 2 * i ] = 0.5 + a * Math.cos( 2 * Math.PI * i / points );
+			out[ 2 * i + 1 ] = b * Math.sin( 2 * Math.PI * i / points );
+
+		}
+
+		// the foci are the singular points that turn an ellipse into an exact circle
+		const c = Math.sqrt( Math.max( a * a - b * b, 1e-6 ) );
+		return { points: out, nose: [ 0.5 - c, 0 ], tail: [ 0.5 + c, 0 ], tailAngle: 0 };
+
+	}
+
+}
+
+/** In-place radix-2 Fourier transform of any power-of-two length (the inverse divides by the length). */
+function fft( re, im, inverse ) {
+
+	const N = re.length;
+	for ( let i = 1, j = 0; i < N; i ++ ) {
+
+		let bit = N >> 1;
+		for ( ; j & bit; bit >>= 1 ) j ^= bit;
+		j ^= bit;
+		if ( i < j ) {
+
+			let t = re[ i ]; re[ i ] = re[ j ]; re[ j ] = t;
+			t = im[ i ]; im[ i ] = im[ j ]; im[ j ] = t;
+
+		}
+
+	}
+
+	for ( let size = 2; size <= N; size <<= 1 ) {
+
+		const half = size >> 1, ang = ( inverse ? 2 : - 2 ) * Math.PI / size;
+		for ( let k = 0; k < half; k ++ ) {
+
+			const c = Math.cos( ang * k ), s = Math.sin( ang * k );
+			for ( let a = k; a < N; a += size ) {
+
+				const b = a + half;
+				const tr = re[ b ] * c - im[ b ] * s, ti = re[ b ] * s + im[ b ] * c;
+				re[ b ] = re[ a ] - tr;
+				im[ b ] = im[ a ] - ti;
+				re[ a ] += tr;
+				im[ a ] += ti;
+
+			}
+
+		}
+
+	}
+
+	if ( inverse ) for ( let i = 0; i < N; i ++ ) {
+
+		re[ i ] /= N;
+		im[ i ] /= N;
 
 	}
 
