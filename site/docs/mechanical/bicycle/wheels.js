@@ -5,7 +5,7 @@ import { LineSegments2 } from 'naz.js/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'naz.js/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'naz.js/addons/lines/LineMaterial.js';
 import {
-	Figure, HeadlightMaterial, Section, getStage, silhouette, tint, parts, palette, withAlpha, shade, label, labelSize, line, circle, arrow, arrowPath, plot, feather,
+	Figure, HeadlightMaterial, place, Section, getStage, silhouette, tint, parts, palette, withAlpha, shade, label, labelSize, line, circle, arrow, arrowPath, plot, feather,
 	smoothstep, clamp
 } from 'naz.js/explain';
 import { stage, part, callout, STEEL, DARK } from '../../common.js';
@@ -1436,7 +1436,7 @@ const _from = [ 0, 0, 0 ], _to = [ 0, 0, 0 ];
 // --- what the figures share ------------------------------------------------------------
 
 const EARTH = '#D8D4CA';
-const _v = /*@__PURE__*/ new Vector3(), _n = /*@__PURE__*/ new Vector3(), _m = /*@__PURE__*/ new Matrix4();
+const _n = /*@__PURE__*/ new Vector3(), _m = /*@__PURE__*/ new Matrix4();
 const _pane = { width: 0, height: 0, top: 0 }, _a = { x: 0, y: 0 }, _b = { x: 0, y: 0 }, _c = { x: 0, y: 0 }, _flat = { flat: 0, radius: 0 };
 
 /**
@@ -1470,27 +1470,6 @@ function stationsNear( at, span = 0.4, fine = 0.02, coarse = 0.09 ) {
 		return here;
 
 	} );
-
-}
-
-/**
- * Where a point of an object lands on a figure, without making anything new.
- *
- * @param {{x: number, y: number}} out
- * @param {{width: number, height: number, top: (number|undefined)}} f - The figure, or the pane of it the scene is drawn in, with the pane's distance from the figure's top.
- * @param {Object3D} object - The point is given in its coordinates.
- * @param {Camera} camera
- * @param {number} x
- * @param {number} y
- * @param {number} z
- * @return {{x: number, y: number}} CSS pixels.
- */
-function pin( out, f, object, camera, x, y, z ) {
-
-	_v.set( x, y, z ).applyMatrix4( object.matrixWorld ).project( camera );
-	out.x = ( _v.x * 0.5 + 0.5 ) * f.width;
-	out.y = ( f.top || 0 ) + ( - _v.y * 0.5 + 0.5 ) * f.height;
-	return out;
 
 }
 
@@ -1573,8 +1552,8 @@ function glow( ctx, f, wheel, camera, tension, rest, scale, P, twist = 0 ) {
 
 		const t = clamp( ( tension[ s.j ] - rest[ s.j ] ) / scale, - 1, 1 );
 		if ( Math.abs( t ) < 0.02 ) continue;
-		pin( _a, f, wheel.turning, camera, s.hub[ 0 ] * co - s.hub[ 1 ] * si, s.hub[ 0 ] * si + s.hub[ 1 ] * co, s.hub[ 2 ] );
-		pin( _b, f, wheel.turning, camera, s.rim[ 0 ], s.rim[ 1 ], s.rim[ 2 ] );
+		place( f, wheel.turning, camera, s.hub[ 0 ] * co - s.hub[ 1 ] * si, s.hub[ 0 ] * si + s.hub[ 1 ] * co, s.hub[ 2 ], _a );
+		place( f, wheel.turning, camera, s.rim[ 0 ], s.rim[ 1 ], s.rim[ 2 ], _b );
 		ctx.globalAlpha = 0.16 + 0.3 * Math.abs( t );
 		line( ctx, _a.x, _a.y, _b.x, _b.y, t > 0 ? P.c3 : P.c1, ( 2.5 + 7 * Math.abs( t ) ) * k );
 
@@ -1741,15 +1720,15 @@ export const figures = [
 					s.frame( f, 30.5, centre );
 					section.update();
 					f.renderScene( s.scene, s.camera );
-					const alpha = smoothstep( 0.25, 0.55, facing( s.root, 1, 0, 0 ) ), mid = pin( _c, f, s.root, s.camera, 0, - CASING_CENTRE, 0 ).x, reach = f.width * 0.3;
+					const alpha = smoothstep( 0.25, 0.55, facing( s.root, 1, 0, 0 ) ), mid = place( f, s.root, s.camera, 0, - CASING_CENTRE, 0, _c ).x, reach = f.width * 0.3;
 					for ( const [ text, z, r, color ] of names ) {
 
-						const p = pin( _a, f, s.root, s.camera, 0, - r, z ), right = p.x > mid;
+						const p = place( f, s.root, s.camera, 0, - r, z, _a ), right = p.x > mid;
 						callout( ctx, text, p.x, p.y, right ? Math.max( p.x + 14, mid + reach ) : Math.min( p.x - 14, mid - reach ), p.y - f.height * 0.03, color, alpha );
 
 					}
 
-					const air = pin( _a, f, s.root, s.camera, 0, - CASING_CENTRE - 1, 0 );
+					const air = place( f, s.root, s.camera, 0, - CASING_CENTRE - 1, 0, _a );
 					label( ctx, 'air', air.x, air.y, { color: P.muted, size: labelSize( 16 ), alpha } );
 
 				}
@@ -1872,7 +1851,7 @@ export const figures = [
 					const alpha = smoothstep( 0.9, 1, cut ) * smoothstep( 0.25, 0.55, facing( s.root, 1, 0, 0 ) );
 					for ( const [ text, y, z, dx, dy, color ] of names ) {
 
-						const p = pin( _a, f, s.root, s.camera, 0, y, z );
+						const p = place( f, s.root, s.camera, 0, y, z, _a );
 						callout( ctx, text, p.x, p.y, p.x + dx * f.width, p.y + dy * f.width, color, alpha );
 
 					}
@@ -1990,11 +1969,11 @@ export const figures = [
 					feather( ctx, f.width, f.height, { bottom: f.height * 0.12 } );
 
 					const size = labelSize( 16 ), big = labelSize( 18 ), alpha = smoothstep( 0.25, 0.55, facing( s.root, 1, 0, 0 ) );
-					let p = pin( _a, f, s.root, s.camera, 0, SEAT - 8.5, - 1.9 );
+					let p = place( f, s.root, s.camera, 0, SEAT - 8.5, - 1.9, _a );
 					callout( ctx, 'nipple', p.x, p.y, p.x + f.width * 0.12, p.y + f.height * 0.04, P.c5, alpha );
-					p = pin( _a, f, s.root, s.camera, 0, SEAT - 13.5, - 2.3 );
+					p = place( f, s.root, s.camera, 0, SEAT - 13.5, - 2.3, _a );
 					callout( ctx, 'spoke', p.x, p.y, p.x + f.width * 0.12, p.y + f.height * 0.04, P.text, alpha );
-					p = pin( _a, f, s.root, s.camera, 0, SEAT + 5, 11.2 );
+					p = place( f, s.root, s.camera, 0, SEAT + 5, 11.2, _a );
 					callout( ctx, 'rim', p.x, p.y, p.x - f.width * 0.1, p.y + f.height * 0.1, P.c3, alpha );
 					label( ctx, `${ f.params.turns.toFixed( 2 ) } turns: each spoke pulls with ${ newtons( tension ) }`, size, size * 1.3, { color: P.c3, size: big, align: 'left' } );
 					label( ctx, `spoke ${ ( tension / spokeStiffness( spoke.length ) ).toFixed( 2 ) } mm longer, rim ${ ( travel - tension / spokeStiffness( spoke.length ) ).toFixed( 2 ) } mm smaller`, size, size * 1.3 + big * 1.4, { color: P.text, size, align: 'left', alpha: smoothstep( 420, 470, f.width ) } );
@@ -2075,16 +2054,16 @@ export const figures = [
 					thick.width = 7 * scale;
 					thick.headWidth = 18 * scale;
 					thick.headLength = 16 * scale;
-					pin( _a, _pane, s.root, s.camera, 0, - sink + 22 + k, 0 );
-					pin( _b, _pane, s.root, s.camera, 0, - sink + 22, 0 );
+					place( _pane, s.root, s.camera, 0, - sink + 22 + k, 0, _a );
+					place( _pane, s.root, s.camera, 0, - sink + 22, 0, _b );
 					ctx.globalAlpha = smoothstep( 0, 60, load );
 					inked( ctx, _a.x, _a.y, _b.x, _b.y, P.c5, thick );
-					pin( _a, _pane, s.root, s.camera, 0, - TYRE_RADIUS - 12 - k, 0 );
-					pin( _b, _pane, s.root, s.camera, 0, - TYRE_RADIUS - 12, 0 );
+					place( _pane, s.root, s.camera, 0, - TYRE_RADIUS - 12 - k, 0, _a );
+					place( _pane, s.root, s.camera, 0, - TYRE_RADIUS - 12, 0, _b );
 					inked( ctx, _a.x, _a.y, _b.x, _b.y, P.c5, thick );
 					ctx.globalAlpha = 1;
 					const mark = wheel.spokes[ MARK ];
-					pin( _a, _pane, wheel.turning, s.camera, mark.rim[ 0 ] * 0.93, mark.rim[ 1 ] * 0.93, 0 );
+					place( _pane, wheel.turning, s.camera, mark.rim[ 0 ] * 0.93, mark.rim[ 1 ] * 0.93, 0, _a );
 					circle( ctx, _a.x, _a.y, 8 * scale, null, P.c4, 2.2 );
 
 					label( ctx, `load ${ newtons( load ) }`, size, size * 1.2, { color: P.c5, size: labelSize( 18 ), align: 'left' } );
@@ -2142,7 +2121,7 @@ export const figures = [
 					glow( ctx, _pane, wheel, s.camera, tension, rest, 400, P, twist );
 
 					// the torque on the hub, as an arrow bent round the axle, and how far the hub has turned
-					const o = pin( _c, _pane, s.root, s.camera, 0, 0, 0 ), unit = pin( _a, _pane, s.root, s.camera, 0, 100, 0 ), r = ( o.y - unit.y ) * 0.62, sweep = 0.5 + 2.4 * torque / 100, size = labelSize( 16 );
+					const o = place( _pane, s.root, s.camera, 0, 0, 0, _c ), unit = place( _pane, s.root, s.camera, 0, 100, 0, _a ), r = ( o.y - unit.y ) * 0.62, sweep = 0.5 + 2.4 * torque / 100, size = labelSize( 16 );
 					const present = smoothstep( 0, 6, torque );
 					ctx.globalAlpha = present;
 					ctx.beginPath();
@@ -2235,8 +2214,8 @@ export const figures = [
 					thick.headWidth = 18 * scale;
 					thick.headLength = 16 * scale;
 					const z = moved * GAIN, reach = 30 + force / 300 * 110;
-					pin( _a, _pane, s.root, s.camera, 0, - TYRE_RADIUS + 16, z - 16 - reach );
-					pin( _b, _pane, s.root, s.camera, 0, - TYRE_RADIUS + 16, z - 16 );
+					place( _pane, s.root, s.camera, 0, - TYRE_RADIUS + 16, z - 16 - reach, _a );
+					place( _pane, s.root, s.camera, 0, - TYRE_RADIUS + 16, z - 16, _b );
 					ctx.globalAlpha = smoothstep( 0, 15, force );
 					inked( ctx, _a.x, _a.y, _b.x, _b.y, P.c5, thick );
 					ctx.globalAlpha = 1;
@@ -2312,8 +2291,8 @@ export const figures = [
 					f.renderScene( s.scene, s.camera, 0, _pane.top, _pane.width, _pane.height );
 					for ( const sp of wheel.spokes ) if ( sp.side < 0 ) {
 
-						pin( _a, _pane, wheel.turning, s.camera, sp.hub[ 0 ], sp.hub[ 1 ], sp.hub[ 2 ] );
-						pin( _b, _pane, wheel.turning, s.camera, sp.rim[ 0 ], sp.rim[ 1 ], sp.rim[ 2 ] );
+						place( _pane, wheel.turning, s.camera, sp.hub[ 0 ], sp.hub[ 1 ], sp.hub[ 2 ], _a );
+						place( _pane, wheel.turning, s.camera, sp.rim[ 0 ], sp.rim[ 1 ], sp.rim[ 2 ], _b );
 						ctx.globalAlpha = 0.3 * clamp( ( LIMIT - tension[ sp.j ] ) / 800, 0, 1 );
 						line( ctx, _a.x, _a.y, _b.x, _b.y, P.c1, 6 * Math.min( 1, f.width / 600 ) );
 
@@ -2322,9 +2301,9 @@ export const figures = [
 					ctx.globalAlpha = 1;
 					// the rim runs midway between the two ends of the axle
 					const y = - 78;
-					pin( _a, _pane, s.root, s.camera, 0, y, - half );
-					pin( _b, _pane, s.root, s.camera, 0, y, half );
-					pin( _c, _pane, s.root, s.camera, 0, y, 0 );
+					place( _pane, s.root, s.camera, 0, y, - half, _a );
+					place( _pane, s.root, s.camera, 0, y, half, _b );
+					place( _pane, s.root, s.camera, 0, y, 0, _c );
 					line( ctx, _a.x, _a.y, _b.x, _b.y, ink, 1.2 );
 					for ( const p of [ _a, _b, _c ] ) line( ctx, p.x, p.y - 7, p.x, p.y + 7, ink, 1.2 );
 					label( ctx, `${ half.toFixed( 0 ) } mm to each end of the axle`, _c.x, Math.max( _a.y, _b.y ) + size * 1.2, { color: P.text, size: labelSize( 14 ) } );

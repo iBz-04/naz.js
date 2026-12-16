@@ -1,5 +1,5 @@
 // The bicycle as a whole: the machine and its rider, the names of its parts and the geometry of its steering.
-import { BICYCLE, BicycleModel, Figure, palette, withAlpha, label, labelSize, line, circle, smoothstep } from 'naz.js/explain';
+import { BICYCLE, BicycleModel, Figure, palette, withAlpha, label, labelSize, line, circle, dimension, smoothstep } from 'naz.js/explain';
 import { stage, place, callout } from '../../common.js';
 
 const DEG = Math.PI / 180;
@@ -35,26 +35,6 @@ function road( f, ctx, root, camera, distance ) {
 		line( ctx, a.x, a.y, b.x, b.y, withAlpha( P.muted, 0.42 * fade ), 1.5 );
 
 	}
-
-}
-
-/**
- * A dimension line between two points on the figure, with a tick across each end.
- *
- * @param {CanvasRenderingContext2D} ctx
- * @param {number} x0
- * @param {number} y0
- * @param {number} x1
- * @param {number} y1
- * @param {string} color
- * @param {number} [width=1.5]
- */
-function dimension( ctx, x0, y0, x1, y1, color, width = 1.5 ) {
-
-	const l = Math.hypot( x1 - x0, y1 - y0 ) || 1, nx = - ( y1 - y0 ) / l * 5, ny = ( x1 - x0 ) / l * 5;
-	line( ctx, x0, y0, x1, y1, color, width );
-	line( ctx, x0 - nx, y0 - ny, x0 + nx, y0 + ny, color, width );
-	line( ctx, x1 - nx, y1 - ny, x1 + nx, y1 + ny, color, width );
 
 }
 
