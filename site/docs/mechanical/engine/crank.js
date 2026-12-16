@@ -3,24 +3,11 @@ import { Group, Mesh, Vector3 } from 'naz.js';
 import {
 	ENGINE, Figure, HeadlightMaterial, inkEdges, tint, palette, parts, withAlpha, shade, label, labelSize, line, arrow, circle, smoothstep
 } from 'naz.js/explain';
-import { stage, engineStage, part, turn, STEEL, DARK, IRON } from '../../common.js';
+import { caption, stage, engineStage, part, turn, STEEL, DARK, IRON } from '../../common.js';
 
 const TAU = Math.PI * 2, DEG = Math.PI / 180;
 
 // --- helpers -------------------------------------------------------------------
-
-/** Writes the caption of the step a slider is on at the foot of a figure, each fading into the next. */
-function caption( f, ctx, steps, t, color ) {
-
-	const size = labelSize( 18 );
-	for ( const [ from, to, text ] of steps ) {
-
-		const fade = Math.min( smoothstep( from, from + 0.03, t ), 1 - smoothstep( to - 0.03, to, t ) ); // one is gone before the next appears
-		label( ctx, text, f.width / 2, f.height - size * 1.1, { color, size, alpha: fade } );
-
-	}
-
-}
 
 /**
  * Eccentricity of a journal in a short plain bearing, as a fraction of the clearance, for a duty

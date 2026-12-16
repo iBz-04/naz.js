@@ -1,7 +1,7 @@
 // Shared set-up for the article's figures: an orthographic stage that a figure can be turned on,
 // with or without a whole engine on it.
 import { Group, OrthographicCamera, Quaternion, Euler, Scene, Vector3 } from 'naz.js';
-import { ArcBall, EngineModel, inkedMesh, place, palette, withAlpha, label, labelSize, line, circle } from 'naz.js/explain';
+import { ArcBall, EngineModel, inkedMesh, place, palette, withAlpha, label, labelSize, line, circle, smoothstep } from 'naz.js/explain';
 
 /** A part in the standard look: flat shading, tinted outline, no cut face of its own. */
 export const part = ( geometry, color, options ) => inkedMesh( geometry, Object.assign( { color, cap: 'none' }, options ) );
@@ -120,5 +120,26 @@ export function callout( ctx, text, x, y, lx, ly, color, alpha = 1 ) {
 	circle( ctx, x, y, 2.4, P.ink );
 	ctx.restore();
 	label( ctx, text, lx + ( left ? - 6 : 6 ), ly, { color, size: labelSize( 16 ), align: left ? 'right' : 'left', alpha } );
+
+}
+
+/**
+ * Writes the caption of the step a slider is on at the foot of a figure, each fading into the next.
+ *
+ * @param {Figure} f
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Array<Array>} steps - [ from, to, text ] for each step, as positions of the slider.
+ * @param {number} t - Where the slider is, 0 to 1.
+ * @param {string} color
+ */
+export function caption( f, ctx, steps, t, color ) {
+
+	const size = labelSize( 18 );
+	for ( const [ from, to, text ] of steps ) {
+
+		const fade = Math.min( smoothstep( from, from + 0.03, t ), 1 - smoothstep( to - 0.03, to, t ) ); // one is gone before the next appears
+		label( ctx, text, f.width / 2, f.height - size * 1.1, { color, size, alpha: fade } );
+
+	}
 
 }
