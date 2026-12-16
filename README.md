@@ -46,7 +46,7 @@ new Figure( document.getElementById( 'gas' ), {
 } );
 ```
 
-The engine itself is imported from `naz.js`, and [Getting started](https://www.nazjs.site/site/docs/getting-started.html) shows how to use it with a bundler or straight from a page.
+The engine itself is imported from `naz.js`, and [Getting started](https://www.nazjs.site/site/docs/getting-started.html) shows how to use it with a bundler or straight from a page. Type declarations are included, so TypeScript projects need nothing extra.
 
 To work on naz itself, clone the repository and run:
 
@@ -67,6 +67,7 @@ npm install && npm start
 | `test/unit/` | QUnit tests run in headless Chrome: 2,118 engine tests, 188 add-on tests |
 | `utils/` | Build configuration and the local development server |
 | `build/` | Generated bundles (`npm run build`) |
+| `types/` | Generated TypeScript declarations (`npm run types`) |
 | `sbom.cdx.json` | Software bill of materials with the licences of imported components |
 | `SECURITY.md` | Security bug process |
 
