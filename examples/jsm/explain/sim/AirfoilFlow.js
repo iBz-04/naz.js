@@ -177,6 +177,18 @@ export class AirfoilFlow {
 
 	}
 
+	/**
+	 * The line of the grid an outward coordinate falls on.
+	 *
+	 * @param {number} s
+	 * @return {number} A fractional index between 0 and the number of lines less one.
+	 */
+	lineIndex( s ) {
+
+		return Math.min( Math.max( this._line( s ), 0 ), this.ns - 1 );
+
+	}
+
 	/** Physical position and ∂(x, y)/∂s of grid coordinate (s, θ). */
 	_mapPoint( s, th ) {
 
