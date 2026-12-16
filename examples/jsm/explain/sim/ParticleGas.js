@@ -21,8 +21,10 @@ export class ParticleGas {
 	 * @param {Array<string>} [options.boundary] - Per axis: 'wall' or 'periodic' (default 'wall').
 	 * @param {number} [options.speed=1] - Initial RMS speed.
 	 * @param {function():number} [options.random=Math.random]
+	 * @param {function(number, number):number} [options.ground] - Height y of a solid, uneven ground at ( x, z ), or at x in
+	 *     two dimensions, which particles bounce off along its slope. Put the box's floor below its lowest point.
 	 */
-	constructor( { count, dimensions = 3, radius, min, max, boundary, speed = 1, random = Math.random } ) {
+	constructor( { count, dimensions = 3, radius, min, max, boundary, speed = 1, random = Math.random, ground = null } ) {
 
 		const d = dimensions;
 		this.count = count;
@@ -32,6 +34,9 @@ export class ParticleGas {
 		this.max = Float64Array.from( max || new Array( d ).fill( 1 ) );
 		this.boundary = boundary || new Array( d ).fill( 'wall' );
 		this.random = random;
+		this.ground = ground;
+		/** Called with the index of every particle that strikes the ground. */
+		this.onGroundHit = null;
 
 		this.position = new Float32Array( count * d );
 		this.velocity = new Float32Array( count * d );
@@ -67,6 +72,14 @@ export class ParticleGas {
 
 				for ( let k = 0; k < d; k ++ ) x[ i * d + k ] = this.min[ k ] + r + rand() * ( this.max[ k ] - this.min[ k ] - 2 * r );
 				if ( count > 4000 || ! this._overlapsAny( i ) ) break; // large gases: overlaps resolve in the first steps
+
+			}
+
+			if ( this.ground !== null ) {
+
+				// lifted out of the ground by squeezing its column of air, so that none is crowded along the surface
+				const floor = this.min[ 1 ] + r, under = this._groundUnder( i ) + r, top = this.max[ 1 ] - r;
+				if ( x[ i * d + 1 ] < under ) x[ i * d + 1 ] = under + ( top - under ) * ( x[ i * d + 1 ] - floor ) / ( under - floor );
 
 			}
 
@@ -162,7 +175,40 @@ export class ParticleGas {
 		}
 
 		this._collide();
+		if ( this.ground !== null ) this._strikeGround();
 		this.wallVelocity.fill( 0 ); // wall motion is per step; moveWall sets it again
+
+	}
+
+	_groundUnder( i ) {
+
+		const o = i * this.dimensions;
+		return this.ground( this.position[ o ], this.dimensions === 3 ? this.position[ o + 2 ] : 0 );
+
+	}
+
+	/** Bounces particles off the slope under them, like a ball off a hard hillside. */
+	_strikeGround() {
+
+		const { count, dimensions: d, position: x, velocity: v, radius: r, ground } = this, e = 1e-3;
+		for ( let i = 0; i < count; i ++ ) {
+
+			const o = i * d, under = this._groundUnder( i );
+			if ( x[ o + 1 ] >= under + r ) continue;
+			const px = x[ o ], pz = d === 3 ? x[ o + 2 ] : 0;
+			let nx = - ( ground( px + e, pz ) - ground( px - e, pz ) ) / ( 2 * e ), nz = d === 3 ? - ( ground( px, pz + e ) - ground( px, pz - e ) ) / ( 2 * e ) : 0;
+			const ny = 1 / Math.hypot( nx, 1, nz );
+			nx *= ny;
+			nz *= ny;
+			const into = v[ o ] * nx + v[ o + 1 ] * ny + ( d === 3 ? v[ o + 2 ] * nz : 0 );
+			x[ o + 1 ] = under + r;
+			if ( into >= 0 ) continue;
+			v[ o ] -= 2 * into * nx;
+			v[ o + 1 ] -= 2 * into * ny;
+			if ( d === 3 ) v[ o + 2 ] -= 2 * into * nz;
+			if ( this.onGroundHit ) this.onGroundHit( i );
+
+		}
 
 	}
 

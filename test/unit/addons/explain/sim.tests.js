@@ -292,6 +292,28 @@ export default QUnit.module( 'Explain', () => {
 
 		} );
 
+		QUnit.test( 'ParticleGas bounces off uneven ground without losing energy', ( assert ) => {
+
+			const ground = ( x, z ) => - 0.5 + 0.15 * Math.sin( 4 * x ) * Math.cos( 3 * z ), random = mulberry32( 3 );
+			const gas = new ParticleGas( { count: 300, radius: 0.02, boundary: [ 'periodic', 'wall', 'periodic' ], random, ground } );
+			let hits = 0;
+			gas.onGroundHit = () => hits ++;
+			const energy = gas.kineticEnergy(), lowest = () => {
+
+				let gap = Infinity;
+				for ( let i = 0; i < 300; i ++ ) gap = Math.min( gap, gas.position[ 3 * i + 1 ] - ground( gas.position[ 3 * i ], gas.position[ 3 * i + 2 ] ) );
+				return gap;
+
+			};
+
+			assert.ok( lowest() >= 0.02 - 1e-6, 'nothing starts inside the ground' );
+			for ( let s = 0; s < 400; s ++ ) gas.step( 0.004 );
+			assert.ok( hits > 50, `${ hits } strikes` );
+			assert.ok( lowest() >= 0.02 - 1e-5, 'nothing is ever left inside it' );
+			close( assert, gas.kineticEnergy(), energy, 1e-3 * energy, 'the bounces are elastic' );
+
+		} );
+
 		QUnit.test( 'BoundaryLayer thickness follows Blasius', ( assert ) => {
 
 			const nu = 0.002;
