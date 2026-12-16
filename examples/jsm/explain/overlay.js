@@ -200,6 +200,20 @@ export function circle( ctx, x, y, r, fill = null, stroke = null, lineWidth = 1.
 
 }
 
+const SOLID = [];
+
+/**
+ * Strokes a straight line, dashed if a pattern is given.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} x0
+ * @param {number} y0
+ * @param {number} x1
+ * @param {number} y1
+ * @param {string} color
+ * @param {number} [width=1.5]
+ * @param {?Array<number>} [dash=null]
+ */
 export function line( ctx, x0, y0, x1, y1, color, width = 1.5, dash = null ) {
 
 	ctx.beginPath();
@@ -207,9 +221,9 @@ export function line( ctx, x0, y0, x1, y1, color, width = 1.5, dash = null ) {
 	ctx.lineTo( x1, y1 );
 	ctx.strokeStyle = color;
 	ctx.lineWidth = width;
-	ctx.setLineDash( dash || [] );
+	ctx.setLineDash( dash || SOLID );
 	ctx.stroke();
-	ctx.setLineDash( [] );
+	ctx.setLineDash( SOLID );
 
 }
 

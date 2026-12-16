@@ -1,5 +1,5 @@
 // Forces and moments: wooden crates pushed about on a sheet of ice, seen from above, and one dropped on the ground.
-import { Figure, Handle, palette, shade, withAlpha, font, labelSize, clamp, lerp, hash, sharpstep, smoothstep, smootherstep } from 'naz.js/explain';
+import { Figure, Handle, palette, withAlpha, labelSize, line, tone, write, reading, forceArrow, turnArrow, massMark, sprite, clamp, lerp, hash, smoothstep, smootherstep } from 'naz.js/explain';
 
 const TAU = Math.PI * 2;
 const SIDE = 1; // m, the side of a crate
@@ -10,13 +10,10 @@ const TOP_SPEED = 10; // m/s, where the dial ends and a crate is held so that th
 const TOP_SPIN = 7; // rad/s, the same limit for turning
 const GRAVITY = 9.8;
 const STEP = 1 / 120;
-const DASH = [ 5, 5 ], FINE_DASH = [ 2, 4 ], SOLID = [];
+const DASH = [ 5, 5 ], FINE_DASH = [ 2, 4 ];
 const PLANKS = [ '#C6A077', '#CCA77F', '#C19B71', '#C9A47B', '#C39E75', '#CDAA83' ];
 
 // --- colours and text ----------------------------------------------------------
-
-/** '#abc' or '#aabbcc' as '#aabbcc', which is the only form the colour helpers read. */
-const hex6 = ( hex ) => hex.length === 4 ? '#' + hex[ 1 ] + hex[ 1 ] + hex[ 2 ] + hex[ 2 ] + hex[ 3 ] + hex[ 3 ] : hex;
 
 let _inks = null;
 
@@ -28,133 +25,16 @@ let _inks = null;
 function inks() {
 
 	if ( _inks ) return _inks;
-	const P = palette(), tone = ( hex ) => ( { fill: hex6( hex ), ink: shade( hex6( hex ), 0.58 ), soft: withAlpha( hex6( hex ), 0.2 ) } );
+	const P = palette();
 	_inks = {
 		red: tone( P.c5 ), blue: tone( P.c3 ), orange: tone( P.c1 ), teal: tone( P.c2 ), yellow: tone( P.c0 ),
-		paper: hex6( P.paper ), halo: withAlpha( hex6( P.paper ), 0.8 ), text: hex6( P.text ), muted: hex6( P.muted ), line: withAlpha( hex6( P.ink ), 0.42 )
+		paper: P.paper, text: P.text, muted: P.muted, line: withAlpha( P.ink, 0.42 )
 	};
 	return _inks;
 
 }
 
-const _fonts = new Map();
-
-/**
- * Writes a label with a thin halo in the paper colour, without creating anything per call.
- *
- * @param {CanvasRenderingContext2D} ctx
- * @param {string} str
- * @param {number} x
- * @param {number} y
- * @param {string} color
- * @param {number} size - px.
- * @param {string} [align='center']
- * @param {number} [alpha=1]
- */
-function write( ctx, str, x, y, color, size, align = 'center', alpha = 1 ) {
-
-	if ( alpha <= 0.004 ) return;
-	let f = _fonts.get( size );
-	if ( f === undefined ) _fonts.set( size, f = font( size, 500 ) );
-	const before = ctx.globalAlpha;
-	ctx.globalAlpha = before * alpha;
-	ctx.font = f;
-	ctx.textAlign = align;
-	ctx.textBaseline = 'middle';
-	ctx.lineJoin = 'round';
-	ctx.lineWidth = 4;
-	ctx.strokeStyle = inks().halo;
-	ctx.strokeText( str, x, y );
-	ctx.fillStyle = color;
-	ctx.fillText( str, x, y );
-	ctx.globalAlpha = before;
-
-}
-
-/**
- * A number with a unit as text that is only rebuilt when the rounded number changes.
- *
- * @param {string} unit - Written after the number, with its own leading space.
- * @param {number} [digits=0] - Decimal places.
- * @param {string} [lead=''] - Written before the number.
- * @return {function(number):string}
- */
-function reading( unit, digits = 0, lead = '' ) {
-
-	const scale = Math.pow( 10, digits );
-	let last = NaN, str = '';
-	return ( value ) => {
-
-		const r = Math.round( value * scale );
-		if ( r !== last ) {
-
-			last = r;
-			str = lead + ( r / scale ).toFixed( digits ) + unit;
-
-		}
-
-		return str;
-
-	};
-
-}
-
-/**
- * A force times a length as text, such as '52 N × 1.22 m', rebuilt only when either rounded number changes.
- *
- * @return {function(number, number):string} Receives newtons and metres.
- */
-function product() {
-
-	let lastF = NaN, lastL = NaN, str = '';
-	return ( newtons, metres ) => {
-
-		const F = Math.round( newtons ), L = Math.round( metres * 100 );
-		if ( F !== lastF || L !== lastL ) {
-
-			lastF = F;
-			lastL = L;
-			str = `${ F } N × ${ ( L / 100 ).toFixed( 2 ) } m`;
-
-		}
-
-		return str;
-
-	};
-
-}
-
 // --- pictures painted once and reused ---------------------------------------
-
-/**
- * A picture that is painted into its own canvas the first time it is needed at a size, and
- * copied from there afterwards, so that gradients, grain and soft shadows cost nothing per frame.
- *
- * @param {function(CanvasRenderingContext2D, number, number, number):void} paint - Receives a context scaled to CSS pixels, the width, the height and the pixel ratio.
- * @return {function(CanvasRenderingContext2D, number, number, number, number, number):void} Draws the picture: context, left, top, width, height, pixel ratio.
- */
-function sprite( paint ) {
-
-	const canvas = document.createElement( 'canvas' ), c = canvas.getContext( '2d' );
-	let cw = 0, ch = 0;
-	return ( ctx, x, y, w, h, ratio ) => {
-
-		const pw = Math.max( 1, Math.round( w * ratio ) ), ph = Math.max( 1, Math.round( h * ratio ) );
-		if ( pw !== cw || ph !== ch ) {
-
-			canvas.width = cw = pw;
-			canvas.height = ch = ph;
-			c.setTransform( pw / w, 0, 0, ph / h, 0, 0 );
-			c.lineCap = c.lineJoin = 'round';
-			paint( c, w, h, pw / w );
-
-		}
-
-		ctx.drawImage( canvas, x, y, w, h );
-
-	};
-
-}
 
 /** Traces a rectangle with rounded corners. */
 function rounded( c, x, y, w, h, r ) {
@@ -612,47 +492,6 @@ function paintWall( c, w, h ) {
 
 }
 
-/**
- * Draws a force as an arrow with a filled body and an inked outline. Short arrows get a
- * smaller head and a thinner shaft, so that a force fading to nothing shrinks away smoothly.
- *
- * @param {CanvasRenderingContext2D} ctx
- * @param {number} x0 - Tail.
- * @param {number} y0
- * @param {number} x1 - Tip.
- * @param {number} y1
- * @param {{fill: string, ink: string}} tone
- * @param {number} u - Size of one design pixel.
- * @param {number} [scale=1] - Makes the whole arrow lighter or heavier.
- */
-function force( ctx, x0, y0, x1, y1, tone, u, scale = 1 ) {
-
-	const dx = x1 - x0, dy = y1 - y0, len = Math.hypot( dx, dy );
-	if ( len < 0.6 ) return;
-	const k = sharpstep( 0, 30 * u * scale, len ), ux = dx / len, uy = dy / len, px = - uy, py = ux;
-	const hw = ( 3 + 8 * k ) * u * scale, sw = ( 1.6 + 2.9 * k ) * u * scale, hl = Math.min( len, ( 5 + 14 * k ) * u * scale );
-	const bx = x1 - ux * hl, by = y1 - uy * hl, before = ctx.globalAlpha;
-	ctx.globalAlpha = before * sharpstep( 0.6, 3, len );
-	ctx.beginPath();
-	ctx.moveTo( x0 + px * sw, y0 + py * sw );
-	ctx.lineTo( bx + px * sw, by + py * sw );
-	ctx.lineTo( bx + px * hw, by + py * hw );
-	ctx.lineTo( x1, y1 );
-	ctx.lineTo( bx - px * hw, by - py * hw );
-	ctx.lineTo( bx - px * sw, by - py * sw );
-	ctx.lineTo( x0 - px * sw, y0 - py * sw );
-	ctx.closePath();
-	ctx.fillStyle = tone.fill;
-	ctx.fill();
-	ctx.lineJoin = 'miter';
-	ctx.lineWidth = 1.25;
-	ctx.strokeStyle = tone.ink;
-	ctx.stroke();
-	ctx.lineJoin = 'round';
-	ctx.globalAlpha = before;
-
-}
-
 /** Draws the grip of a draggable arrow: a white bead ringed in the arrow's colour, with a glow that answers the pointer. */
 function grip( ctx, handle, tone, u ) {
 
@@ -763,7 +602,7 @@ function dialPainter( signed ) {
  */
 function dial( signed = false ) {
 
-	const face = sprite( dialPainter( signed ) ), speed = reading( ' m/s', 1 );
+	const face = sprite( dialPainter( signed ) ), speed = reading( '{0} m/s', 1 );
 	return ( ctx, f, x, y, r, v ) => {
 
 		const I = inks(), d = Math.round( r * 2.7 ), left = Math.round( x - d / 2 ), top = Math.round( y - d / 2 ), cx = left + d / 2, cy = top + d / 2;
@@ -788,100 +627,6 @@ function dial( signed = false ) {
 		write( ctx, speed( Math.abs( v ) ), cx, cy - r - size * 0.9, I.muted, size );
 
 	};
-
-}
-
-/** Draws the mark of a centre of mass: a ringed disc in black and white quarters, which turns with its body. */
-function centreMark( ctx, x, y, r, angle ) {
-
-	ctx.beginPath();
-	ctx.arc( x, y, r, 0, TAU );
-	ctx.fillStyle = '#fff';
-	ctx.fill();
-	ctx.fillStyle = '#16181A';
-	for ( let q = 0; q < 2; q ++ ) {
-
-		ctx.beginPath();
-		ctx.moveTo( x, y );
-		ctx.arc( x, y, r, angle + q * Math.PI, angle + q * Math.PI + Math.PI / 2 );
-		ctx.closePath();
-		ctx.fill();
-
-	}
-
-	ctx.beginPath();
-	ctx.arc( x, y, r, 0, TAU );
-	ctx.lineWidth = 1.5;
-	ctx.strokeStyle = '#16181A';
-	ctx.stroke();
-
-}
-
-/** Strokes a straight line, dashed if a pattern is given. */
-function rule( ctx, x0, y0, x1, y1, color, width, dash = SOLID ) {
-
-	ctx.beginPath();
-	ctx.moveTo( x0, y0 );
-	ctx.lineTo( x1, y1 );
-	ctx.setLineDash( dash );
-	ctx.lineWidth = width;
-	ctx.strokeStyle = color;
-	ctx.stroke();
-	ctx.setLineDash( SOLID );
-
-}
-
-/**
- * Draws a torque as an arrow bent round a centre, starting at the top and sweeping further the larger it is.
- *
- * @param {CanvasRenderingContext2D} ctx
- * @param {number} x
- * @param {number} y
- * @param {number} r
- * @param {number} amount - -1 to 1; positive sweeps clockwise.
- * @param {{fill: string, ink: string}} tone
- * @param {number} u
- */
-function turnArrow( ctx, x, y, r, amount, tone, u ) {
-
-	const mag = Math.abs( amount );
-	if ( mag < 0.004 ) return;
-	const dir = amount > 0 ? 1 : - 1, k = sharpstep( 0, 0.16, mag ), a0 = - Math.PI / 2, a1 = a0 + dir * mag * Math.PI * 1.25;
-	const hl = ( 4 + 12 * k ) * u, hw = ( 3 + 7 * k ) * u, sw = ( 3 + 5 * k ) * u, back = dir * hl / r, before = ctx.globalAlpha;
-	const ex = x + Math.cos( a1 ) * r, ey = y + Math.sin( a1 ) * r, tx = - Math.sin( a1 ) * dir, ty = Math.cos( a1 ) * dir;
-	ctx.globalAlpha = before * sharpstep( 0.004, 0.03, mag );
-	ctx.lineCap = 'butt';
-	for ( let pass = 0; pass < 2; pass ++ ) {
-
-		ctx.beginPath();
-		ctx.arc( x, y, r, a0, a1 - back * 0.7, dir < 0 );
-		ctx.lineWidth = pass === 0 ? sw + 2.5 : sw;
-		ctx.strokeStyle = pass === 0 ? tone.ink : tone.fill;
-		if ( Math.abs( a1 - a0 ) > Math.abs( back ) * 0.7 ) ctx.stroke();
-		ctx.beginPath();
-		ctx.moveTo( ex, ey );
-		ctx.lineTo( ex - tx * hl + Math.cos( a1 ) * hw, ey - ty * hl + Math.sin( a1 ) * hw );
-		ctx.lineTo( ex - tx * hl - Math.cos( a1 ) * hw, ey - ty * hl - Math.sin( a1 ) * hw );
-		ctx.closePath();
-		if ( pass === 0 ) {
-
-			ctx.lineWidth = 2.5;
-			ctx.lineJoin = 'miter';
-			ctx.strokeStyle = tone.ink;
-			ctx.stroke();
-			ctx.lineJoin = 'round';
-
-		} else {
-
-			ctx.fillStyle = tone.fill;
-			ctx.fill();
-
-		}
-
-	}
-
-	ctx.lineCap = 'round';
-	ctx.globalAlpha = before;
 
 }
 
@@ -915,7 +660,7 @@ export const figures = [
 		controls: [ 'slider' ],
 		build( container, forceEl ) {
 
-			const I = inks(), crate = crateKit(), ice = iceLane(), gauge = dial(), newtons = reading( ' N' );
+			const I = inks(), crate = crateKit(), ice = iceLane(), gauge = dial(), newtons = reading( '{0} N' );
 			const body = { x: 0, v: 0 };
 			let slider = null;
 			const handle = pushHandle( 0.2, 1, () => fig.params.force, ( v ) => {
@@ -951,7 +696,7 @@ export const figures = [
 					ice( ctx, f, 0, H, s, body.x );
 					crate( ctx, cx, cy, s, 0, f.pixelRatio );
 					const tip = cx - s / 2, tail = handle.place( f, tip, cy );
-					force( ctx, tail, cy, tip, cy, I.red, u );
+					forceArrow( ctx, tail, cy, tip, cy, I.red, u );
 					grip( ctx, handle, I.red, u );
 					write( ctx, newtons( F * PUSH ), ( tail + tip ) / 2, cy - 24 * u, I.red.fill, labelSize( 16 ), 'center', smoothstep( 0.08, 0.22, F ) );
 					gauge( ctx, f, W * 0.84, cy - W * 0.026, W * 0.052, body.v );
@@ -971,7 +716,7 @@ export const figures = [
 		controls: [ 'slider' ],
 		build( container, forceEl ) {
 
-			const I = inks(), big = crateKit(), small = crateKit(), iceA = iceLane(), iceB = iceLane(), gaugeA = dial(), gaugeB = dial(), newtons = reading( ' N' );
+			const I = inks(), big = crateKit(), small = crateKit(), iceA = iceLane(), iceB = iceLane(), gaugeA = dial(), gaugeB = dial(), newtons = reading( '{0} N' );
 			const a = { x: 0, v: 0 }, b = { x: 0, v: 0 };
 			let slider = null;
 			const set = ( v ) => {
@@ -1016,7 +761,7 @@ export const figures = [
 						( lane === 0 ? iceA : iceB )( ctx, f, lane * half, half, s, body.x );
 						( lane === 0 ? big : small )( ctx, cx, cy, side, 0, f.pixelRatio );
 						const tip = cx - side / 2, tail = handle.place( f, tip, cy );
-						force( ctx, tail, cy, tip, cy, I.red, u );
+						forceArrow( ctx, tail, cy, tip, cy, I.red, u );
 						grip( ctx, handle, I.red, u );
 						write( ctx, newtons( F * PUSH ), ( tail + tip ) / 2, cy - 24 * u, I.red.fill, size, 'center', smoothstep( 0.08, 0.22, F ) );
 						write( ctx, lane === 0 ? '50 kg' : '25 kg', cx + side / 2 + 12 * u, cy, I.muted, size, 'left' );
@@ -1024,7 +769,7 @@ export const figures = [
 
 					}
 
-					rule( ctx, W * 0.06, half, W * 0.94, half, I.line, 1, DASH );
+					line( ctx, W * 0.06, half, W * 0.94, half, I.line, 1, DASH );
 
 				}
 			} );
@@ -1042,7 +787,7 @@ export const figures = [
 		controls: [ 'slider' ],
 		build( container, balanceEl ) {
 
-			const I = inks(), crate = crateKit(), ice = iceLane(), gauge = dial( true ), redN = reading( ' N' ), blueN = reading( ' N' ), netN = reading( ' N', 0, 'net ' );
+			const I = inks(), crate = crateKit(), ice = iceLane(), gauge = dial( true ), redN = reading( '{0} N' ), blueN = reading( '{0} N' ), netN = reading( 'net {0} N' );
 			const body = { x: 0, v: 0 }, spring = { held: false, from: 0.5, since: 1, expected: 0.5 };
 			let slider = null;
 			const handleRed = pushHandle( 0.2, 1, () => fig.params.balance, ( v ) => slider.set( v ) );
@@ -1097,14 +842,14 @@ export const figures = [
 					ice( ctx, f, 0, H, s, body.x );
 					crate( ctx, cx, cy, s, 0, f.pixelRatio );
 					const tipR = cx - s / 2, tailR = handleRed.place( f, tipR, cy ), tipB = cx + s / 2, tailB = handleBlue.place( f, tipB, cy );
-					force( ctx, tailR, cy, tipR, cy, I.red, u );
-					force( ctx, tailB, cy, tipB, cy, I.blue, u );
+					forceArrow( ctx, tailR, cy, tipR, cy, I.red, u );
+					forceArrow( ctx, tailB, cy, tipB, cy, I.blue, u );
 					grip( ctx, handleRed, I.red, u );
 					grip( ctx, handleBlue, I.blue, u );
 					write( ctx, redN( b * PUSH ), ( tailR + tipR ) / 2, cy + 25 * u, I.red.fill, size, 'center', smoothstep( 0.08, 0.22, b ) );
 					write( ctx, blueN( ( 1 - b ) * PUSH ), ( tailB + tipB ) / 2, cy + 25 * u, I.blue.fill, size, 'center', smoothstep( 0.08, 0.22, 1 - b ) );
 					const net = b * 2 - 1, ny = cy - s / 2 - 17 * u, shown = smoothstep( 0.02, 0.1, Math.abs( net ) );
-					force( ctx, cx - net * W * 0.1, ny, cx + net * W * 0.1, ny, I.yellow, u, 0.8 );
+					forceArrow( ctx, cx - net * W * 0.1, ny, cx + net * W * 0.1, ny, I.yellow, 0.8 * u );
 					write( ctx, netN( Math.abs( net ) * PUSH ), cx + ( net > 0 ? - 1 : 1 ) * ( Math.abs( net ) * W * 0.1 + 8 * u ), ny, I.yellow.ink, size, net > 0 ? 'right' : 'left', shown );
 					gauge( ctx, f, W * 0.84, cy - W * 0.026, W * 0.052, body.v );
 
@@ -1124,7 +869,7 @@ export const figures = [
 		controls: [ 'slider' ],
 		build( container, forceEl ) {
 
-			const I = inks(), crate = crateKit(), ice = iceLane(), wall = sprite( paintWall ), redN = reading( ' N' );
+			const I = inks(), crate = crateKit(), ice = iceLane(), wall = sprite( paintWall ), redN = reading( '{0} N' );
 			let slider = null;
 			const handle = pushHandle( 0.2, 1, () => fig.params.force, ( v ) => {
 
@@ -1143,8 +888,8 @@ export const figures = [
 					wall( ctx, cx + s / 2, 0, Math.round( W * 0.075 ), H, f.pixelRatio );
 					crate( ctx, cx, cy, s, 0, f.pixelRatio );
 					const tip = cx - s / 2, tail = handle.place( f, tip, cy ), face = cx + s / 2, shown = smoothstep( 0.08, 0.22, F );
-					force( ctx, tail, cy, tip, cy, I.red, u );
-					force( ctx, face + F * W * 0.2, cy, face, cy, I.blue, u );
+					forceArrow( ctx, tail, cy, tip, cy, I.red, u );
+					forceArrow( ctx, face + F * W * 0.2, cy, face, cy, I.blue, u );
 					grip( ctx, handle, I.red, u );
 					write( ctx, redN( F * PUSH ), ( tail + tip ) / 2, cy - 24 * u, I.red.fill, size, 'center', shown );
 					write( ctx, redN( F * PUSH ), face + F * W * 0.1, cy - 24 * u, I.blue.fill, size, 'center', shown );
@@ -1183,9 +928,9 @@ export const figures = [
 					wall( ctx, cx + s / 2, 0, Math.round( W * 0.075 ), H, f.pixelRatio );
 					crate( ctx, cx, cy, s, 0, f.pixelRatio );
 					const tip = cx - s / 2, tail = handle.place( f, tip, cy ), face = cx + s / 2, row = s * 0.27, shown = smoothstep( 0.2, 0.4, F );
-					force( ctx, tail, cy, tip, cy, I.red, u );
-					force( ctx, face - F * W * 0.13, cy - row, face, cy - row, I.orange, u );
-					force( ctx, face + F * W * 0.13, cy + row, face, cy + row, I.blue, u );
+					forceArrow( ctx, tail, cy, tip, cy, I.red, u );
+					forceArrow( ctx, face - F * W * 0.13, cy - row, face, cy - row, I.orange, u );
+					forceArrow( ctx, face + F * W * 0.13, cy + row, face, cy + row, I.blue, u );
 					grip( ctx, handle, I.red, u );
 					write( ctx, 'on the wall', face + 12 * u + W * 0.075, cy - row, I.orange.fill, size, 'left', shown );
 					write( ctx, 'on the crate', face + F * W * 0.13 + 10 * u, cy + row, I.blue.fill, size, 'left', shown );
@@ -1225,13 +970,13 @@ export const figures = [
 					wall( ctx, wx, 0, ww, H, f.pixelRatio );
 					crate( ctx, cx, cy, s, 0, f.pixelRatio );
 					// the faces that touch, joined to show they belong together
-					rule( ctx, cx + s / 2 + 4, cy - s * 0.36, wx - 4, cy - s * 0.36, I.line, 1, FINE_DASH );
-					rule( ctx, cx + s / 2 + 4, cy + s * 0.36, wx - 4, cy + s * 0.36, I.line, 1, FINE_DASH );
+					line( ctx, cx + s / 2 + 4, cy - s * 0.36, wx - 4, cy - s * 0.36, I.line, 1, FINE_DASH );
+					line( ctx, cx + s / 2 + 4, cy + s * 0.36, wx - 4, cy + s * 0.36, I.line, 1, FINE_DASH );
 					const tip = cx - s / 2, tail = handle.place( f, tip, cy ), face = cx + s / 2;
-					force( ctx, tail, cy, tip, cy, I.red, u );
-					force( ctx, face + len, cy, face, cy, I.blue, u );
-					force( ctx, wx - len, cy, wx, cy, I.orange, u );
-					force( ctx, wx + ww + len, cy, wx + ww, cy, I.teal, u );
+					forceArrow( ctx, tail, cy, tip, cy, I.red, u );
+					forceArrow( ctx, face + len, cy, face, cy, I.blue, u );
+					forceArrow( ctx, wx - len, cy, wx, cy, I.orange, u );
+					forceArrow( ctx, wx + ww + len, cy, wx + ww, cy, I.teal, u );
 					grip( ctx, handle, I.red, u );
 					write( ctx, 'push', tip - len / 2, ly, I.red.fill, size, 'center', shown );
 					write( ctx, 'wall', face + len / 2, ly, I.blue.fill, size, 'center', shown );
@@ -1299,8 +1044,8 @@ export const figures = [
 					wall( ctx, face, 0, Math.round( W * 0.075 ), H, f.pixelRatio );
 					crate( ctx, cx, cy, s, 0, f.pixelRatio );
 					const tip = cx - s / 2, tail = handle.place( f, tip, cy );
-					force( ctx, tail, cy, tip, cy, I.red, u );
-					force( ctx, face + body.n * W * 0.15, cy, face, cy, I.blue, u );
+					forceArrow( ctx, tail, cy, tip, cy, I.red, u );
+					forceArrow( ctx, face + body.n * W * 0.15, cy, face, cy, I.blue, u );
 					grip( ctx, handle, I.red, u );
 
 					// the lens: a small ring where the bodies touch, joined to the large one by the two lines that touch both
@@ -1308,7 +1053,7 @@ export const figures = [
 					for ( let side = - 1; side <= 1; side += 2 ) {
 
 						const a = base + side * open;
-						rule( ctx, face + Math.cos( a ) * r0, zy + Math.sin( a ) * r0, ix + Math.cos( a ) * R, iy + Math.sin( a ) * R, I.line, 1, FINE_DASH );
+						line( ctx, face + Math.cos( a ) * r0, zy + Math.sin( a ) * r0, ix + Math.cos( a ) * R, iy + Math.sin( a ) * R, I.line, 1, FINE_DASH );
 
 					}
 
@@ -1379,7 +1124,7 @@ export const figures = [
 
 					}
 
-					rule( ctx, edge, iy - R, edge, iy + R, '#6A4729', 2 );
+					line( ctx, edge, iy - R, edge, iy + R, '#6A4729', 2 );
 					ctx.restore();
 					ctx.beginPath();
 					ctx.arc( ix, iy, R, 0, TAU );
@@ -1387,8 +1132,8 @@ export const figures = [
 					ctx.strokeStyle = '#4A4F54';
 					ctx.stroke();
 					// the two forces again, on the magnified edge
-					force( ctx, edge - R * 0.12 - F * R * 0.5, iy - R * 0.3, edge - R * 0.12, iy - R * 0.3, I.red, u, 0.8 );
-					force( ctx, edge + R * 0.12 + body.n * R * 0.5, iy + R * 0.3, edge + R * 0.12, iy + R * 0.3, I.blue, u, 0.8 );
+					forceArrow( ctx, edge - R * 0.12 - F * R * 0.5, iy - R * 0.3, edge - R * 0.12, iy - R * 0.3, I.red, 0.8 * u );
+					forceArrow( ctx, edge + R * 0.12 + body.n * R * 0.5, iy + R * 0.3, edge + R * 0.12, iy + R * 0.3, I.blue, 0.8 * u );
 
 				}
 			} );
@@ -1405,7 +1150,7 @@ export const figures = [
 		controls: [ 'slider' ],
 		build( container, forceEl ) {
 
-			const I = inks(), crate = crateKit(), ice = iceLane(), redN = reading( ' N' ), blueN = reading( ' N' ), tealN = reading( ' N' );
+			const I = inks(), crate = crateKit(), ice = iceLane(), redN = reading( '{0} N' ), blueN = reading( '{0} N' ), tealN = reading( '{0} N' );
 			const REACH = 0.1, SUM = 0.2; // length of a full push beside the crate and in the sum, as fractions of the width
 			const corner = sprite( ( c, w, h ) => {
 
@@ -1454,9 +1199,9 @@ export const figures = [
 
 					// the push points at the centre, so that it turns nothing, and each wall answers one part of it
 					const edge = s / 2 / Math.max( c, sn ), tx = cx - c * edge, ty = cy - sn * edge, len = F * REACH * W;
-					force( ctx, tx - c * len, ty - sn * len, tx, ty, I.red, u );
-					force( ctx, cx + s / 2 + len * c, cy, cx + s / 2, cy, I.blue, u );
-					force( ctx, cx, cy + s / 2 + len * sn, cx, cy + s / 2, I.teal, u );
+					forceArrow( ctx, tx - c * len, ty - sn * len, tx, ty, I.red, u );
+					forceArrow( ctx, cx + s / 2 + len * c, cy, cx + s / 2, cy, I.blue, u );
+					forceArrow( ctx, cx, cy + s / 2 + len * sn, cx, cy + s / 2, I.teal, u );
 					handle.cx = cx;
 					handle.cy = cy;
 					handle.side = s;
@@ -1466,11 +1211,11 @@ export const figures = [
 					grip( ctx, handle, I.red, u );
 
 					// the same three arrows, each starting where the last one ends
-					rule( ctx, W * 0.6, H * 0.08, W * 0.6, H * 0.92, I.line, 1, DASH );
+					line( ctx, W * 0.6, H * 0.08, W * 0.6, H * 0.92, I.line, 1, DASH );
 					const k = F * SUM * W, ax = W * 0.8 - c * k / 2, ay = H * 0.5 - sn * k / 2, bx = ax + c * k, by = ay + sn * k, shown = smoothstep( 0.25, 0.5, F );
-					force( ctx, bx, by, ax, by, I.blue, u );
-					force( ctx, ax, by, ax, ay, I.teal, u );
-					force( ctx, ax, ay, bx, by, I.red, u );
+					forceArrow( ctx, bx, by, ax, by, I.blue, u );
+					forceArrow( ctx, ax, by, ax, ay, I.teal, u );
+					forceArrow( ctx, ax, ay, bx, by, I.red, u );
 					ctx.beginPath();
 					ctx.arc( ax, ay, 3.2, 0, TAU );
 					ctx.fillStyle = '#fff';
@@ -1518,12 +1263,12 @@ export const figures = [
 					crate( ctx, cx, cy, s, 0, f.pixelRatio );
 					crate( ctx, cx + s, cy, s, 0, f.pixelRatio );
 					const tip = cx - s / 2, tail = handle.place( f, tip, cy );
-					force( ctx, tail, cy, tip, cy, I.red, u );
+					forceArrow( ctx, tail, cy, tip, cy, I.red, u );
 					for ( let i = 0; i < 2; i ++ ) {
 
 						const face = cx + s / 2 + i * s;
-						force( ctx, face - len, cy - row, face, cy - row, I.orange, u );
-						force( ctx, face + len, cy + row, face, cy + row, I.blue, u );
+						forceArrow( ctx, face - len, cy - row, face, cy - row, I.orange, u );
+						forceArrow( ctx, face + len, cy + row, face, cy + row, I.blue, u );
 
 					}
 
@@ -1544,7 +1289,7 @@ export const figures = [
 		controls: [ 'slider' ],
 		build( container, forceEl ) {
 
-			const I = inks(), crate = crateKit(), ice = iceLane(), gauge = dial(), redN = reading( ' N' ), innerN = reading( ' N' );
+			const I = inks(), crate = crateKit(), ice = iceLane(), gauge = dial(), redN = reading( '{0} N' ), innerN = reading( '{0} N' );
 			const body = { x: 0, v: 0 };
 			let slider = null;
 			const handle = pushHandle( 0.2, 1, () => fig.params.force, ( v ) => {
@@ -1582,10 +1327,10 @@ export const figures = [
 					crate( ctx, cx, cy, s, 0, f.pixelRatio );
 					crate( ctx, cx + s, cy, s, 0, f.pixelRatio );
 					const tip = cx - s / 2, tail = handle.place( f, tip, cy );
-					force( ctx, tail, cy, tip, cy, I.red, u );
+					forceArrow( ctx, tail, cy, tip, cy, I.red, u );
 					// each crate needs half of the push to keep up with the other, and that half is what passes between them
-					force( ctx, face - half, cy - row, face, cy - row, I.orange, u );
-					force( ctx, face + half, cy + row, face, cy + row, I.blue, u );
+					forceArrow( ctx, face - half, cy - row, face, cy - row, I.orange, u );
+					forceArrow( ctx, face + half, cy + row, face, cy + row, I.blue, u );
 					grip( ctx, handle, I.red, u );
 					write( ctx, redN( F * PUSH ), ( tail + tip ) / 2, cy - 24 * u, I.red.fill, size, 'center', shown );
 					write( ctx, innerN( F * PUSH / 2 ), face, cy - s / 2 - 15 * u, I.orange.fill, size, 'center', shown );
@@ -1607,7 +1352,7 @@ export const figures = [
 		controls: [ 'slider' ],
 		build( container, forceEl ) {
 
-			const I = inks(), crate = crateKit(), ice = iceLane(), gauge = dial(), redN = reading( ' N' ), armM = reading( ' cm', 0, 'r = ' );
+			const I = inks(), crate = crateKit(), ice = iceLane(), gauge = dial(), redN = reading( '{0} N' ), armM = reading( 'r = {0} cm' );
 			const REACH = 0.18, body = { x: 0, v: 0, a: 0, w: 0 };
 			let slider = null;
 			const handle = new Handle( { x: 0, y: 0, limit( p, f ) {
@@ -1652,11 +1397,11 @@ export const figures = [
 					const y = cy + d * s, tip = cx + s * enter( d, body.a ), tail = tip - F * REACH * W;
 					ice( ctx, f, 0, H, s, body.x );
 					crate( ctx, cx, cy, s, body.a, f.pixelRatio );
-					rule( ctx, W * 0.05, y, W * 0.72, y, I.line, 1.2, DASH );
-					rule( ctx, cx, cy, cx, y, I.yellow.ink, 4.4 * u );
-					rule( ctx, cx, cy, cx, y, I.yellow.fill, 2.6 * u );
-					centreMark( ctx, cx, cy, 7 * Math.max( 0.8, u ), body.a );
-					force( ctx, tail, y, tip, y, I.red, u );
+					line( ctx, W * 0.05, y, W * 0.72, y, I.line, 1.2, DASH );
+					line( ctx, cx, cy, cx, y, I.yellow.ink, 4.4 * u );
+					line( ctx, cx, cy, cx, y, I.yellow.fill, 2.6 * u );
+					massMark( ctx, cx, cy, 7 * Math.max( 0.8, u ), undefined, body.a );
+					forceArrow( ctx, tail, y, tip, y, I.red, u );
 					handle.cx = cx;
 					handle.cy = cy;
 					handle.side = s;
@@ -1683,9 +1428,9 @@ export const figures = [
 		controls: [ 'slider' ],
 		build( container, forceEl ) {
 
-			const I = inks(), crate = crateKit(), ice = iceLane(), redN = reading( ' N' );
+			const I = inks(), crate = crateKit(), ice = iceLane(), redN = reading( '{0} N' );
 			const ARMS = [ 0, - 0.22, - 0.45 ], NAMES = [ 'r = 0 cm', 'r = 22 cm', 'r = 45 cm' ], REACH = 0.18;
-			const torques = ARMS.map( () => reading( ' N m', 0, 'F × r = ' ) ), angle = [ 0, 0, 0 ], spin = [ 0, 0, 0 ], body = { x: 0, v: 0 };
+			const torques = ARMS.map( () => reading( 'F × r = {0} N m' ) ), angle = [ 0, 0, 0 ], spin = [ 0, 0, 0 ], body = { x: 0, v: 0 };
 			let slider = null;
 			const set = ( v ) => {
 
@@ -1733,12 +1478,12 @@ export const figures = [
 
 						const cy = lane * ( i + 0.5 ), d = ARMS[ i ], y = cy + d * s, tip = cx + s * enter( d, angle[ i ] );
 						crate( ctx, cx, cy, s, angle[ i ], f.pixelRatio );
-						rule( ctx, W * 0.05, y, W * 0.58, y, I.line, 1.2, DASH );
-						rule( ctx, cx, cy, cx, y, I.yellow.ink, 4.4 * u );
-						rule( ctx, cx, cy, cx, y, I.yellow.fill, 2.6 * u );
-						centreMark( ctx, cx, cy, 6.4 * Math.max( 0.8, u ), angle[ i ] );
+						line( ctx, W * 0.05, y, W * 0.58, y, I.line, 1.2, DASH );
+						line( ctx, cx, cy, cx, y, I.yellow.ink, 4.4 * u );
+						line( ctx, cx, cy, cx, y, I.yellow.fill, 2.6 * u );
+						massMark( ctx, cx, cy, 6.4 * Math.max( 0.8, u ), undefined, angle[ i ] );
 						const tail = handles[ i ].place( f, tip, y );
-						force( ctx, tail, y, tip, y, I.red, u );
+						forceArrow( ctx, tail, y, tip, y, I.red, u );
 						grip( ctx, handles[ i ], I.red, u );
 						if ( i === 0 ) write( ctx, redN( F * PUSH ), ( tail + tip ) / 2, y - 22 * u, I.red.fill, size, 'center', smoothstep( 0.08, 0.22, F ) );
 						write( ctx, NAMES[ i ], W * 0.62, cy - size * 0.7, I.yellow.ink, size, 'left' );
@@ -1761,7 +1506,7 @@ export const figures = [
 		controls: [ 'slider' ],
 		build( container, offsetEl ) {
 
-			const I = inks(), crate = crateKit(), ice = iceLane(), torqueN = reading( ' N m', 0, 'torque ' );
+			const I = inks(), crate = crateKit(), ice = iceLane(), torqueN = reading( 'torque {0} N m' );
 			const F = 0.6, REACH = 0.2, body = { a: 0, w: 0 }; // each push, as a fraction of a full one
 			let slider = null;
 			const offsetOf = ( t ) => ( t - 0.5 ) * 0.9; // from the slider to the height of the red line above the centre, in sides
@@ -1803,12 +1548,12 @@ export const figures = [
 					const yr = cy - e * s, yb = cy + e * s, tipR = cx + s * enter( - e, body.a ), tipB = cx - s * enter( - e, body.a ), len = F * REACH * W;
 					ice( ctx, f, 0, H, s, 0 );
 					crate( ctx, cx, cy, s, body.a, f.pixelRatio );
-					rule( ctx, W * 0.06, yr, W * 0.94, yr, I.line, 1.2, DASH );
-					rule( ctx, W * 0.06, yb, W * 0.94, yb, I.line, 1.2, DASH );
-					centreMark( ctx, cx, cy, 7 * Math.max( 0.8, u ), body.a );
-					turnArrow( ctx, cx, cy, s * 0.26, e / 0.45 * 0.8, I.yellow, u );
-					force( ctx, tipR - len, yr, tipR, yr, I.red, u );
-					force( ctx, tipB + len, yb, tipB, yb, I.blue, u );
+					line( ctx, W * 0.06, yr, W * 0.94, yr, I.line, 1.2, DASH );
+					line( ctx, W * 0.06, yb, W * 0.94, yb, I.line, 1.2, DASH );
+					massMark( ctx, cx, cy, 7 * Math.max( 0.8, u ), undefined, body.a );
+					turnArrow( ctx, cx, cy, s * 0.26, - Math.PI / 2, e / 0.45 * Math.PI, I.yellow, 1.2 * u );
+					forceArrow( ctx, tipR - len, yr, tipR, yr, I.red, u );
+					forceArrow( ctx, tipB + len, yb, tipB, yb, I.blue, u );
 					handleRed.cy = cy;
 					handleRed.side = s;
 					handleRed.span = handleBlue.span = W;
@@ -1838,7 +1583,7 @@ export const figures = [
 
 			const I = inks(), ice = iceLane(), plank = sprite( paintPlank ), shadow = sprite( shadowPainter( 0.3, 0.3 ) );
 			const LENGTH = 4, INSET = 0.25, SPAN = LENGTH - 2 * INSET, LOAD = 0.8, REACH = 0.1; // metres of plank, of its ends beyond the end pushes and between those, the middle push as a fraction of a full one, and the length of a full push
-			const redN = reading( ' N' ), blueN = reading( ' N' ), tealN = reading( ' N' ), aM = reading( ' m', 2 ), bM = reading( ' m', 2 ), redM = product(), blueM = product();
+			const redN = reading( '{0} N' ), blueN = reading( '{0} N' ), tealN = reading( '{0} N' ), aM = reading( '{0} m', 2 ), bM = reading( '{0} m', 2 ), redM = reading( '{0} N × {1} m', 0, 2 ), blueM = reading( '{0} N × {1} m', 0, 2 );
 			let slider = null;
 			const whereOf = ( t ) => lerp( 0.2, 0.8, t ); // from the slider to the place of the middle push along the span
 			const handle = new Handle( { x: 0, y: 0, limit( p, f ) {
@@ -1868,17 +1613,17 @@ export const figures = [
 					for ( let i = 0; i < 2; i ++ ) {
 
 						const x0 = i === 0 ? xa : xp, x1 = i === 0 ? xp : xb, tone = i === 0 ? I.red : I.blue;
-						rule( ctx, x0 + 3, dy, x1 - 3, dy, tone.fill, 1.6 );
-						rule( ctx, x0 + 3, dy - 4, x0 + 3, dy + 4, tone.fill, 1.6 );
-						rule( ctx, x1 - 3, dy - 4, x1 - 3, dy + 4, tone.fill, 1.6 );
+						line( ctx, x0 + 3, dy, x1 - 3, dy, tone.fill, 1.6 );
+						line( ctx, x0 + 3, dy - 4, x0 + 3, dy + 4, tone.fill, 1.6 );
+						line( ctx, x1 - 3, dy - 4, x1 - 3, dy + 4, tone.fill, 1.6 );
 						write( ctx, ( i === 0 ? aM : bM )( i === 0 ? a : b ), i === 0 ? xa + 10 * u : xb - 10 * u, dy - small * 0.85, tone.ink, small, i === 0 ? 'left' : 'right' );
 
 					}
 
-					force( ctx, xa, top - red / PUSH * REACH * W * 1.1, xa, top, I.red, u );
-					force( ctx, xb, top - blue / PUSH * REACH * W * 1.1, xb, top, I.blue, u );
+					forceArrow( ctx, xa, top - red / PUSH * REACH * W * 1.1, xa, top, I.red, u );
+					forceArrow( ctx, xb, top - blue / PUSH * REACH * W * 1.1, xb, top, I.blue, u );
 					const tail = top + ph + LOAD * REACH * W * 1.1;
-					force( ctx, xp, tail, xp, top + ph, I.teal, u );
+					forceArrow( ctx, xp, tail, xp, top + ph, I.teal, u );
 					handle.left = xa;
 					handle.reach = span;
 					handle.span = W;
@@ -1908,7 +1653,7 @@ export const figures = [
 		controls: [],
 		build( container ) {
 
-			const I = inks(), crate = sprite( paintCrate ), redN = reading( ' N' ), blueN = reading( ' N' );
+			const I = inks(), crate = sprite( paintCrate ), redN = reading( '{0} N' ), blueN = reading( '{0} N' );
 			const WEIGHT = MASS * GRAVITY, DROP = 0.5; // N, and the height the crate falls from, m
 			const STIFF = WEIGHT / 0.002, SOFT = 0.12 * 2 * Math.sqrt( STIFF * MASS ), FIRM = 1.1 * 2 * Math.sqrt( STIFF * MASS ); // the ground as a spring that sinks 2 mm under the crate, damped lightly while it is being squeezed and heavily as it lets go, which takes the bounce out
 			const body = { y: DROP, v: 0, n: 0 };
@@ -1966,7 +1711,7 @@ export const figures = [
 					const W = f.width, H = f.height, u = W / 700, s = Math.round( W * 0.15 ), gy = Math.round( H * 0.7 ), size = labelSize( 16 );
 					const rise = body.y * s / SIDE, push = shown( body.n / WEIGHT ), unit = W * 0.07, near = 1 - smoothstep( 0, DROP, body.y );
 					ground( ctx, 0, gy, W, H - gy, f.pixelRatio );
-					rule( ctx, W * 0.5, H * 0.04, W * 0.5, H * 0.96, I.line, 1, DASH );
+					line( ctx, W * 0.5, H * 0.04, W * 0.5, H * 0.96, I.line, 1, DASH );
 					for ( let side = 0; side < 2; side ++ ) {
 
 						const cx = Math.round( W * ( side === 0 ? 0.25 : 0.75 ) - s / 2 ) + s / 2, bottom = gy - rise, cy = bottom - s / 2;
@@ -1984,24 +1729,24 @@ export const figures = [
 							for ( let i = 0; i < 6; i ++ ) for ( let j = 0; j < 6; j ++ ) {
 
 								const x = cx + ( i - 2.5 ) * s / 6.4, y = cy + ( j - 2.5 ) * s / 6.4;
-								force( ctx, x, y - s * 0.055, x, y + s * 0.055, I.red, u, 0.42 );
+								forceArrow( ctx, x, y - s * 0.055, x, y + s * 0.055, I.red, 0.42 * u );
 
 							}
 
 							for ( let i = 0; i < 8; i ++ ) {
 
 								const x = cx + ( i - 3.5 ) * s / 8.2;
-								force( ctx, x, bottom + 2 + push * unit * 0.42, x, bottom + 2, I.blue, u, 0.5 );
+								forceArrow( ctx, x, bottom + 2 + push * unit * 0.42, x, bottom + 2, I.blue, 0.5 * u );
 
 							}
 
-							centreMark( ctx, cx, cy, 7 * Math.max( 0.8, u ), 0 );
+							massMark( ctx, cx, cy, 7 * Math.max( 0.8, u ) );
 
 						} else {
 
-							force( ctx, cx, bottom + 2 + push * unit, cx, bottom + 2, I.blue, u );
-							force( ctx, cx, cy, cx, cy + unit, I.red, u );
-							centreMark( ctx, cx, cy, 7 * Math.max( 0.8, u ), 0 );
+							forceArrow( ctx, cx, bottom + 2 + push * unit, cx, bottom + 2, I.blue, u );
+							forceArrow( ctx, cx, cy, cx, cy + unit, I.red, u );
+							massMark( ctx, cx, cy, 7 * Math.max( 0.8, u ) );
 							write( ctx, redN( WEIGHT ), cx + s / 2 + 12 * u, cy + unit * 0.5, I.red.fill, size, 'left' );
 							write( ctx, blueN( body.n ), cx - 14 * u, gy + 24 * u, I.blue.fill, size, 'right', smoothstep( 0, 0.3, body.n / WEIGHT ) );
 

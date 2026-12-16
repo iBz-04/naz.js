@@ -197,9 +197,9 @@ export function forceArrow( ctx, x0, y0, x1, y1, t, size = 1 ) {
 	const length = Math.hypot( x1 - x0, y1 - y0 );
 	if ( length < 0.6 || size <= 0 ) return;
 	const k = sharpstep( 0, 26 * size, length ), before = ctx.globalAlpha;
-	_head.width = ( 2.6 + 4.6 * k ) * size;
-	_head.headWidth = ( 5.5 + 12 * k ) * size;
-	_head.headLength = ( 4.5 + 10.5 * k ) * size;
+	_head.width = ( 2.8 + 4.8 * k ) * size;
+	_head.headWidth = ( 5.6 + 13 * k ) * size;
+	_head.headLength = ( 4.8 + 11.2 * k ) * size;
 	ctx.globalAlpha = before * sharpstep( 0.6, 3, length );
 	arrowPath( ctx, x0, y0, x1, y1, _head );
 	ctx.fillStyle = t.fill;
