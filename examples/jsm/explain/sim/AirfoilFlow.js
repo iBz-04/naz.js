@@ -1211,35 +1211,81 @@ export class AirfoilFlow {
 
 	}
 
-	/** Grid-space velocity (ds/dt, dθ/dt) at grid coordinate (s, θ), bilinearly interpolated. */
+	/** Adds the grid-space velocity at node (j, i), weighted by `w`, to `out`. */
+	_nodeVelocity( j, i, w, out ) {
+
+		const ns = this.ns, nt = this.nt, psi = this.psi, ii = ( ( i % nt ) + nt ) % nt, k = j * nt + ii;
+		const jp = Math.min( j + 1, ns - 1 ), jm = Math.max( j - 1, 0 );
+		const ps = ( psi[ jp * nt + ii ] - psi[ jm * nt + ii ] ) / ( this.s[ jp ] - this.s[ jm ] );
+		const pt = ( psi[ j * nt + ( ii + 1 ) % nt ] - psi[ j * nt + ( ii - 1 + nt ) % nt ] ) / ( 2 * this.dth );
+		out[ 0 ] += w * pt / this.h2[ k ];
+		out[ 1 ] -= w * ps / this.h2[ k ];
+
+	}
+
+	/**
+	 * Velocity in grid coordinates at a point given in them, interpolated between the nodes.
+	 *
+	 * @param {number} s - Outward coordinate.
+	 * @param {number} t - Angle round the wing, radians.
+	 * @param {Array<number>} [out] - Receives the result; give one to create nothing per call.
+	 * @return {Array<number>} [ ds/dt, dθ/dt ].
+	 */
 	gridVelocity( s, t, out = [ 0, 0 ] ) {
 
-		const ns = this.ns, nt = this.nt, psi = this.psi;
-		const fj = Math.min( Math.max( this._line( s ), 0 ), ns - 1.0001 ), fi = t / this.dth;
+		const fj = Math.min( Math.max( this._line( s ), 0 ), this.ns - 1.0001 ), fi = t / this.dth;
 		const j = Math.floor( fj ), i = Math.floor( fi ), a = fj - j, b = fi - i;
-		const val = ( jj, ii ) => {
-
-			ii = ( ( ii % nt ) + nt ) % nt;
-			const k = jj * nt + ii;
-			const jp = Math.min( jj + 1, ns - 1 ), jm = Math.max( jj - 1, 0 );
-			const ps = ( psi[ jp * nt + ii ] - psi[ jm * nt + ii ] ) / ( this.s[ jp ] - this.s[ jm ] );
-			const pt = ( psi[ jj * nt + ( ii + 1 ) % nt ] - psi[ jj * nt + ( ii - 1 + nt ) % nt ] ) / ( 2 * this.dth );
-			return [ pt / this.h2[ k ], - ps / this.h2[ k ] ];
-
-		};
-
-		const v00 = val( j, i ), v10 = val( j + 1, i ), v01 = val( j, i + 1 ), v11 = val( j + 1, i + 1 );
-		out[ 0 ] = ( v00[ 0 ] * ( 1 - a ) + v10[ 0 ] * a ) * ( 1 - b ) + ( v01[ 0 ] * ( 1 - a ) + v11[ 0 ] * a ) * b;
-		out[ 1 ] = ( v00[ 1 ] * ( 1 - a ) + v10[ 1 ] * a ) * ( 1 - b ) + ( v01[ 1 ] * ( 1 - a ) + v11[ 1 ] * a ) * b;
+		out[ 0 ] = out[ 1 ] = 0;
+		this._nodeVelocity( j, i, ( 1 - a ) * ( 1 - b ), out );
+		this._nodeVelocity( j + 1, i, a * ( 1 - b ), out );
+		this._nodeVelocity( j, i + 1, ( 1 - a ) * b, out );
+		this._nodeVelocity( j + 1, i + 1, a * b, out );
 		return out;
 
 	}
 
-	/** Physical position of grid coordinate (s, θ). */
-	position( s, t ) {
+	/**
+	 * Physical position of a point given in grid coordinates.
+	 *
+	 * @param {number} s
+	 * @param {number} t
+	 * @param {{x: number, y: number}} [out] - Receives the result.
+	 * @return {{x: number, y: number}}
+	 */
+	position( s, t, out = { x: 0, y: 0 } ) {
 
 		const p = this._mapPoint( s, t );
-		return { x: p.x, y: p.y };
+		out.x = p.x;
+		out.y = p.y;
+		return out;
+
+	}
+
+	/**
+	 * Position, velocity and velocity in grid coordinates at once, interpolated between the nodes,
+	 * which is all that carrying a marker along takes. `computeVelocity()` must have run since the last step.
+	 *
+	 * @param {number} s - Outward coordinate.
+	 * @param {number} t - Angle round the wing, radians.
+	 * @param {Object} [out] - Receives the result; give one to create nothing per call.
+	 * @return {{x: number, y: number, u: number, v: number, ds: number, dt: number}}
+	 */
+	sample( s, t, out = { x: 0, y: 0, u: 0, v: 0, ds: 0, dt: 0 } ) {
+
+		const { ns, nt } = this;
+		const fj = Math.min( Math.max( this._line( s ), 0 ), ns - 1.0001 ), fi = ( ( t / this.dth ) % nt + nt ) % nt;
+		const j = Math.floor( fj ), i = Math.floor( fi ), a = fj - j, b = fi - i, i1 = ( i + 1 ) % nt;
+		const k00 = j * nt + i % nt, k01 = j * nt + i1, k10 = k00 + nt, k11 = k01 + nt;
+		const w00 = ( 1 - a ) * ( 1 - b ), w01 = ( 1 - a ) * b, w10 = a * ( 1 - b ), w11 = a * b;
+		out.x = this.x[ k00 ] * w00 + this.x[ k01 ] * w01 + this.x[ k10 ] * w10 + this.x[ k11 ] * w11;
+		out.y = this.y[ k00 ] * w00 + this.y[ k01 ] * w01 + this.y[ k10 ] * w10 + this.y[ k11 ] * w11;
+		out.u = this.u[ k00 ] * w00 + this.u[ k01 ] * w01 + this.u[ k10 ] * w10 + this.u[ k11 ] * w11;
+		out.v = this.v[ k00 ] * w00 + this.v[ k01 ] * w01 + this.v[ k10 ] * w10 + this.v[ k11 ] * w11;
+		const xs = this.xs[ k00 ] * w00 + this.xs[ k01 ] * w01 + this.xs[ k10 ] * w10 + this.xs[ k11 ] * w11;
+		const ys = this.ys[ k00 ] * w00 + this.ys[ k01 ] * w01 + this.ys[ k10 ] * w10 + this.ys[ k11 ] * w11, h2 = xs * xs + ys * ys;
+		out.ds = ( xs * out.u + ys * out.v ) / h2;
+		out.dt = ( - ys * out.u + xs * out.v ) / h2;
+		return out;
 
 	}
 
