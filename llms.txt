@@ -1,8 +1,26 @@
 # naz
 
-> naz (Narrative, Animation, Z-depth) is a JavaScript 3D engine for interactive technical articles: many live figures per page through one shared GPU context, on WebGL 2 and WebGPU.
+> naz.js (Narrative, Animation, Z-depth) is a JavaScript 3D engine for interactive technical articles: many live figures per page through one shared GPU context, on WebGL 2 and WebGPU, with machine parts modelled from their real proportions, live section cuts and physics simulations.
 
-- Engine: `import * as NAZ from 'naz.js'` (source in `src/`).
-- Explanation layer: `naz.js/explain` (`examples/jsm/explain/`): `Figure`, `Stage`, `Slider`, `SegmentedControl`, `ArcBall`, `Orbit`, `Handle`, overlay drawing, `HeadlightMaterial`, `inkedMesh`, `Section` (live hatched cuts), `GasVolume` and `Spray` (ray-marched gas, flame and fuel spray), `parts` (engine and gear components as closed solids), `EngineModel` (a whole engine posed from one crank angle, with `pressureCycle`, `cylinderTorque` and `engineCycle` physics), `plot`.
-- Simulation layer: `naz.js/explain/sim` (`examples/jsm/explain/sim/`): `FluidGrid`, `FlowMarkers`, `ParticleGas`, `NBody`, `SPH`, `Chain`, `ModalString`, `Diffusion1D`, `BoundaryLayer`, `AudioEngine`.
-- Demos: `demo/index.html` (gears, four-cylinder engine, cutaway, piston assembly, spring, globe), `demo/sim.html`, `demo/article/` (an engine article whose chapters are lists of figures). Agent rules: `AGENTS.md`.
+The source is at https://github.com/iBz-04/naz.js under the MIT licence. Import the engine with `import * as NAZ from 'naz.js'`, the explanation layer from `naz.js/explain` and the simulations from `naz.js/explain/sim`.
+
+## Documentation
+
+- [Overview](https://www.nazjs.site/site/docs/): the engine, the explanation layer and the simulation layer
+- [Getting started](https://www.nazjs.site/site/docs/getting-started.html): install and a first figure
+- [Figures](https://www.nazjs.site/site/docs/figures.html): `Figure`, `Stage`, `Slider`, `SegmentedControl`, `ArcBall`, `Orbit`, `Handle`, overlay drawing and `plot`, `inkedMesh`, `Section` (live hatched cuts), `GasVolume` and `Spray`, `parts` (engine and gear components as closed solids), `EngineModel` (a whole engine posed from one crank angle, with `pressureCycle`, `cylinderTorque` and `engineCycle` physics)
+- [Simulations](https://www.nazjs.site/site/docs/simulations.html): `FluidGrid`, `FlowMarkers`, `ParticleGas`, `NBody`, `SPH`, `Chain`, `ModalString`, `Diffusion1D`, `BoundaryLayer`, `AudioEngine`
+- [Sky](https://www.nazjs.site/site/docs/sky.html): ephemeris, eclipses, atmosphere, Moon shading and stars
+- [Examples](https://www.nazjs.site/site/docs/examples.html): live figures with links to their source
+
+## Demos
+
+- [Figures](https://www.nazjs.site/demo/): gears, four-cylinder engine, cutaway, piston assembly, spring, globe
+- [Simulations](https://www.nazjs.site/demo/sim.html): wind tunnel, gas, orbits, giant impact, string, wing
+- [Engine article](https://www.nazjs.site/demo/article/): an article whose chapters are lists of figures built on `EngineModel`
+
+## Source
+
+- [Explanation layer](https://github.com/iBz-04/naz.js/tree/main/examples/jsm/explain)
+- [Simulation layer](https://github.com/iBz-04/naz.js/tree/main/examples/jsm/explain/sim)
+- [Rules for agents working on the code](https://github.com/iBz-04/naz.js/blob/main/AGENTS.md)
