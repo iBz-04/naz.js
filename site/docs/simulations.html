@@ -92,7 +92,7 @@ new Figure( document.getElementById( &#x27;gas2d&#x27; ), {
         <dt>AirfoilFlow</dt>
         <dd>This class solves viscous flow around a wing on a grid that wraps the wing exactly and shrinks towards its surface, so it captures lift, the boundary layer and stall, and it reports the lift and drag coefficients as the flow develops.</dd>
         <dt>ParticleGas</dt>
-        <dd>This class simulates hard spheres in two or three dimensions, with walls that can move like a piston and a record of the impulse every wall receives, so that pressure can be measured.</dd>
+        <dd>This class simulates hard spheres in two or three dimensions, with walls that can move like a piston and a record of the impulse every wall receives, so that pressure can be measured, and it can also be given an uneven ground that the particles bounce off along its slope.</dd>
         <dt>NBody</dt>
         <dd>This class integrates gravitating bodies with a symplectic leapfrog, lets touching bodies stick, and predicts future paths so that a reader can aim an orbit before pressing play.</dd>
         <dt>SPH</dt>
@@ -101,8 +101,39 @@ new Figure( document.getElementById( &#x27;gas2d&#x27; ), {
         <dd>These classes model a chain of masses on springs and an ideal string solved exactly as a sum of harmonics, whose samples can also be played as sound.</dd>
         <dt>Diffusion1D and BoundaryLayer</dt>
         <dd>These classes diffuse a quantity along a line with a stable implicit scheme and march the boundary layer over a flat wall towards its steady state.</dd>
+        <dt>laminarProfile, lawOfTheWall and turbulentProfile</dt>
+        <dd>These functions give the speed of the air at each height in a laminar and in a turbulent boundary layer, so that a figure can set one against the other.</dd>
+        <dt>FrameSolver and WheelFrame</dt>
+        <dd>The first solves any plane frame of beams and bars exactly, for its displacements, tensions, bending moments and the forces at its supports, and reports a frame that would fold up, while the second does the same for a spoked wheel, with a rim that bends and twists and a pretensioned spoke at every nipple.</dd>
+        <dt>Ride and tyreGrip</dt>
+        <dd>This class rides a bicycle in a straight line as a body on two sprung tyres whose grip follows their slip, so that pedalling, climbing, braking, skidding and going over the handlebar all come out of the same motion.</dd>
+        <dt>Lateral, bicycleMatrices and steadyBand</dt>
+        <dd>These work out how a bicycle leans and steers from the masses and shapes of its parts, find the speeds at which it stays up by itself and follow its path over the ground, and <code>recordRide</code> keeps a ride so that a slider can show any moment of it.</dd>
+        <dt>tyreSink, tyrePatchArea, squashedCasing and elastica</dt>
+        <dd>These functions give how far a tyre sinks under a load, the patch it then stands on, the shape of its flattened casing and the exact shape of a thin rod that has buckled.</dd>
         <dt>AudioEngine</dt>
         <dd>This class starts sound on the first tap or click, plays tones, custom waveforms and sampled buffers through a limiter, and produces the Doppler shift of a moving source from a changing delay.</dd>
+      </dl>
+      <h2>Flow made visible</h2>
+      <p>A simulation of moving air says little until something is drawn in it, so these helpers turn the state of a flow into colours, arrows, streaks and things that bend or drift in the wind, most of them on the GPU and all of them without creating objects while the figure plays.</p>
+      <pre><code>import { FluidGrid, ROCKET, colorBar, fluidArrows } from 'naz.js/explain/sim';
+
+const arrows = fluidArrows( fluid, { columns: 40, rows: 20 } );
+scene.add( arrows );
+
+// in draw
+arrows.sync( fig.width / 40, fig.pixelRatio ); // the length of an arrow for unit speed
+fig.renderScene( scene, camera );
+colorBar( ctx, ROCKET, 20, fig.height - 24, 180, 10, { low: 'slow', high: 'fast' } );</code></pre>
+      <dl>
+        <dt>fluidArrows and fluidProfile</dt>
+        <dd>These draw a lattice of velocity arrows and a profile of the speed across a <code>FluidGrid</code> straight from its texture, so that nothing has to be read back from the GPU.</dd>
+        <dt>gridField, wingView and Streaks</dt>
+        <dd>These paint the pressure or the speed on the curved grid of an <code>AirfoilFlow</code>, map between the wing and the figure at any angle of attack, and keep and draw a pool of markers with the streaks they leave.</dd>
+        <dt>createGrass, createLeaves, drawWind and windAt</dt>
+        <dd>These make a field of grass that bends in gusts and leaves that are carried over it, together with the arrows and trails that describe the same wind, which is available in JavaScript and as GLSL.</dd>
+        <dt>colorBar, colormap, colormapBytes and glslColormap</dt>
+        <dd>These give one colour map as a scale bar, a lookup, a table of bytes and a GLSL function, so that a field and its key always agree.</dd>
       </dl>
       <p class="next"><a href="sky.html">Continue with Sky</a></p>
     </article>
