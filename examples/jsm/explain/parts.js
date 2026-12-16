@@ -9,7 +9,7 @@
  * @module explain/parts
  */
 
-import { BufferGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, LatheGeometry, Path, Shape, TorusGeometry, Vector2 } from 'naz.js';
+import { BufferGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, LatheGeometry, Path, Shape, ShapeUtils, TorusGeometry, Vector2 } from 'naz.js';
 import { mergeGeometries, mergeVertices } from 'naz.js/addons/utils/BufferGeometryUtils.js';
 import { gearOutline } from './shapes.js';
 
@@ -1349,5 +1349,601 @@ export function keyedShaftGeometry( { radius = 2, length = 12, keyLength = 4 } =
 	k.lineTo( - key / 2 * 0.96, radius + key * 0.43 );
 	k.closePath();
 	return assemble( [ shaft, extrude( k, keyLength ) ] );
+
+}
+
+// --- fasteners, bearings and the small parts of an engine ------------------
+
+/**
+ * Part of a solid of revolution about the Y axis, closed by a flat face at each end: a split
+ * ring, a half bush or one of a pair of collets.
+ *
+ * @param {Array<Array<number>>} profile - Closed outline of [ radius, y ] pairs, counter-clockwise.
+ * @param {number} from - Start angle about Y in radians, measured from +X towards -Z.
+ * @param {number} to - End angle.
+ * @param {number} [segments=24]
+ * @return {BufferGeometry}
+ */
+export function revolveArc( profile, from, to, segments = 24 ) {
+
+	const n = profile.length, pos = [];
+	const at = ( j, a ) => [ profile[ j ][ 0 ] * Math.cos( a ), profile[ j ][ 1 ], - profile[ j ][ 0 ] * Math.sin( a ) ];
+	// lays a triangle so that it faces along ( nx, ny, nz )
+	const face = ( a, b, c, nx, ny, nz ) => {
+
+		const ux = b[ 0 ] - a[ 0 ], uy = b[ 1 ] - a[ 1 ], uz = b[ 2 ] - a[ 2 ], vx = c[ 0 ] - a[ 0 ], vy = c[ 1 ] - a[ 1 ], vz = c[ 2 ] - a[ 2 ];
+		const d = ( uy * vz - uz * vy ) * nx + ( uz * vx - ux * vz ) * ny + ( ux * vy - uy * vx ) * nz;
+		if ( d >= 0 ) pos.push( ...a, ...b, ...c );
+		else pos.push( ...a, ...c, ...b );
+
+	};
+
+	for ( let i = 0; i < segments; i ++ ) {
+
+		const a0 = from + ( to - from ) * i / segments, a1 = from + ( to - from ) * ( i + 1 ) / segments, am = ( a0 + a1 ) / 2;
+		for ( let j = 0; j < n; j ++ ) {
+
+			const k = ( j + 1 ) % n, dr = profile[ k ][ 0 ] - profile[ j ][ 0 ], dy = profile[ k ][ 1 ] - profile[ j ][ 1 ];
+			// outside a counter-clockwise outline is on the right of the direction of travel
+			const nx = dy * Math.cos( am ), ny = - dr, nz = - dy * Math.sin( am );
+			face( at( j, a0 ), at( k, a0 ), at( k, a1 ), nx, ny, nz );
+			face( at( j, a0 ), at( k, a1 ), at( j, a1 ), nx, ny, nz );
+
+		}
+
+	}
+
+	const faces = ShapeUtils.triangulateShape( profile.map( ( [ r, y ] ) => new Vector2( r, y ) ), [] );
+	for ( const [ a, sign ] of [[ from, - 1 ], [ to, 1 ]] ) {
+
+		const nx = - sign * Math.sin( a ), nz = - sign * Math.cos( a ); // along the direction of sweep at the far end, against it at the near one
+		for ( const [ i, j, k ] of faces ) face( at( i, a ), at( j, a ), at( k, a ), nx, 0, nz );
+
+	}
+
+	const g = new BufferGeometry();
+	g.setAttribute( 'position', new Float32BufferAttribute( pos, 3 ) );
+	return finish( g );
+
+}
+
+/**
+ * A flanged hexagon bolt along Y: the underside of its flange sits on the origin and the shank
+ * runs down -Y, with a thread drawn on its lower part.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.radius=4] - Shank radius.
+ * @param {number} [o.length=30] - Length under the head.
+ * @param {number} [o.thread=0.6] - Fraction of the shank that carries the thread.
+ * @return {BufferGeometry}
+ */
+export function boltGeometry( { radius = 4, length = 30, thread = 0.6 } = {} ) {
+
+	const r = radius, c = r * 0.18, flange = r * 2.1, lip = r * 0.35, across = r * 1.75, head = r * 1.35, n = 24;
+	const shank = revolve( [[ 0, - length ], [ r - c, - length ], [ r, - length + c ], [ r, 0 ], [ 0, 0 ]], n );
+	const washer = revolve( [[ 0, 0 ], [ flange, 0 ], [ flange, lip * 0.5 ], [ across * 0.95, lip ], [ 0, lip ]], 32 );
+	const hex = finish( new CylinderGeometry( across, across, head, 6 ).translate( 0, lip + head / 2, 0 ) );
+	// the thread is one helix inked on the shank, stepping round the same facets as the shank itself
+	const ink = [], pitch = r * 0.42, turns = Math.floor( length * thread / pitch );
+	for ( let i = 0; i < turns * n; i ++ ) {
+
+		const a0 = i / n * TAU, a1 = ( i + 1 ) / n * TAU, y0 = - length + c + i / n * pitch, y1 = y0 + pitch / n;
+		ink.push( r * Math.sin( a0 ), y0, r * Math.cos( a0 ), r * Math.sin( a1 ), y1, r * Math.cos( a1 ) );
+
+	}
+
+	return assemble( [ shank, washer, hex ], ink );
+
+}
+
+/**
+ * A flanged hexagon bolt standing on the origin: the seating face of its flange is at y = 0,
+ * the head rises above it and the shank hangs below, threaded at its end.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.length=135] - Under the flange.
+ * @param {number} [o.shank=4.6] - Shank radius.
+ * @param {number} [o.thread=38] - Threaded length.
+ * @param {number} [o.pitch=1.5]
+ * @return {BufferGeometry}
+ */
+export function headBoltGeometry( { length = 135, shank = 4.6, thread = 38, pitch = 1.5 } = {} ) {
+
+	const r = shank, flange = r * 1.9, profile = [[ 0, - length ], [ r - 1.2, - length ], [ r - 0.55, - length + 1 ]];
+	for ( let y = - length + 1; y < - length + thread - 1e-6; y += pitch ) profile.push( [ r, y + pitch / 2 ], [ r - 0.55, y + pitch ] );
+	profile.push( [ r, - length + thread + 1 ], [ r, - 1.2 ], [ r + 1.2, 0 ], [ flange, 0 ], [ flange, 1.3 ], [ flange - 2.2, 2.6 ], [ 0, 2.6 ] );
+	const hex = r * 1.52, head = r * 1.35;
+	return assemble( [
+		revolve( profile, 24 ),
+		finish( new CylinderGeometry( hex, hex, head, 6 ).translate( 0, 2.6 + head / 2, 0 ) ),
+		revolve( [[ 0, 2.6 + head ], [ hex * 0.78, 2.6 + head ], [ hex * 0.7, 2.6 + head + 0.7 ], [ 0, 2.6 + head + 0.7 ]], 24 )
+	] );
+
+}
+
+/**
+ * One half of a plain bearing, as an arc from 0 to 180 degrees about Z with its crown up: a steel
+ * back with a locating tab at one parting face, lined with bearing metal. A grooved shell has an
+ * oil groove round the middle of its lining and a hole through the back at the crown to feed it.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.radius=27] - Radius of the journal it runs on.
+ * @param {number} [o.thickness=2.6] - Back and lining together.
+ * @param {number} [o.lining=1]
+ * @param {number} [o.width=24]
+ * @param {boolean} [o.grooved=true]
+ * @param {number} [o.groove=5] - Width of the oil groove.
+ * @param {number} [o.hole=1.8] - Radius of the oil hole.
+ * @return {{back: BufferGeometry, lining: BufferGeometry}}
+ */
+export function bearingShellGeometry( { radius = 27, thickness = 2.6, lining = 1, width = 24, grooved = true, groove = 5, hole = 1.8 } = {} ) {
+
+	const r0 = radius, r1 = radius + lining, r2 = radius + thickness, steel = r2 - r1, back = [], lined = [];
+	if ( grooved ) {
+
+		// the back around the oil hole is a small flat plate with the hole through it, bent to the shell's curve
+		const half = ( hole + 0.8 ) / r1, R = r1 + steel / 2, L = 2 * half * R;
+		const plate = polygon( [[ - L / 2, - width / 2 ], [ L / 2, - width / 2 ], [ L / 2, width / 2 ], [ - L / 2, width / 2 ]] );
+		plate.holes.push( circlePath( 0, 0, hole ) );
+		const patch = new ExtrudeGeometry( plate, { depth: steel, bevelEnabled: false, curveSegments: 20 } ), p = patch.attributes.position;
+		for ( let i = 0; i < p.count; i ++ ) {
+
+			const a = Math.PI / 2 + p.getX( i ) / R, r = r1 + p.getZ( i );
+			p.setXYZ( i, r * Math.cos( a ), r * Math.sin( a ), p.getY( i ) );
+
+		}
+
+		back.push( extrude( sector( r1, r2, 0, Math.PI / 2 - half ), width ), finish( patch ), extrude( sector( r1, r2, Math.PI / 2 + half, Math.PI ), width ) );
+		for ( const side of [ 1, - 1 ] ) lined.push( extrude( sector( r0, r1, 0, Math.PI ), ( width - groove ) / 2, { curveSegments: 64 } ).translate( 0, 0, side * ( width + groove ) / 4 ) );
+
+	} else {
+
+		back.push( extrude( sector( r1, r2, 0, Math.PI ), width, { curveSegments: 64 } ) );
+		lined.push( extrude( sector( r0, r1, 0, Math.PI ), width, { curveSegments: 64 } ) );
+
+	}
+
+	// the tab is pressed out of the back beside one parting face, and keeps the shell from turning or sliding
+	back.push( extrude( sector( r2 - 0.3, r2 + 1.3, 0, 0.16 ), 5, { curveSegments: 6 } ).translate( 0, 0, width / 2 - 2.5 ) );
+	return { back: assemble( back, [], true ), lining: assemble( lined ) };
+
+}
+
+// Slices that touch must share every corner for their joint to vanish, but a corner lying on a straight edge is dropped
+// when the face is triangulated: set a hair off the line, it survives and still counts as the same corner.
+const HAIR = 4e-4;
+
+/**
+ * One half of a main bearing housing in the XY plane, split along y = 0. It is laid up from slices
+ * along Z, so that one of them can carry the pocket for a shell's tab, and each slice has a middle
+ * drawn from the front and a lug on either side drawn from above, one of them with the bolt hole.
+ *
+ * @param {function(boolean): Shape} outline - The middle's outline between x = -42 and 42, with the tab pocket when asked.
+ * @param {Array<number>} slot - Z range of the slice that has the pocket.
+ * @param {number} y0 - The lugs reach from this height...
+ * @param {number} y1 - ...to this one.
+ * @param {number} [width=30]
+ * @return {BufferGeometry}
+ */
+function housingHalf( outline, slot, y0, y1, width = 30 ) {
+
+	const pieces = [], cuts = [ - width / 2, slot[ 0 ], slot[ 1 ], width / 2 ];
+	for ( let i = 0; i < 3; i ++ ) {
+
+		const z0 = cuts[ i ], z1 = cuts[ i + 1 ];
+		pieces.push( extrude( outline( i === 1 ), z1 - z0, { curveSegments: 48 } ).translate( 0, 0, ( z0 + z1 ) / 2 ) );
+		for ( const side of [ 1, - 1 ] ) {
+
+			// seen from above, where the shape's y runs along -Z
+			const lug = polygon( [[ side * 42, - z1 ], [ side * 75, - z1 ], [ side * 75, - z0 ], [ side * 42, - z0 ]] );
+			if ( z0 < - 6 && z1 > 6 ) lug.holes.push( circlePath( side * 58.5, 0, 5.4 ) );
+			pieces.push( extrude( lug, y1 - y0 ).rotateX( - Math.PI / 2 ).translate( 0, ( y0 + y1 ) / 2, 0 ) );
+
+		}
+
+	}
+
+	return assemble( pieces, [], true );
+
+}
+
+/**
+ * The saddle of a main bearing: the slice of the block's bulkhead that holds the grooved shell,
+ * drawn the way the block lies on the bench, with the bearing opening upwards.
+ *
+ * @param {number} [bore=29.65] - Radius of the housing the shells are pressed into.
+ * @return {BufferGeometry}
+ */
+export function mainSaddleGeometry( bore = 29.65 ) {
+
+	return housingHalf( ( pocket ) => {
+
+		const s = new Shape();
+		s.moveTo( 42, 0 );
+		s.lineTo( bore + 1.6, pocket ? 0 : - HAIR );
+		s.absarc( 0, 0, pocket ? bore + 1.6 : bore, 0, - 0.19, true );
+		s.absarc( 0, 0, bore, - 0.19, - Math.PI, true );
+		s.lineTo( - 42, 0 );
+		s.lineTo( - 42, - 40 );
+		s.lineTo( - 30, - 70 );
+		s.lineTo( 30, - 70 );
+		s.lineTo( 42, - 40 );
+		s.closePath();
+		return s;
+
+	}, [ - 12, - 7 ], - 40, 0 );
+
+}
+
+/**
+ * The cap of a main bearing, which holds the plain shell and is bolted down onto the saddle.
+ *
+ * @param {number} [bore=29.65]
+ * @return {BufferGeometry}
+ */
+export function mainCapGeometry( bore = 29.65 ) {
+
+	return housingHalf( ( pocket ) => {
+
+		const s = new Shape();
+		s.moveTo( 42, 0 );
+		s.lineTo( 42, 18 );
+		s.bezierCurveTo( 40, 36, 24, 50, 0, 50 );
+		s.bezierCurveTo( - 24, 50, - 40, 36, - 42, 18 );
+		s.lineTo( - 42, 0 );
+		s.lineTo( - bore, 0 );
+		s.absarc( 0, 0, bore, Math.PI, 0.19, true );
+		s.absarc( 0, 0, pocket ? bore + 1.6 : bore, 0.19, 0, true );
+		s.lineTo( bore + 1.6, pocket ? 0 : HAIR );
+		s.closePath();
+		return s;
+
+	}, [ 7, 12 ], 0, 18 );
+
+}
+
+/**
+ * A starter motor along Z, its drive end at the origin and the motor reaching towards +Z, with the
+ * solenoid that throws the pinion riding on top.
+ *
+ * @return {{body: BufferGeometry, solenoid: BufferGeometry}}
+ */
+export function starterMotorGeometry() {
+
+	const along = ( g ) => g.rotateX( Math.PI / 2 );
+	const body = along( revolve( [
+		[ 0, 0 ], [ 13, 0 ], [ 15, 2 ], [ 15, 12 ], [ 30, 16 ], [ 33, 19 ], [ 33, 30 ], [ 36, 30 ], [ 36, 36 ], [ 33, 36 ], [ 33, 118 ], [ 36, 118 ], [ 36, 124 ], [ 33, 124 ],
+		[ 33, 132 ], [ 29, 138 ], [ 12, 138 ], [ 12, 143 ], [ 0, 143 ]
+	], 56 ) );
+	const solenoid = along( revolve( [[ 0, 22 ], [ 15, 22 ], [ 17, 24 ], [ 17, 96 ], [ 15, 98 ], [ 7, 98 ], [ 7, 104 ], [ 4, 104 ], [ 4, 110 ], [ 0, 110 ]], 40 ) ).translate( 0, 52, 0 );
+	// the saddle that joins the solenoid to the motor
+	const saddle = extrude( polygon( [[ - 12, 28 ], [ 12, 28 ], [ 12, 40 ], [ - 12, 40 ]] ), 60 ).translate( 0, 0, 60 );
+	return { body, solenoid: assemble( [ solenoid, saddle ] ) };
+
+}
+
+/**
+ * A piston ring as a closed hoop turned from its cross-section, for views that cut through it.
+ * The section is given about the ring's own mid-height, with the cylinder wall at `bore / 2`.
+ *
+ * @param {'top'|'second'|'oil'} kind - A barrel-faced top ring, a taper-faced second ring that
+ *     scrapes on its lower edge, or an oil control ring with two narrow rails and a channel between them.
+ * @param {Object} [o]
+ * @param {number} [o.bore=86]
+ * @param {number} [o.height=1.1]
+ * @param {number} [o.radial=3.1] - Wall thickness of the ring.
+ * @return {BufferGeometry}
+ */
+export function ringSectionGeometry( kind, { bore = 86, height = 1.1, radial = 3.1 } = {} ) {
+
+	const R = bore / 2, r = R - radial, h = height / 2;
+	const profile = kind === 'top' ? [[ r, - h ], [ R - 0.25, - h ], [ R, - h * 0.5 ], [ R, h * 0.5 ], [ R - 0.25, h ], [ r + 0.3, h ], [ r, h - 0.3 ], [ r, - h ]] :
+		kind === 'second' ? [[ r, - h ], [ R, - h ], [ R - 0.3, h ], [ r, h ], [ r, - h ]] :
+			[[ r, - h ], [ R - 0.2, - h ], [ R, - h + 0.15 ], [ R, - h + 0.5 ], [ R - 1.1, - h + 0.95 ], [ R - 1.1, h - 0.95 ], [ R, h - 0.5 ], [ R, h - 0.15 ], [ R - 0.2, h ], [ r, h ], [ r, - h ]];
+	return revolve( profile, 96 );
+
+}
+
+/**
+ * One of the two split collets (keepers) that lock a spring retainer to a valve stem: half of
+ * a cone, wide end up, with a rib inside that sits in the stem's groove. It is drawn where it
+ * sits on a valve made by `valveGeometry`, whose head face is the origin, on the +X side.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.stem=3] - Stem radius.
+ * @param {number} [o.length=104] - Length of the valve, which places the groove.
+ * @param {number} [o.gap=8] - Angle left open between the two halves, degrees.
+ * @return {BufferGeometry}
+ */
+export function colletGeometry( { stem = 3, length = 104, gap = 8 } = {} ) {
+
+	const r = stem + 0.04, y = length, half = ( 90 - gap / 2 ) * DEG;
+	return revolveArc( [
+		[ r, y - 8.5 ], [ 4.27, y - 8.5 ], [ 5.67, y - 2 ], [ r, y - 2 ],
+		[ r, y - 3.05 ], [ r - 0.68, y - 3.65 ], [ r - 0.68, y - 5.35 ], [ r, y - 5.95 ]
+	], - half, half, 20 );
+
+}
+
+/**
+ * A spring retainer for split collets, the underside of its flange (where the spring pushes)
+ * on the origin: a pilot that centres the spring, the flange, and a hub whose bore is a cone
+ * that rides up the collets and squeezes them onto the stem.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.radius=12.5] - Flange radius.
+ * @return {BufferGeometry}
+ */
+export function colletRetainerGeometry( { radius = 12.5 } = {} ) {
+
+	return revolve( [
+		[ 3.5, - 2.5 ], [ 7.8, - 2.5 ], [ 8.3, - 1.8 ], [ 8.3, 0 ], [ radius, 0 ], [ radius, 1.4 ], [ radius - 0.6, 2 ], [ 8.5, 2 ], [ 7.9, 2.6 ],
+		[ 7.9, 9 ], [ 7.3, 9.6 ], [ 5.614, 9.6 ], [ 3.5, - 0.2 ], [ 3.5, - 2.5 ]
+	], 48 );
+
+}
+
+/**
+ * The valve guide: a sleeve pressed into the head that the stem slides in, drawn on the
+ * valve's axis with the origin at the face of the closed valve's head.
+ *
+ * @return {BufferGeometry}
+ */
+export function valveGuideGeometry() {
+
+	return revolve( [[ 3.1, 24 ], [ 4.9, 24 ], [ 5.6, 25.4 ], [ 5.6, 52.6 ], [ 5, 53.4 ], [ 3.1, 53.4 ], [ 3.1, 24 ]], 40 );
+
+}
+
+/**
+ * The ring pressed into the head that a valve closes against, turned about Y, with the
+ * origin at the face of the closed valve's head: a 45 degree sealing face between two
+ * shallower relief cuts that set its width.
+ *
+ * @return {BufferGeometry}
+ */
+export function valveSeatGeometry() {
+
+	return revolve( [[ 17.4, 2.2 ], [ 19.5, 2.2 ], [ 19.5, 9 ], [ 13.3, 9 ], [ 13.3, 5.4 ], [ 13.9, 4.4 ], [ 15.6, 2.7 ], [ 17.4, 2.2 ]], 96 );
+
+}
+
+/**
+ * The head casting around a valve seat ring made by `valveSeatGeometry`, turned about Y: the
+ * roof of the combustion chamber, the recess for the ring and the port widening above it.
+ *
+ * @return {BufferGeometry}
+ */
+export function valveSeatPocketGeometry() {
+
+	return revolve( [[ 19.5, 2.2 ], [ 36, 2.2 ], [ 36, 32 ], [ 17, 32 ], ...bend( [ 17, 32 ], [ 13.3, 20 ], [ 13.3, 9 ], 12 ), [ 19.5, 9 ], [ 19.5, 2.2 ]], 96 );
+
+}
+
+/**
+ * A head gasket for an inline block made by `cylinderBlockGeometry`: a thin sheet lying
+ * on the origin with a hole for each bore, for each head bolt and for the coolant that passes
+ * between block and head, and a raised bead inked around every bore.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.cylinders=4]
+ * @param {number} [o.pitch=104]
+ * @param {number} [o.bore=86]
+ * @param {number} [o.thickness=1.6]
+ * @param {Array<Array<number>>} [o.bolts] - [ x, z ] of each bolt.
+ * @return {BufferGeometry}
+ */
+export function headGasketGeometry( { cylinders = 4, pitch = 104, bore = 86, thickness = 1.6, bolts = [] } = {} ) {
+
+	const r = bore / 2, centres = [];
+	for ( let i = 0; i < cylinders; i ++ ) centres.push( ( i - ( cylinders - 1 ) / 2 ) * pitch );
+	const L = centres[ cylinders - 1 ] + r + 27, W = r + 27, c = 18, s = new Shape();
+	// plan view with the cylinders along the shape's X, the outline of the block's deck
+	s.moveTo( - L + c, - W );
+	s.lineTo( L - c, - W );
+	s.absarc( L - c, - W + c, c, - Math.PI / 2, 0, false );
+	s.lineTo( L, W - c );
+	s.absarc( L - c, W - c, c, 0, Math.PI / 2, false );
+	s.lineTo( - L + c, W );
+	s.absarc( - L + c, W - c, c, Math.PI / 2, Math.PI, false );
+	s.lineTo( - L, - W + c );
+	s.absarc( - L + c, - W + c, c, Math.PI, Math.PI * 1.5, false );
+	const ink = [];
+	for ( const x of centres ) {
+
+		s.holes.push( circlePath( x, 0, r + 1 ) );
+		// coolant passages over the water jacket, clear of the bolts
+		for ( const a of [ 62, 90, 118, 242, 270, 298 ] ) s.holes.push( circlePath( x + ( r + 10.5 ) * Math.cos( a * DEG ), ( r + 10.5 ) * Math.sin( a * DEG ), a % 180 === 90 ? 4 : 3 ) );
+		for ( const y of [ thickness / 2, - thickness / 2 ] ) for ( let i = 0; i < 64; i ++ ) {
+
+			const a0 = i / 64 * TAU, a1 = ( i + 1 ) / 64 * TAU, b = r + 4.5;
+			ink.push( b * Math.sin( a0 ), y, x + b * Math.cos( a0 ), b * Math.sin( a1 ), y, x + b * Math.cos( a1 ) ); // as the sheet lies once it is turned flat
+
+		}
+
+	}
+
+	for ( const [ x, z ] of bolts ) s.holes.push( circlePath( z, x, 5.6 ) );
+	return assemble( [ extrude( s, thickness, { curveSegments: 48 } ).rotateX( - Math.PI / 2 ).rotateY( - Math.PI / 2 ) ], ink );
+
+}
+
+/**
+ * The conductor that runs down the middle of a spark plug made by `sparkPlugGeometry`,
+ * from the terminal at the top to the tip of the centre electrode, and the resistor that
+ * sits half way down it.
+ *
+ * @return {{core: BufferGeometry, resistor: BufferGeometry}}
+ */
+export function sparkPlugCoreGeometry() {
+
+	return {
+		core: revolve( [[ 0, 0.9 ], [ 1.1, 0.9 ], [ 1.1, 8.5 ], [ 1.7, 10 ], [ 1.7, 53.5 ], [ 0, 53.5 ]], 24 ),
+		resistor: revolve( [[ 0, 31 ], [ 2.3, 31 ], [ 2.3, 42 ], [ 0, 42 ]], 24 )
+	};
+
+}
+
+/**
+ * A solenoid fuel injector with its working parts, nozzle tip on the origin, spraying along -Y,
+ * in the proportions of `injectorGeometry`. The needle is drawn shut; lift it along +Y to
+ * open the nozzle, and shorten the spring by the same amount.
+ *
+ * @return {Object<string, BufferGeometry>} `body` (nozzle, valve body and fuel tube in one piece of steel), `housing`
+ *     (the plastic around the coil, with its plug socket), `coil`, `needle` (with its armature), `spring`, `stop`
+ *     (the sleeve the spring pushes against) and `seals` (two O-rings). `userData.lift` on the needle is its travel.
+ */
+export function injectorPartsGeometry() {
+
+	const body = revolve( [
+		[ 0.5, 0 ], [ 1.6, 0 ], [ 2.6, 1.2 ], [ 2.6, 9 ], [ 4.4, 10 ], [ 4.4, 16 ], [ 3.5, 16.3 ], [ 3.5, 18.7 ], [ 4.4, 19 ], [ 4.4, 24 ], [ 6.2, 25 ], [ 6.2, 27 ], [ 4.4, 27 ],
+		[ 4.4, 45.5 ], [ 5, 46 ], [ 5, 50.8 ], [ 4.1, 51.1 ], [ 4.1, 53.9 ], [ 5, 54.2 ], [ 5, 58 ], [ 4, 59 ], [ 2.2, 59 ],
+		[ 2.2, 40.2 ], [ 3.7, 40.2 ], [ 3.7, 30.4 ], [ 1.5, 29.4 ], [ 1.5, 2.2 ], [ 0.5, 1 ], [ 0.5, 0 ]
+	], 40 );
+	// the socket for the plug that brings the current, leaning away from the body
+	const socket = extrude( polygon( [[ - 7, 30 ], [ - 17.5, 35.5 ], [ - 21, 44 ], [ - 15, 46.6 ], [ - 12.6, 41 ], [ - 7, 44 ]] ), 9, { chamfer: 0.8 } );
+	const housing = assemble( [ revolve( [[ 4.4, 27 ], [ 7.6, 27 ], [ 8.4, 28 ], [ 8.4, 44 ], [ 7.4, 45.5 ], [ 4.4, 45.5 ], [ 4.4, 27 ]], 40 ), socket ] );
+	const needle = revolve( [[ 0, 0.75 ], [ 0.4, 0.95 ], [ 1, 1.7 ], [ 1, 31.2 ], [ 3.5, 31.2 ], [ 3.5, 38.6 ], [ 3.1, 39 ], [ 2, 39 ], [ 2, 36.6 ], [ 0, 36.6 ]], 32 );
+	needle.userData.lift = 0.9;
+	const ring = ( r, y ) => finish( new TorusGeometry( r, 1.25, 10, 40 ).rotateX( Math.PI / 2 ).translate( 0, y, 0 ), 60 );
+	return {
+		body, housing, needle,
+		coil: revolve( [[ 4.9, 30.6 ], [ 7.3, 30.6 ], [ 7.3, 43 ], [ 4.9, 43 ], [ 4.9, 30.6 ]], 40 ),
+		spring: springGeometry( { radius: 1.35, wire: 0.42, length: 12.4, turns: 7 } ),
+		stop: revolve( [[ 1.1, 49 ], [ 2.2, 49 ], [ 2.2, 54 ], [ 1.1, 54 ], [ 1.1, 49 ]], 24 ),
+		seals: assemble( [ ring( 4.7, 17.5 ), ring( 5.3, 52.5 ) ] )
+	};
+
+}
+
+/**
+ * A bearing pedestal in the XY plane: a round housing for a shaft along Z through the origin, on a
+ * column that spreads into a foot held down by two bolts.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.bore=9.2] - Radius of the hole for the shaft.
+ * @param {number} [o.housing=20] - Outer radius of the housing.
+ * @param {number} [o.height=70] - From the shaft's axis down to the sole of the foot.
+ * @param {number} [o.neck=14] - Half width of the column.
+ * @param {number} [o.foot=84] - Width of the foot.
+ * @param {number} [o.sole=10] - Thickness of the foot.
+ * @param {number} [o.thickness=18]
+ * @return {BufferGeometry}
+ */
+export function pedestalGeometry( { bore = 9.2, housing = 20, height = 70, neck = 14, foot = 84, sole = 10, thickness = 18 } = {} ) {
+
+	const y0 = - height, y1 = y0 + sole, r = Math.min( 14, ( foot / 2 - neck ) * 0.45 ), a0 = Math.atan2( - Math.sqrt( housing * housing - neck * neck ), neck );
+	const s = new Shape();
+	s.moveTo( - foot / 2, y0 );
+	s.lineTo( foot / 2, y0 );
+	s.lineTo( foot / 2, y1 );
+	s.lineTo( neck + r, y1 );
+	s.quadraticCurveTo( neck, y1, neck, y1 + r );
+	s.absarc( 0, 0, housing, a0, Math.PI - a0, false );
+	s.lineTo( - neck, y1 + r );
+	s.quadraticCurveTo( - neck, y1, - neck - r, y1 );
+	s.lineTo( - foot / 2, y1 );
+	s.closePath();
+	s.holes.push( circlePath( 0, 0, bore ) );
+	const pieces = [ extrude( s, thickness, { chamfer: 1.2, curveSegments: 40 } ) ];
+	const bx = ( neck + r + foot / 2 ) / 2, size = Math.min( 3.4, thickness * 0.17 );
+	for ( const side of [ 1, - 1 ] ) pieces.push( boltGeometry( { radius: size, length: sole + 4 } ).translate( side * bx, y1, 0 ) );
+	return assemble( pieces );
+
+}
+
+/**
+ * A spoked wheel in the XY plane, its straight spokes making any turn of the shaft plain to see.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.radius=62]
+ * @param {number} [o.bore=9]
+ * @param {number} [o.spokes=5]
+ * @param {number} [o.thickness=12]
+ * @return {BufferGeometry}
+ */
+export function spokedWheelGeometry( { radius = 62, bore = 9, spokes = 5, thickness = 12 } = {} ) {
+
+	const hub = bore * 2.1, rim = radius - 11, r0 = hub + 3, r1 = rim - 3, w = 9, web = thickness * 0.5;
+	const plate = new Shape();
+	plate.absarc( 0, 0, rim + 1, 0, TAU, false );
+	plate.holes.push( circlePath( 0, 0, bore ) );
+	for ( let i = 0; i < spokes; i ++ ) {
+
+		// a window between two spokes: its sides run parallel to the spokes, so they keep their width
+		const a = ( i + 0.5 ) * TAU / spokes, h0 = Math.PI / spokes - Math.asin( w / 2 / r0 ), h1 = Math.PI / spokes - Math.asin( w / 2 / r1 );
+		const window = new Shape();
+		window.absarc( 0, 0, r1, a - h1, a + h1, false );
+		window.absarc( 0, 0, r0, a + h0, a - h0, true );
+		window.closePath();
+		plate.holes.push( window );
+
+	}
+
+	const band = new Shape();
+	band.absarc( 0, 0, radius, 0, TAU, false );
+	band.holes.push( circlePath( 0, 0, rim ) );
+	const boss = new Shape();
+	boss.absarc( 0, 0, hub, 0, TAU, false );
+	boss.holes.push( circlePath( 0, 0, bore ) );
+	const ink = [];
+	for ( const z of [ web / 2, - web / 2 ] ) {
+
+		inkCircleXY( ink, 0, 0, z, hub, 64 );
+		inkCircleXY( ink, 0, 0, z, rim, 96 );
+
+	}
+
+	return assemble( [
+		extrude( plate, web, { curveSegments: 48 } ),
+		extrude( band, thickness, { chamfer: 1.2, curveSegments: 96 } ),
+		extrude( boss, thickness * 1.7, { chamfer: 1, curveSegments: 48 } )
+	], ink );
+
+}
+
+/**
+ * A crank arm in the XY plane: a boss for the shaft on the origin, tapering to a smaller boss for
+ * the handle's pin at ( 0, length ).
+ *
+ * @param {Object} [o]
+ * @param {number} [o.length=58]
+ * @param {number} [o.bore=9] - Radius of the hole for the shaft.
+ * @param {number} [o.pin=4.5] - Radius of the hole for the handle's pin.
+ * @param {number} [o.thickness=10]
+ * @return {BufferGeometry}
+ */
+export function crankArmGeometry( { length = 58, bore = 9, pin = 4.5, thickness = 10 } = {} ) {
+
+	const ra = bore + 8, rb = pin + 6.5, a = Math.asin( ( ra - rb ) / length );
+	const s = new Shape();
+	s.absarc( 0, 0, ra, Math.PI - a, TAU + a, false );
+	s.absarc( 0, length, rb, a, Math.PI - a, false );
+	s.closePath();
+	s.holes.push( circlePath( 0, 0, bore ), circlePath( 0, length, pin ) );
+	return extrude( s, thickness, { chamfer: 1.2, curveSegments: 40 } );
+
+}
+
+/**
+ * A turned handle along +Z, its pin standing on the origin: a collar, a waist and a swelling grip.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.length=66]
+ * @param {number} [o.radius=11] - Radius of the grip at its thickest.
+ * @return {BufferGeometry}
+ */
+export function handleGeometry( { length = 66, radius = 11 } = {} ) {
+
+	const profile = [[ 0, 0 ], [ radius * 0.75, 0 ], [ radius * 0.75, 3 ], [ radius * 0.5, 5 ], [ radius * 0.5, 8 ]];
+	for ( let i = 0; i <= 14; i ++ ) {
+
+		// the grip swells from the waist and closes in a rounded end
+		const t = i / 14, y = 8 + ( length - 8 ) * t;
+		profile.push( [ radius * ( 0.5 + 0.5 * Math.sin( Math.PI * Math.pow( t, 0.7 ) ) * ( 1 - 0.5 * t * t * t ) ) * ( i === 14 ? 0 : 1 ), y ] );
+
+	}
+
+	return revolve( profile, 40 ).rotateX( Math.PI / 2 );
 
 }
