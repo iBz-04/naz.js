@@ -1,7 +1,7 @@
 // Pressure, force and torque: what the burning gas does to the crankshaft, and what a flywheel is for.
 import { Euler, Quaternion, Vector3 } from 'naz.js';
 import {
-	Figure, EngineModel, ENGINE, STROKES, parts, palette, withAlpha, shade, label, labelSize, font, line, arrow, arrowPath, plot, project, feather,
+	Figure, numeral, EngineModel, ENGINE, STROKES, parts, palette, withAlpha, shade, label, labelSize, font, line, arrow, arrowPath, plot, project, feather,
 	smoothstep, pistonMotion, pressureCycle, atCycle, cylinderTorque, engineCycle
 } from 'naz.js/explain';
 import { stage, cycleSlider, STEEL } from '../../common.js';
@@ -271,8 +271,6 @@ function heading( ctx, b, text, color ) {
 
 }
 
-/** A number as text with a true minus sign. */
-const numeral = ( v, digits = 0 ) => v.toFixed( digits ).replace( '-', '−' ).replace( /^−(0(\.0+)?)$/, '$1' );
 const bar = ( v ) => `${ numeral( v, 1 ) } bar`, newtonMetres = ( v ) => `${ numeral( v ) } N m`, perMinute = ( v ) => `${ numeral( v ) } rpm`;
 const metresPerSecond = ( v ) => `${ numeral( v, 1 ) } m/s`;
 

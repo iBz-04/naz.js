@@ -1,6 +1,6 @@
 // The piston and its rings: what the parts of a piston are called, how a ring fits its bore and how the rings seal.
 import { OrthographicCamera, Quaternion, Euler, Vector3 } from 'naz.js';
-import { Figure, Section, palette, parts, withAlpha, label, labelSize, line, arrow, circle, smoothstep, logLerp, clamp } from 'naz.js/explain';
+import { Figure, Section, palette, parts, withAlpha, place, label, labelSize, line, arrow, circle, smoothstep, logLerp, clamp } from 'naz.js/explain';
 import { stage, part, IRON } from '../../common.js';
 
 const TAU = Math.PI * 2;
@@ -82,18 +82,6 @@ class FlexRing {
 
 // --- helpers -------------------------------------------------------------------
 
-const _p = /*@__PURE__*/ new Vector3();
-
-/** Projects a point given in `root`'s coordinates to the figure's pixels, into `out`. */
-function toScreen( root, camera, f, x, y, z, out ) {
-
-	_p.set( x, y, z ).applyMatrix4( root.matrixWorld ).project( camera );
-	out.x = ( _p.x * 0.5 + 0.5 ) * f.width;
-	out.y = ( - _p.y * 0.5 + 0.5 ) * f.height;
-	return out;
-
-}
-
 // The features of a piston that the first figure names. Each can be pointed at in several places that look
 // alike, as [ point, the way its surface faces, the way its leader runs ], and the best placed one is used:
 // the one facing the reader most squarely, or, given an `aim`, the one turned that far away and leaning to the right.
@@ -148,8 +136,8 @@ export const figures = [
 						const alpha = smoothstep( 0.05, 0.28, facing ) * smoothstep( 0, 0.12, score - next );
 						if ( alpha <= 0 ) continue;
 						const at = best[ 0 ], along = best[ 2 ], reach = 30;
-						toScreen( s.root, s.camera, f, at[ 0 ], at[ 1 ], at[ 2 ], a );
-						toScreen( s.root, s.camera, f, at[ 0 ] + along[ 0 ] * reach, at[ 1 ] + along[ 1 ] * reach, at[ 2 ] + along[ 2 ] * reach, b );
+						place( f, s.root, s.camera, at[ 0 ], at[ 1 ], at[ 2 ], a );
+						place( f, s.root, s.camera, at[ 0 ] + along[ 0 ] * reach, at[ 1 ] + along[ 1 ] * reach, at[ 2 ] + along[ 2 ] * reach, b );
 						b.x = clamp( b.x, 30, f.width - 30 );
 						b.y = clamp( b.y, size * 2, f.height - size * 2 );
 						// the name sits just beyond the end of its leader, and never leaves the figure
@@ -205,7 +193,7 @@ export const figures = [
 					s.camera.updateProjectionMatrix();
 					section.update();
 					f.renderScene( s.scene, s.camera );
-					toScreen( s.root, s.camera, f, radius, y, 0, spot );
+					place( f, s.root, s.camera, radius, y, 0, spot );
 
 					// the close view, in a frame of its own
 					const w = Math.round( f.width * 0.37 ), h = Math.round( w / 1.45 ), x = f.width - w - 8, top = 8, half = logLerp( 8, 2, squeezed ), k = h / 2 / half;
