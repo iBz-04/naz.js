@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mechanical · naz documentation</title>
-  <meta name="description" content="Mechanical subjects explained with naz.js, beginning with how a piston engine works in forty live figures built with naz.js: the whole engine, the crankshaft, the piston and its rings, valves and cams, spark and fuel, and pressure, force and torque.">
+  <meta name="description" content="Mechanical subjects explained with naz.js in live figures, beginning with how a piston engine works.">
   <link rel="canonical" href="https://www.nazjs.site/site/docs/mechanical.html">
   <meta property="og:site_name" content="naz">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Mechanical · naz documentation">
-  <meta property="og:description" content="Mechanical subjects explained with naz.js, beginning with how a piston engine works in forty live figures built with naz.js: the whole engine, the crankshaft, the piston and its rings, valves and cams, spark and fuel, and pressure, force and torque.">
+  <meta property="og:description" content="Mechanical subjects explained with naz.js in live figures, beginning with how a piston engine works.">
   <meta property="og:url" content="https://www.nazjs.site/site/docs/mechanical.html">
   <meta property="og:image" content="https://www.nazjs.site/site/images/share.png">
   <meta property="og:image:width" content="1200">
@@ -53,64 +53,12 @@
     </nav>
     <article>
       <h1><small>Part VII</small>Mechanical</h1>
-      <p>This part gathers mechanical subjects explained with naz, and it begins with a whole article on how a piston engine works, written to show what naz can carry from the first idea to the finished machine, and every figure in it is built from the same engine model and the same library of parts, so each one only switches on the pieces it needs and can be dragged, played or scrubbed with the sliders beneath it.</p>
-      <p>The chapters are plain modules that each export a list of figures, and you can read them in <a href="https://github.com/iBz-04/naz.js/tree/main/site/docs/mechanical/engine">site/docs/mechanical/engine</a> and copy any figure into an article of your own.</p>
-      <ol class="chapters" id="contents"></ol>
-      <div id="figures"></div>
+      <p>This part gathers mechanical subjects, each explained as a whole article of live figures that are built from parts modelled in their real proportions.</p>
+      <dl>
+        <dt><a href="mechanical/engine.html">The piston engine</a></dt>
+        <dd>Forty figures take an engine apart, from the crankshaft, pistons and valves to the pressure in the cylinder and the torque that reaches the flywheel.</dd>
+      </dl>
     </article>
   </div>
-  <script type="module">
-    // Each chapter module exports `figures`: a list of { id, title, text, controls, build }. The page lays
-    // out a heading, the text, the figure and one element per control, then hands them to `build`.
-    const chapters = [
-      [ 'whole', 'The whole engine' ], [ 'basics', 'The idea' ], [ 'crank', 'The crankshaft' ], [ 'piston', 'The piston' ],
-      [ 'valves', 'Valves and cams' ], [ 'ignition', 'Spark and fuel' ], [ 'forces', 'Pressure, force and torque' ]
-    ];
-    const host = document.getElementById( 'figures' ), contents = document.getElementById( 'contents' );
-    window.figures = {};
-    const only = new URLSearchParams( location.search ).get( 'only' ); // ?only=id,id shows just those figures
-    for ( const [ name, title ] of chapters ) {
-
-      const module = await import( `./mechanical/engine/${ name }.js` );
-      const entries = module.figures.filter( ( entry ) => ! only || only.split( ',' ).includes( entry.id ) );
-      if ( entries.length === 0 ) continue;
-      const heading = document.createElement( 'h2' );
-      heading.id = name;
-      heading.textContent = title;
-      host.appendChild( heading );
-      const item = document.createElement( 'li' );
-      item.innerHTML = `<a href="#${ name }"></a>`;
-      item.firstChild.textContent = title;
-      contents.appendChild( item );
-      for ( const entry of entries ) {
-
-        const section = document.createElement( 'section' );
-        section.innerHTML = `<h3 id="${ entry.id }-title"></h3><p></p><figure class="example"><div id="${ entry.id }"></div></figure>`;
-        section.querySelector( 'h3' ).textContent = entry.title;
-        section.querySelector( 'p' ).innerHTML = entry.text;
-        const figure = section.querySelector( 'figure' );
-        const slots = ( entry.controls || [] ).map( ( kind, i ) => {
-
-          const el = document.createElement( 'div' );
-          el.id = `${ entry.id }_${ kind === 'segmented' ? 'seg' : 'sl' }${ i }`;
-          figure.appendChild( el );
-          return el;
-
-        } );
-        host.appendChild( section );
-        try {
-
-          window.figures[ entry.id ] = entry.build( section.querySelector( `#${ CSS.escape( entry.id ) }` ), ...slots );
-
-        } catch ( error ) {
-
-          console.error( entry.id, error );
-
-        }
-
-      }
-
-    }
-  </script>
 </body>
 </html>

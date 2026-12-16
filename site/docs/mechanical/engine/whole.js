@@ -1,6 +1,6 @@
 // The engine as a whole: the figures that open and close the article.
 import { Figure, STROKES, palette, label, labelSize } from 'naz.js/explain';
-import { engineStage, cycleSlider, turn } from './common.js';
+import { engineStage, cycleSlider, turn } from '../../common.js';
 
 export const figures = [
 	{

@@ -2,7 +2,7 @@
 // the two joined together, and then the same thing made of real engine parts.
 import { Color, Group, Shape, Vector3 } from 'naz.js';
 import { ENGINE, Figure, GasVolume, Section, palette, parts, smoothstep } from 'naz.js/explain';
-import { stage, part, cycleSlider, turn, STEEL, DARK, IRON } from './common.js';
+import { stage, part, cycleSlider, turn, STEEL, DARK, IRON } from '../../common.js';
 
 const TAU = Math.PI * 2;
 const POWDER = /*@__PURE__*/ new Color( '#3A3A3A' ), EMBER = /*@__PURE__*/ new Color( '#E0701F' ), SMOKE = /*@__PURE__*/ new Color( '#5A5A5A' ), MIXTURE = /*@__PURE__*/ new Color( '#C9A227' );

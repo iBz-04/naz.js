@@ -4,7 +4,7 @@ import {
 	Figure, EngineModel, ENGINE, STROKES, parts, palette, withAlpha, shade, label, labelSize, font, line, arrow, arrowPath, plot, project, feather,
 	smoothstep, pistonMotion, pressureCycle, atCycle, cylinderTorque, engineCycle
 } from 'naz.js/explain';
-import { stage, cycleSlider, STEEL } from './common.js';
+import { stage, cycleSlider, STEEL } from '../../common.js';
 
 const DEG = Math.PI / 180, TAU = Math.PI * 2, CYCLE = Math.PI * 4;
 const RPM = 2000, SPIN = RPM * TAU / 60; // the engine speed the plots are drawn for, in rpm and rad/s

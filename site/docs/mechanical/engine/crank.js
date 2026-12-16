@@ -3,7 +3,7 @@ import { Group, Mesh, Vector3 } from 'naz.js';
 import {
 	ENGINE, Figure, HeadlightMaterial, inkEdges, tint, palette, parts, withAlpha, shade, label, labelSize, line, arrow, circle, smoothstep
 } from 'naz.js/explain';
-import { stage, engineStage, part, turn, STEEL, DARK, IRON } from './common.js';
+import { stage, engineStage, part, turn, STEEL, DARK, IRON } from '../../common.js';
 
 const TAU = Math.PI * 2, DEG = Math.PI / 180;
 

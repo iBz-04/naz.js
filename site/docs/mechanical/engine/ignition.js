@@ -4,7 +4,7 @@ import {
 	Figure, Section, Spray, ENGINE, STROKES, parts, palette, withAlpha, shade, label, labelSize, line, circle,
 	smoothstep, fadeWindow, hash
 } from 'naz.js/explain';
-import { place, callout, stage, engineStage, part, cycleSlider, turn, STEEL, DARK, IRON } from './common.js';
+import { place, callout, stage, engineStage, part, cycleSlider, turn, STEEL, DARK, IRON } from '../../common.js';
 
 const DEG = Math.PI / 180, TAU = Math.PI * 2, CYCLE = Math.PI * 4;
 const PLASTIC = '#3B4048', RUBBER = '#3A3A3A';

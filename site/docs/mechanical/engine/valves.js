@@ -4,7 +4,7 @@ import {
 	Figure, Section, ENGINE, parts, palette, withAlpha, shade, label, labelSize, line, circle, arrow, coil, plot, feather,
 	smoothstep, logLerp
 } from 'naz.js/explain';
-import { place, callout, stage, engineStage, part, cycleSlider, turn, STEEL, DARK, IRON } from './common.js';
+import { place, callout, stage, engineStage, part, cycleSlider, turn, STEEL, DARK, IRON } from '../../common.js';
 
 const DEG = Math.PI / 180, TAU = Math.PI * 2, SIDES = [ 1, - 1 ];
 

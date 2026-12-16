@@ -1,7 +1,7 @@
 // The piston and its rings: what the parts of a piston are called, how a ring fits its bore and how the rings seal.
 import { OrthographicCamera, Quaternion, Euler, Vector3 } from 'naz.js';
 import { Figure, Section, palette, parts, withAlpha, label, labelSize, line, arrow, circle, smoothstep, logLerp, clamp } from 'naz.js/explain';
-import { stage, part, IRON } from './common.js';
+import { stage, part, IRON } from '../../common.js';
 
 const TAU = Math.PI * 2;
 
