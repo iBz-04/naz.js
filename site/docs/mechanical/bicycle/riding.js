@@ -2,7 +2,7 @@
 // push on a pedal becomes a push on the road, what grip is and where it ends, and what the two
 // brakes do to the load on each wheel.
 import { Vector3 } from 'naz.js';
-import { BICYCLE, BicycleModel, Figure, palette, shade, withAlpha, font, labelSize, clamp, sharpstep, smoothstep, hash } from 'naz.js/explain';
+import { BICYCLE, BicycleModel, Figure, Projection, palette, shade, withAlpha, font, labelSize, line, place, tone, write, reading, forceArrow, turnArrow3, massMark, clamp, smoothstep, hash } from 'naz.js/explain';
 import { stage } from '../../common.js';
 
 const TAU = Math.PI * 2, DEG = Math.PI / 180;
@@ -13,13 +13,10 @@ const GREY = { frame: '#C9CDD2', fork: '#C9CDD2' };
 const VIEW = [ 0.1, 0, 0 ];
 const NEWTON = 0.42; // mm of arrow for a newton of force
 const STEP = 1 / 120;
-const DASH = [ 5, 5 ], SOLID = [];
+const DASH = [ 5, 5 ];
 const ASPHALT = '#B5B7BB', ASPHALT_SIDE = '#8F9298', PAINT = '#EFEBDD';
 
 // --- colours and text ----------------------------------------------------------
-
-/** '#abc' or '#aabbcc' as '#aabbcc', which is the only form the colour helpers read. */
-const hex6 = ( hex ) => hex.length === 4 ? '#' + hex[ 1 ] + hex[ 1 ] + hex[ 2 ] + hex[ 2 ] + hex[ 3 ] + hex[ 3 ] : hex;
 
 let _inks = null;
 
@@ -28,216 +25,21 @@ let _inks = null;
  * weight, blue for the road holding a tyre up, teal for the road pushing a tyre along, orange
  * for what the rider's muscles do, yellow for the chain and pink for the air.
  *
- * @return {Object<string, {fill: string, ink: string, soft: string}>} The tones, plus plain strings paper, halo, text, muted and line.
+ * @return {Object<string, {fill: string, ink: string, soft: string}>} The tones, plus plain strings paper, text, muted and line.
  */
 function inks() {
 
 	if ( _inks ) return _inks;
-	const P = palette(), tone = ( hex ) => ( { fill: hex6( hex ), ink: shade( hex6( hex ), 0.58 ), soft: withAlpha( hex6( hex ), 0.24 ) } );
+	const P = palette();
 	_inks = {
 		red: tone( P.c5 ), blue: tone( P.c3 ), orange: tone( P.c1 ), teal: tone( P.c2 ), yellow: tone( P.c0 ), pink: tone( P.c4 ),
-		paper: hex6( P.paper ), halo: withAlpha( hex6( P.paper ), 0.85 ), text: hex6( P.text ), ink: hex6( P.ink ), muted: hex6( P.muted ), line: withAlpha( hex6( P.ink ), 0.42 )
+		paper: P.paper, text: P.text, ink: P.ink, muted: P.muted, line: withAlpha( P.ink, 0.42 )
 	};
 	return _inks;
 
 }
 
-const _fonts = new Map();
-
-/**
- * Writes a label with a thin halo in the paper colour, without creating anything per call.
- *
- * @param {CanvasRenderingContext2D} ctx
- * @param {string} str
- * @param {number} x
- * @param {number} y
- * @param {string} color
- * @param {number} size - px.
- * @param {string} [align='center']
- * @param {number} [alpha=1]
- */
-function write( ctx, str, x, y, color, size, align = 'center', alpha = 1 ) {
-
-	if ( alpha <= 0.004 ) return;
-	let f = _fonts.get( size );
-	if ( f === undefined ) _fonts.set( size, f = font( size, 500 ) );
-	const before = ctx.globalAlpha;
-	ctx.globalAlpha = before * alpha;
-	ctx.font = f;
-	ctx.textAlign = align;
-	ctx.textBaseline = 'middle';
-	ctx.lineJoin = 'round';
-	ctx.lineWidth = 4;
-	ctx.strokeStyle = inks().halo;
-	ctx.strokeText( str, x, y );
-	ctx.fillStyle = color;
-	ctx.fillText( str, x, y );
-	ctx.globalAlpha = before;
-
-}
-
-/**
- * A number with words around it as text that is only rebuilt when the rounded number changes.
- *
- * @param {string} unit - Written after the number, with its own leading space.
- * @param {number} [digits=0] - Decimal places.
- * @param {string} [lead=''] - Written before the number.
- * @return {function(number):string}
- */
-function reading( unit, digits = 0, lead = '' ) {
-
-	const scale = Math.pow( 10, digits );
-	let last = NaN, str = '';
-	return ( value ) => {
-
-		const r = Math.round( value * scale );
-		if ( r !== last ) {
-
-			last = r;
-			str = lead + ( r / scale ).toFixed( digits ) + unit;
-
-		}
-
-		return str;
-
-	};
-
-}
-
-/**
- * Two products set equal as text, such as '400 N × 170 mm = 701 N × 97 mm', rebuilt only when a rounded number changes.
- *
- * @param {string} unit - The unit of the two lengths.
- * @param {number} [digits=0] - Decimal places of the lengths.
- * @return {function(number, number, number, number):string} Receives a force and its arm, then the other force and its arm.
- */
-function balance( unit, digits = 0 ) {
-
-	const scale = Math.pow( 10, digits );
-	let key = '', str = '';
-	return ( f0, l0, f1, l1 ) => {
-
-		const a = Math.round( f0 ), b = Math.round( l0 * scale ), c = Math.round( f1 ), d = Math.round( l1 * scale ), k = a + '|' + b + '|' + c + '|' + d;
-		if ( k !== key ) {
-
-			key = k;
-			str = `${ a } N × ${ ( b / scale ).toFixed( digits ) } ${ unit } = ${ c } N × ${ ( d / scale ).toFixed( digits ) } ${ unit }`;
-
-		}
-
-		return str;
-
-	};
-
-}
-
-/**
- * One side of a balance of moments as text, such as 'holds it down: 834 N × 0.53 m', rebuilt only when a rounded number changes.
- *
- * @return {function(number, number, string):string} Receives newtons, metres and the words to lead with.
- */
-function balanceSide() {
-
-	let lastF = NaN, lastL = NaN, str = '';
-	return ( newtons, metres, lead ) => {
-
-		const F = Math.round( newtons ), L = Math.round( metres * 100 );
-		if ( F !== lastF || L !== lastL ) {
-
-			lastF = F;
-			lastL = L;
-			str = `${ lead }${ F } N × ${ ( L / 100 ).toFixed( 2 ) } m`;
-
-		}
-
-		return str;
-
-	};
-
-}
-
 // --- drawing --------------------------------------------------------------------
-
-/**
- * Draws a force as an arrow with a filled body and an inked outline. Short arrows get a
- * smaller head and a thinner shaft, so that a force fading to nothing shrinks away smoothly.
- *
- * @param {CanvasRenderingContext2D} ctx
- * @param {number} x0 - Tail.
- * @param {number} y0
- * @param {number} x1 - Tip.
- * @param {number} y1
- * @param {{fill: string, ink: string}} tone
- * @param {number} u - Size of one design pixel.
- * @param {number} [scale=1] - Makes the whole arrow lighter or heavier.
- */
-function force( ctx, x0, y0, x1, y1, tone, u, scale = 1 ) {
-
-	const dx = x1 - x0, dy = y1 - y0, len = Math.hypot( dx, dy );
-	if ( len < 0.6 ) return;
-	const k = sharpstep( 0, 30 * u * scale, len ), ux = dx / len, uy = dy / len, px = - uy, py = ux;
-	const hw = ( 3 + 7 * k ) * u * scale, sw = ( 1.5 + 2.6 * k ) * u * scale, hl = Math.min( len, ( 5 + 12 * k ) * u * scale );
-	const bx = x1 - ux * hl, by = y1 - uy * hl, before = ctx.globalAlpha;
-	ctx.globalAlpha = before * sharpstep( 0.6, 3, len );
-	ctx.beginPath();
-	ctx.moveTo( x0 + px * sw, y0 + py * sw );
-	ctx.lineTo( bx + px * sw, by + py * sw );
-	ctx.lineTo( bx + px * hw, by + py * hw );
-	ctx.lineTo( x1, y1 );
-	ctx.lineTo( bx - px * hw, by - py * hw );
-	ctx.lineTo( bx - px * sw, by - py * sw );
-	ctx.lineTo( x0 - px * sw, y0 - py * sw );
-	ctx.closePath();
-	ctx.fillStyle = tone.fill;
-	ctx.fill();
-	ctx.lineJoin = 'miter';
-	ctx.lineWidth = 1.25;
-	ctx.strokeStyle = tone.ink;
-	ctx.stroke();
-	ctx.lineJoin = 'round';
-	ctx.globalAlpha = before;
-
-}
-
-/** Draws the mark of a centre of mass: a ringed disc in quarters of white and a colour. */
-function centreMark( ctx, x, y, r, color = '#16181A' ) {
-
-	ctx.beginPath();
-	ctx.arc( x, y, r, 0, TAU );
-	ctx.fillStyle = '#fff';
-	ctx.fill();
-	ctx.fillStyle = color;
-	for ( let q = 0; q < 2; q ++ ) {
-
-		ctx.beginPath();
-		ctx.moveTo( x, y );
-		ctx.arc( x, y, r, q * Math.PI, q * Math.PI + Math.PI / 2 );
-		ctx.closePath();
-		ctx.fill();
-
-	}
-
-	ctx.beginPath();
-	ctx.arc( x, y, r, 0, TAU );
-	ctx.lineWidth = 1.5;
-	ctx.strokeStyle = color;
-	ctx.stroke();
-
-}
-
-/** Strokes a straight line, dashed if a pattern is given. */
-function rule( ctx, x0, y0, x1, y1, color, width, dash = SOLID ) {
-
-	ctx.beginPath();
-	ctx.moveTo( x0, y0 );
-	ctx.lineTo( x1, y1 );
-	ctx.setLineDash( dash );
-	ctx.lineWidth = width;
-	ctx.strokeStyle = color;
-	ctx.stroke();
-	ctx.setLineDash( SOLID );
-
-}
 
 /** Fills the four-sided shape through four points. */
 function quad( ctx, a, b, c, d, color ) {
@@ -352,16 +154,7 @@ function computer( ctx, x, y, w, speed ) {
 	ctx.arc( left + 2 * dw + gap * 1.55, top + dh, dh * 0.05, 0, TAU );
 	ctx.fill();
 	digit( ctx, left + 2 * dw + gap * 2.2, top, dh, tenths % 10, lit, unlit );
-	let f = _fonts.get( - 1 );
-	const size = Math.max( 7, Math.round( w * 0.085 ) );
-	if ( f === undefined || f.size !== size ) {
-
-		f = { size, font: font( size, 600 ) };
-		_fonts.set( - 1, f );
-
-	}
-
-	ctx.font = f.font;
+	ctx.font = font( Math.max( 7, Math.round( w * 0.085 ) ), 600 );
 	ctx.textAlign = 'right';
 	ctx.textBaseline = 'alphabetic';
 	ctx.fillStyle = lit;
@@ -371,7 +164,7 @@ function computer( ctx, x, y, w, speed ) {
 
 // --- the bicycle on its road --------------------------------------------------------
 
-const _v = /*@__PURE__*/ new Vector3();
+const AXLE = /*@__PURE__*/ new Vector3(), X = /*@__PURE__*/ new Vector3( 1, 0, 0 ), Y = /*@__PURE__*/ new Vector3( 0, 1, 0 );
 
 /**
  * A bicycle on a stage with a fixed view from its right side, and the means to draw on it:
@@ -395,7 +188,9 @@ function rig( o = {} ) {
 		/** Pixels to a millimetre, set by `aim`. */
 		k: 1,
 		/** Left and top of the part of the figure the scene is drawn in, and its size. */
-		x0: 0, y0: 0, width: 1, height: 1,
+		left: 0, top: 0, width: 1, height: 1,
+		/** Takes points of the bicycle's own space to the figure, set by `aim`. */
+		view: new Projection(),
 
 		/**
 		 * Poses the bicycle, tilts its road by `slope` and points the camera so that `half`
@@ -405,28 +200,28 @@ function rig( o = {} ) {
 
 			bike.root.rotation.z = slope;
 			bike.pose( R.state );
-			R.x0 = x0;
-			R.y0 = y0;
+			R.left = x0;
+			R.top = y0;
 			R.width = width;
 			R.height = height;
 			R.k = height / ( 2 * half );
 			s.frame( R, half, centre.set( cx, cy, 0 ) );
+			R.view.set( R, bike.root, s.camera );
 
 		},
 
 		/** Renders the scene into the part of the figure given to `aim`. */
 		render( f ) {
 
-			f.renderScene( s.scene, s.camera, R.x0, R.y0, R.width, R.height );
+			f.renderScene( s.scene, s.camera, R.left, R.top, R.width, R.height );
 
 		},
 
 		/** Where a point of the bicycle's own space lands on the figure. */
 		at( x, y, z, out ) {
 
-			_v.set( x, y, z ).applyMatrix4( bike.root.matrixWorld ).project( s.camera );
-			out.x = R.x0 + ( _v.x * 0.5 + 0.5 ) * R.width;
-			out.y = R.y0 + ( - _v.y * 0.5 + 0.5 ) * R.height;
+			out.x = R.view.x( x, y, z );
+			out.y = R.view.y( x, y, z );
 			return out;
 
 		},
@@ -434,10 +229,7 @@ function rig( o = {} ) {
 		/** Where a point given in the axes of one of the bicycle's parts lands on the figure. */
 		from( object, x, y, z, out ) {
 
-			_v.set( x, y, z ).applyMatrix4( object.matrixWorld ).project( s.camera );
-			out.x = R.x0 + ( _v.x * 0.5 + 0.5 ) * R.width;
-			out.y = R.y0 + ( - _v.y * 0.5 + 0.5 ) * R.height;
-			return out;
+			return place( R, object, s.camera, x, y, z, out );
 
 		},
 
@@ -460,7 +252,7 @@ function rig( o = {} ) {
 
 			}
 
-			force( ctx, a.x, a.y, b.x, b.y, tone, u, scale );
+			forceArrow( ctx, a.x, a.y, b.x, b.y, tone, scale * u );
 			return fromTail ? b : a;
 
 		},
@@ -480,8 +272,8 @@ function rig( o = {} ) {
 			R.at( x1, - depth, half, a );
 			R.at( x0, - depth, half, b );
 			quad( ctx, d, c, a, b, ASPHALT_SIDE );
-			rule( ctx, d.x, d.y, c.x, c.y, 'rgba(60,64,70,0.55)', 1 );
-			rule( ctx, a.x, a.y, b.x, b.y, 'rgba(60,64,70,0.55)', 1 );
+			line( ctx, d.x, d.y, c.x, c.y, 'rgba(60,64,70,0.55)', 1 );
+			line( ctx, a.x, a.y, b.x, b.y, 'rgba(60,64,70,0.55)', 1 );
 
 			// seams down the cut face and a broken line of paint along the far side, both moving with the road
 			const seam = 620, dash = 1500, wrap = ( m ) => ( ( distance % m ) + m ) % m, seamShift = wrap( seam ), dashShift = wrap( dash );
@@ -700,94 +492,13 @@ function tangents( ctx, x0, y0, r0, x1, y1, r1, color ) {
 	for ( let side = - 1; side <= 1; side += 2 ) {
 
 		const a = base + side * open;
-		rule( ctx, x0 + r0 * Math.cos( a ), y0 + r0 * Math.sin( a ), x1 + r1 * Math.cos( a ), y1 + r1 * Math.sin( a ), color, 1, DASH );
+		line( ctx, x0 + r0 * Math.cos( a ), y0 + r0 * Math.sin( a ), x1 + r1 * Math.cos( a ), y1 + r1 * Math.sin( a ), color, 1, DASH );
 
 	}
 
 }
 
 // --- turning forces ---------------------------------------------------------------------
-
-const ARC = /*@__PURE__*/ new Float32Array( 2 * 33 ), ARC_POINT = { x: 0, y: 0 };
-
-/**
- * Draws a torque as an arrow bent round an axle of the bicycle, in the plane the bicycle
- * lies in, so that it turns with the view. It starts at the top and sweeps further the
- * larger the torque is.
- *
- * @param {CanvasRenderingContext2D} ctx
- * @param {Object} R - The rig.
- * @param {number} cx - The axle, mm.
- * @param {number} cy
- * @param {number} cz
- * @param {number} radius - mm.
- * @param {number} amount - -1 to 1; positive sweeps the way a wheel rolling forwards turns.
- * @param {{fill: string, ink: string}} tone
- * @param {number} u
- */
-function turnArrow( ctx, R, cx, cy, cz, radius, amount, tone, u ) {
-
-	const mag = Math.abs( amount );
-	if ( mag < 0.004 ) return;
-	const n = 32, k = sharpstep( 0, 0.16, mag ), sweep = - amount * Math.PI * 1.3, p = ARC_POINT;
-	for ( let i = 0; i <= n; i ++ ) {
-
-		const a = Math.PI / 2 + sweep * i / n;
-		R.at( cx + radius * Math.cos( a ), cy + radius * Math.sin( a ), cz, p );
-		ARC[ 2 * i ] = p.x;
-		ARC[ 2 * i + 1 ] = p.y;
-
-	}
-
-	// the head takes the last part of the sweep; the band stops where the head begins
-	let length = 0;
-	for ( let i = 1; i <= n; i ++ ) length += Math.hypot( ARC[ 2 * i ] - ARC[ 2 * i - 2 ], ARC[ 2 * i + 1 ] - ARC[ 2 * i - 1 ] );
-	const hl = Math.min( length * 0.6, ( 5 + 12 * k ) * u ), hw = ( 3 + 7 * k ) * u, sw = ( 3 + 4.5 * k ) * u, before = ctx.globalAlpha;
-	let stop = n, back = 0;
-	while ( stop > 1 && back < hl ) {
-
-		back += Math.hypot( ARC[ 2 * stop ] - ARC[ 2 * stop - 2 ], ARC[ 2 * stop + 1 ] - ARC[ 2 * stop - 1 ] );
-		stop --;
-
-	}
-
-	const ex = ARC[ 2 * n ], ey = ARC[ 2 * n + 1 ], bx = ARC[ 2 * stop ], by = ARC[ 2 * stop + 1 ], l = Math.hypot( ex - bx, ey - by ) || 1, tx = ( ex - bx ) / l, ty = ( ey - by ) / l;
-	ctx.globalAlpha = before * sharpstep( 0.004, 0.03, mag );
-	ctx.lineCap = 'butt';
-	for ( let pass = 0; pass < 2; pass ++ ) {
-
-		ctx.beginPath();
-		ctx.moveTo( ARC[ 0 ], ARC[ 1 ] );
-		for ( let i = 1; i <= stop; i ++ ) ctx.lineTo( ARC[ 2 * i ], ARC[ 2 * i + 1 ] );
-		ctx.lineWidth = pass === 0 ? sw + 2.5 : sw;
-		ctx.strokeStyle = pass === 0 ? tone.ink : tone.fill;
-		ctx.stroke();
-		ctx.beginPath();
-		ctx.moveTo( ex, ey );
-		ctx.lineTo( bx - ty * hw, by + tx * hw );
-		ctx.lineTo( bx + ty * hw, by - tx * hw );
-		ctx.closePath();
-		if ( pass === 0 ) {
-
-			ctx.lineWidth = 2.5;
-			ctx.lineJoin = 'miter';
-			ctx.strokeStyle = tone.ink;
-			ctx.stroke();
-			ctx.lineJoin = 'round';
-
-		} else {
-
-			ctx.fillStyle = tone.fill;
-			ctx.fill();
-
-		}
-
-	}
-
-	ctx.lineCap = 'round';
-	ctx.globalAlpha = before;
-
-}
 
 /**
  * Where the upper run of the chain leaves a sprocket: the unit vector from the sprocket's
@@ -1147,7 +858,7 @@ export const figures = [
 		build( container, leanEl ) {
 
 			const I = inks(), R = rig(), bike = R.bike, S = { saddle: 0, pedals: 0, hands: 0, seat: 0 }, seat = new Vector3(), N = { rear: 0, front: 0, along: 0, weight: 0 };
-			const rearText = reading( ' N' ), frontText = reading( ' N' ), p = { x: 0, y: 0 };
+			const rearText = reading( '{0} N' ), frontText = reading( '{0} N' ), p = { x: 0, y: 0 };
 			const fig = new Figure( container, {
 				aspect: 1.25,
 				animated: true,
@@ -1200,7 +911,7 @@ export const figures = [
 		build( container, leanEl ) {
 
 			const I = inks(), R = rig(), bike = R.bike, N = { rear: 0, front: 0, along: 0, weight: 0 };
-			const rearText = reading( ' m', 2 ), frontText = reading( ' m', 2 ), rearN = reading( ' N × ' ), frontN = reading( ' N × ' ), weightText = reading( ' N' ), p = { x: 0, y: 0 }, q = { x: 0, y: 0 }, r = { x: 0, y: 0 }, t = { x: 0, y: 0 };
+			const rearText = reading( '{0} m', 2 ), frontText = reading( '{0} m', 2 ), rearN = reading( '{0} N × ' ), frontN = reading( '{0} N × ' ), weightText = reading( '{0} N' ), p = { x: 0, y: 0 }, q = { x: 0, y: 0 }, r = { x: 0, y: 0 }, t = { x: 0, y: 0 };
 			const fig = new Figure( container, {
 				aspect: 1.25,
 				label: 'A rider on a bicycle with the centre of mass, the weight and the two forces from the road',
@@ -1232,7 +943,7 @@ export const figures = [
 
 					R.at( com.x, com.y, 0, p );
 					R.at( com.x, top - Math.max( N.rear, N.front ) * NEWTON - 70, 0, q );
-					rule( ctx, p.x, p.y, q.x, q.y, I.line, 1.25, DASH );
+					line( ctx, p.x, p.y, q.x, q.y, I.line, 1.25, DASH );
 					const row = q.y + size * 0.9;
 					write( ctx, rearN( N.rear ) + rearText( ( com.x - xr ) / 1000 ), q.x - 8 * u, row, I.blue.ink, size, 'right' );
 					write( ctx, frontN( N.front ) + frontText( ( xf - com.x ) / 1000 ), q.x + 8 * u, row, I.blue.ink, size, 'left' );
@@ -1243,10 +954,10 @@ export const figures = [
 					const tip = R.push( ctx, com.x, com.y, 0, 0, - 1, N.weight, I.red, u, true );
 					write( ctx, weightText( N.weight ), tip.x + 12 * u, tip.y - 26 * u, I.red.ink, size, 'left' );
 					R.at( bike.comBike.x, bike.comBike.y, 0, q );
-					centreMark( ctx, q.x, q.y, 6 * u, '#7E848C' );
+					massMark( ctx, q.x, q.y, 6 * u, '#7E848C' );
 					R.at( bike.comRider.x, bike.comRider.y, 0, q );
-					centreMark( ctx, q.x, q.y, 6 * u, shade( I.yellow.fill, 0.62 ) );
-					centreMark( ctx, p.x, p.y, 8.5 * u );
+					massMark( ctx, q.x, q.y, 6 * u, shade( I.yellow.fill, 0.62 ) );
+					massMark( ctx, p.x, p.y, 8.5 * u );
 
 				}
 			} );
@@ -1263,7 +974,7 @@ export const figures = [
 		build( container, slopeEl ) {
 
 			const I = inks(), R = rig(), bike = R.bike, N = { rear: 0, front: 0, along: 0, weight: 0 };
-			const rearN = reading( ' N' ), frontN = reading( ' N' ), gripN = reading( ' N' ), slopeText = reading( '°', 0 ), p = { x: 0, y: 0 }, q = { x: 0, y: 0 }, r = { x: 0, y: 0 }, t = { x: 0, y: 0 };
+			const rearN = reading( '{0} N' ), frontN = reading( '{0} N' ), gripN = reading( '{0} N' ), slopeText = reading( '{0}°' ), p = { x: 0, y: 0 }, q = { x: 0, y: 0 }, r = { x: 0, y: 0 }, t = { x: 0, y: 0 };
 			const fig = new Figure( container, {
 				aspect: 1.25,
 				label: 'A bicycle and rider held on a slope, with the weight and the forces from the road',
@@ -1297,20 +1008,20 @@ export const figures = [
 					// a level line to measure the slope from
 					R.at( xr - 520 * cs, 520 * sn, 0, p );
 					R.at( xr + 1750 * cs, - 1750 * sn, 0, q );
-					rule( ctx, p.x, p.y, q.x, q.y, I.line, 1, DASH );
+					line( ctx, p.x, p.y, q.x, q.y, I.line, 1, DASH );
 					write( ctx, slopeText( Math.abs( slope ) / DEG ), q.x + 6 * u, q.y - Math.sign( slope ) * size * 0.75, I.text, size, 'left', smoothstep( 0.4 * DEG, 1.5 * DEG, Math.abs( slope ) ) );
 
 					// the line of the weight down to the road
 					R.at( com.x, com.y, 0, p );
 					R.at( foot + 420 * sn, - 420 * cs, 0, q );
-					rule( ctx, p.x, p.y, q.x, q.y, I.line, 1.25, DASH );
+					line( ctx, p.x, p.y, q.x, q.y, I.line, 1.25, DASH );
 
 					R.push( ctx, xr, 0, 0, 0, 1, N.rear, I.blue, u );
 					R.push( ctx, xf, 0, 0, 0, 1, N.front, I.blue, u );
 					const tail = R.push( ctx, xf, 0, 0, Math.sign( N.along ), 0, Math.abs( N.along ) * 2, I.teal, u );
 					write( ctx, gripN( Math.abs( N.along ) ), tail.x, tail.y - size * 0.95, I.teal.ink, size, 'center', smoothstep( 20, 50, Math.abs( N.along ) ) );
 					R.push( ctx, com.x, com.y, 0, - sn, - cs, N.weight, I.red, u, true );
-					centreMark( ctx, p.x, p.y, 8.5 * u );
+					massMark( ctx, p.x, p.y, 8.5 * u );
 
 				}
 			} );
@@ -1327,7 +1038,7 @@ export const figures = [
 		build( container, leanEl ) {
 
 			const I = inks(), R = rig(), bike = R.bike, N = { rear: 0, front: 0, along: 0, weight: 0 };
-			const rearText = reading( ' mm flat' ), frontText = reading( ' mm flat' ), rearN = reading( ' N' ), frontN = reading( ' N' ), p = { x: 0, y: 0 };
+			const rearText = reading( '{0} mm flat' ), frontText = reading( '{0} mm flat' ), rearN = reading( '{0} N' ), frontN = reading( '{0} N' ), p = { x: 0, y: 0 };
 			const fig = new Figure( container, {
 				aspect: 1.25,
 				label: 'A rider on a bicycle with two magnified views of the tyres pressed flat against the road',
@@ -1350,7 +1061,7 @@ export const figures = [
 						tangents( ctx, p.x, p.y, 7 * u, cx, cy, r, I.line );
 						lens( ctx, cx, cy, r, sink );
 						const base = cy + r * 0.5;
-						force( ctx, cx, base + n * 0.13 * u + 6 * u, cx, base + 2 * u, I.blue, u );
+						forceArrow( ctx, cx, base + n * 0.13 * u + 6 * u, cx, base + 2 * u, I.blue, u );
 						write( ctx, i === 0 ? rearN( n ) : frontN( n ), cx + 14 * u, base + 0.28 * r, I.blue.ink, size, 'left' );
 						write( ctx, i === 0 ? rearText( flat ) : frontText( flat ), cx, cy - r - size * 0.8, I.text, size );
 
@@ -1370,7 +1081,7 @@ export const figures = [
 		build( container ) {
 
 			const I = inks(), R = rig(), bike = R.bike, N = { rear: 0, front: 0, along: 0, weight: 0 };
-			const rearText = reading( ' N' ), frontText = reading( ' N' ), pedalText = reading( ' N' ), saddleText = reading( ' N' ), p = { x: 0, y: 0 };
+			const rearText = reading( '{0} N' ), frontText = reading( '{0} N' ), pedalText = reading( '{0} N' ), saddleText = reading( '{0} N' ), p = { x: 0, y: 0 };
 			let angle = 0.6;
 			const fig = new Figure( container, {
 				aspect: 1.25,
@@ -1428,7 +1139,7 @@ export const figures = [
 		build( container, crankEl ) {
 
 			const I = inks(), R = rig( { rider: false, drag: true, euler: [ 0.22, - 0.42, 0 ] } ), bike = R.bike, run = chainRun( bike.layout, {} );
-			const chainText = reading( ' N' ), roadText = reading( ' N' ), p = { x: 0, y: 0 }, push = 400;
+			const chainText = reading( '{0} N' ), roadText = reading( '{0} N' ), p = { x: 0, y: 0 }, push = 400;
 			const fig = new Figure( container, {
 				aspect: 1.5,
 				control: R.control,
@@ -1443,12 +1154,12 @@ export const figures = [
 					R.at( - 900, 0, 0, p );
 					const x0 = p.x, y0 = p.y;
 					R.at( 1900, 0, 0, p );
-					rule( ctx, x0, y0, p.x, p.y, I.line, 1.5 );
+					line( ctx, x0, y0, p.x, p.y, I.line, 1.5 );
 					R.render( f );
 					const torque = push * CRANK * Math.sin( angle ), chain = torque / ( RING / 1000 ), road = torque / BICYCLE.gear / RADIUS, z = BICYCLE.chainline;
 
-					turnArrow( ctx, R, L.bb[ 0 ], L.bb[ 1 ], z + 26, 62, torque / 70, I.orange, u );
-					turnArrow( ctx, R, 0, L.rear[ 1 ], z + 14, 46, torque / BICYCLE.gear / 70 * 2, I.yellow, u );
+					turnArrow3( ctx, R.view, AXLE.set( L.bb[ 0 ], L.bb[ 1 ], z + 26 ), X, Y, 62, Math.PI / 2, - ( torque / 70 ) * Math.PI * 1.3, I.orange, u );
+					turnArrow3( ctx, R.view, AXLE.set( 0, L.rear[ 1 ], z + 14 ), X, Y, 46, Math.PI / 2, - ( torque / BICYCLE.gear / 70 * 2 ) * Math.PI * 1.3, I.yellow, u );
 					const pedal = bike.pedalRight;
 					R.push( ctx, pedal.x, pedal.y + 14, pedal.z, 0, - 1, push, I.orange, u );
 					R.at( pedal.x, pedal.y + 14 + push * NEWTON, pedal.z, p );
@@ -1477,7 +1188,7 @@ export const figures = [
 		controls: [ 'slider' ],
 		build( container, pushEl ) {
 
-			const I = inks(), R = rig( { rider: false } ), bike = R.bike, run = chainRun( bike.layout, {} ), text = balance( 'mm' ), chainText = reading( ' N' ), pushText = reading( ' N' ), p = { x: 0, y: 0 }, q = { x: 0, y: 0 };
+			const I = inks(), R = rig( { rider: false } ), bike = R.bike, run = chainRun( bike.layout, {} ), text = reading( '{0} N × {1} mm = {2} N × {3} mm' ), chainText = reading( '{0} N' ), pushText = reading( '{0} N' ), p = { x: 0, y: 0 }, q = { x: 0, y: 0 };
 			const fig = new Figure( container, {
 				aspect: 1.6,
 				label: 'A crank and chainring from the side with the push on the pedal and the pull of the chain',
@@ -1493,9 +1204,9 @@ export const figures = [
 					// the two arms of the lever
 					R.at( bx, by, z, p );
 					R.at( bx + BICYCLE.crank, by, z, q );
-					rule( ctx, p.x, p.y, q.x, q.y, I.orange.fill, 3.5 * u );
+					line( ctx, p.x, p.y, q.x, q.y, I.orange.fill, 3.5 * u );
 					R.at( tx, ty, z, q );
-					rule( ctx, p.x, p.y, q.x, q.y, I.yellow.fill, 3.5 * u );
+					line( ctx, p.x, p.y, q.x, q.y, I.yellow.fill, 3.5 * u );
 					ctx.beginPath();
 					ctx.arc( p.x, p.y, 4.5 * u, 0, TAU );
 					ctx.fillStyle = I.ink;
@@ -1521,7 +1232,7 @@ export const figures = [
 		controls: [ 'slider' ],
 		build( container, pushEl ) {
 
-			const I = inks(), R = rig( { rider: false } ), bike = R.bike, run = chainRun( bike.layout, {} ), text = balance( 'mm' ), chainText = reading( ' N' ), roadText = reading( ' N' ), p = { x: 0, y: 0 }, q = { x: 0, y: 0 };
+			const I = inks(), R = rig( { rider: false } ), bike = R.bike, run = chainRun( bike.layout, {} ), text = reading( '{0} N × {1} mm = {2} N × {3} mm' ), chainText = reading( '{0} N' ), roadText = reading( '{0} N' ), p = { x: 0, y: 0 }, q = { x: 0, y: 0 };
 			const fig = new Figure( container, {
 				aspect: 1.6,
 				label: 'A rear wheel from the side with the pull of the chain on its sprocket and the push of the road on its tyre',
@@ -1533,15 +1244,15 @@ export const figures = [
 					R.aim( f, 265, 150, 215 );
 					R.at( - 900, 0, 0, p );
 					R.at( 1900, 0, 0, q );
-					rule( ctx, p.x, p.y, q.x, q.y, I.line, 1.5 );
+					line( ctx, p.x, p.y, q.x, q.y, I.line, 1.5 );
 					R.render( f );
 					const chain = push * BICYCLE.crank / RING, road = chain * COG / BICYCLE.wheelRadius, tx = COG * run.nx, ty = ay + COG * run.ny, k = 0.42;
 
 					R.at( 0, ay, z, p );
 					R.at( 0, 0, z, q );
-					rule( ctx, p.x, p.y, q.x, q.y, I.teal.fill, 3.5 * u );
+					line( ctx, p.x, p.y, q.x, q.y, I.teal.fill, 3.5 * u );
 					R.at( tx, ty, z, q );
-					rule( ctx, p.x, p.y, q.x, q.y, I.yellow.fill, 3.5 * u );
+					line( ctx, p.x, p.y, q.x, q.y, I.yellow.fill, 3.5 * u );
 					ctx.beginPath();
 					ctx.arc( p.x, p.y, 4.5 * u, 0, TAU );
 					ctx.fillStyle = I.ink;
@@ -1567,7 +1278,7 @@ export const figures = [
 		controls: [ 'slider' ],
 		build( container, effortEl ) {
 
-			const I = inks(), R = rideRig(), bike = R.bike, ride = R.ride, roadText = reading( ' N' );
+			const I = inks(), R = rideRig(), bike = R.bike, ride = R.ride, roadText = reading( '{0} N' );
 			const fig = new Figure( container, {
 				aspect: 1.25,
 				animated: true,
@@ -1629,13 +1340,13 @@ export const figures = [
 					ctx.globalAlpha = before * smoothstep( 0, 0.12, pull );
 					R.from( lever, 22 + long, - 62, 0, a );
 					R.from( lever, 22, - 62, 0, b );
-					force( ctx, a.x, a.y, b.x, b.y, I.orange, u );
+					forceArrow( ctx, a.x, a.y, b.x, b.y, I.orange, u );
 					for ( let side = - 1; side <= 1; side += 2 ) {
 
 						const arm = side < 0 ? brake.first : brake.second;
 						R.from( arm, 6, - reach, side * ( 21 + long * 0.8 ), a );
 						R.from( arm, 6, - reach, side * 21, b );
-						force( ctx, a.x, a.y, b.x, b.y, I.red, u );
+						forceArrow( ctx, a.x, a.y, b.x, b.y, I.red, u );
 
 					}
 
@@ -1655,7 +1366,7 @@ export const figures = [
 		controls: [ 'slider' ],
 		build( container, brakeEl ) {
 
-			const I = inks(), R = rideRig(), bike = R.bike, ride = R.ride, rearText = reading( ' N' ), frontText = reading( ' N' );
+			const I = inks(), R = rideRig(), bike = R.bike, ride = R.ride, rearText = reading( '{0} N' ), frontText = reading( '{0} N' );
 			ride.reset( 8.3 );
 			const fig = new Figure( container, {
 				aspect: 1.25,
@@ -1704,7 +1415,7 @@ export const figures = [
 		build( container, loadEl ) {
 
 			const I = inks(), R = wheelOnly( rig( { rider: false, euler: [ 0.32, - 0.62, 0 ] } ) ), a = { x: 0, y: 0 }, b = { x: 0, y: 0 }, c = { x: 0, y: 0 }, d = { x: 0, y: 0 };
-			const sizeText = reading( ' mm long, ' ), wideText = reading( ' mm wide' ), areaText = reading( ' cm² × 6 bar = ', 1 ), loadText = reading( ' N' ), pressure = 0.6; // N/mm²
+			const sizeText = reading( '{0} mm long, ' ), wideText = reading( '{0} mm wide' ), areaText = reading( '{0} cm² × 6 bar = ', 1 ), loadText = reading( '{0} N' ), pressure = 0.6; // N/mm²
 			const fig = new Figure( container, {
 				aspect: 1.6,
 				label: 'A bicycle wheel standing on a slab, and the print its tyre leaves, which grows with the load',
@@ -1810,7 +1521,7 @@ export const figures = [
 		controls: [ 'slider', 'slider' ],
 		build( container, roadEl, rimEl ) {
 
-			const I = inks(), R = wheelOnly( rig( { rider: false } ) ), p = { x: 0, y: 0 }, q = { x: 0, y: 0 }, slipText = reading( ' %', 0, 'slip ' ), slow = 0.11, pitch = TAU * BICYCLE.wheelRadius / 16;
+			const I = inks(), R = wheelOnly( rig( { rider: false } ) ), p = { x: 0, y: 0 }, q = { x: 0, y: 0 }, slipText = reading( 'slip {0} %' ), slow = 0.11, pitch = TAU * BICYCLE.wheelRadius / 16;
 			let road = 0, rim = 0;
 			const fig = new Figure( container, {
 				aspect: 1.5,
@@ -1862,7 +1573,7 @@ export const figures = [
 
 					// the two speeds: the axle over the road, and the tread round the axle
 					R.push( ctx, cx, cy, 60, 1, 0, v * 45 / NEWTON, I.yellow, u, true );
-					turnArrow( ctx, R, cx, cy, 60, 150, w / 8 * 0.85, I.blue, u );
+					turnArrow3( ctx, R.view, AXLE.set( cx, cy, 60 ), X, Y, 150, Math.PI / 2, - ( w / 8 * 0.85 ) * Math.PI * 1.3, I.blue, u );
 					const slip = v > 0.05 ? ( w - v ) / v : 0, known = smoothstep( 0.05, 0.4, v );
 					R.at( cx, - 225, 0, p );
 					write( ctx, slipText( slip * 100 ), p.x, p.y, I.text, labelSize( 20 ), 'center', known );
@@ -1885,7 +1596,7 @@ export const figures = [
 		controls: [ 'slider' ],
 		build( container, slipEl ) {
 
-			const I = inks(), slipText = reading( ' %', 0, 'slip ' ), CARCASS = 300, LENGTH = 26, GROUND = 320, COUNT = 270, REACH = 5.2;
+			const I = inks(), slipText = reading( 'slip {0} %' ), CARCASS = 300, LENGTH = 26, GROUND = 320, COUNT = 270, REACH = 5.2;
 			const half = Math.sqrt( ( CARCASS + LENGTH ) * ( CARCASS + LENGTH ) - GROUND * GROUND );
 			let base = 0, road = 0;
 			const fig = new Figure( container, {
@@ -1917,7 +1628,7 @@ export const figures = [
 
 					}
 
-					rule( ctx, 0, gy, W, gy, '#3D4046', 1.5 );
+					line( ctx, 0, gy, W, gy, '#3D4046', 1.5 );
 
 					// the wheel: rim, sidewall and the band the bristles grow from
 					disc( ctx, cx, cy, ( CARCASS + 1 ) * s, '#3D4046', '#24262A' );
@@ -1981,7 +1692,7 @@ export const figures = [
 
 					// what all the bent bristles add up to
 					const share = most > 0 ? sum / most : 0;
-					force( ctx, cx - share * 55 * u, gy + 30 * u, cx + share * 55 * u, gy + 30 * u, I.teal, u );
+					forceArrow( ctx, cx - share * 55 * u, gy + 30 * u, cx + share * 55 * u, gy + 30 * u, I.teal, u );
 					write( ctx, slipText( slip * 100 ), W - 12 * u, H - size * 0.9, I.text, size, 'right' );
 					write( ctx, 'the road pushes the tyre forwards', cx, H - size * 0.9, I.teal.ink, size, 'center', smoothstep( 0.05, 0.2, share ) );
 					write( ctx, 'the road pushes the tyre backwards', cx, H - size * 0.9, I.teal.ink, size, 'center', smoothstep( 0.05, 0.2, - share ) );
@@ -2000,7 +1711,7 @@ export const figures = [
 		controls: [ 'slider' ],
 		build( container, slipEl ) {
 
-			const I = inks(), R = wheelOnly( rig( { rider: false } ) ), valueText = reading( ' of the load', 2 ), TICKS = [ '−0.4', '−0.2', '0', '0.2', '0.4' ];
+			const I = inks(), R = wheelOnly( rig( { rider: false } ) ), valueText = reading( '{0} of the load', 2 ), TICKS = [ '−0.4', '−0.2', '0', '0.2', '0.4' ];
 			const box = { mx: 0, my: 0, w: 1, h: 1 }, px = ( k ) => box.mx + k * box.w, py = ( g ) => box.my - g * box.h;
 			const fig = new Figure( container, {
 				aspect: 1.6,
@@ -2015,10 +1726,10 @@ export const figures = [
 					box.w = x1 - x0;
 					box.h = ( y1 - y0 ) / 2.2;
 
-					for ( let i = - 5; i <= 5; i ++ ) rule( ctx, px( i / 10 ), y0, px( i / 10 ), y1, withAlpha( I.ink, 0.08 ), 1 );
-					for ( let i = - 2; i <= 2; i ++ ) rule( ctx, x0, py( i / 2 ), x1, py( i / 2 ), withAlpha( I.ink, 0.08 ), 1 );
-					rule( ctx, x0, my, x1, my, I.line, 1.25 );
-					rule( ctx, mx, y0, mx, y1, I.line, 1.25 );
+					for ( let i = - 5; i <= 5; i ++ ) line( ctx, px( i / 10 ), y0, px( i / 10 ), y1, withAlpha( I.ink, 0.08 ), 1 );
+					for ( let i = - 2; i <= 2; i ++ ) line( ctx, x0, py( i / 2 ), x1, py( i / 2 ), withAlpha( I.ink, 0.08 ), 1 );
+					line( ctx, x0, my, x1, my, I.line, 1.25 );
+					line( ctx, mx, y0, mx, y1, I.line, 1.25 );
 					for ( let i = 0; i < 5; i ++ ) if ( i !== 2 ) write( ctx, TICKS[ i ], px( ( i - 2 ) * 0.2 ), my + small * 0.9, I.muted, small );
 					write( ctx, '1', mx - 8 * u, py( 1 ), I.muted, small, 'right' );
 					write( ctx, '−1', mx - 8 * u, py( - 1 ), I.muted, small, 'right' );
@@ -2039,7 +1750,7 @@ export const figures = [
 					ctx.lineWidth = 3 * u;
 					ctx.strokeStyle = I.teal.fill;
 					ctx.stroke();
-					rule( ctx, px( slip ), my, px( slip ), py( grip ), withAlpha( I.teal.fill, 0.7 ), 1.5, DASH );
+					line( ctx, px( slip ), my, px( slip ), py( grip ), withAlpha( I.teal.fill, 0.7 ), 1.5, DASH );
 					ctx.beginPath();
 					ctx.arc( px( slip ), py( grip ), 6 * u, 0, TAU );
 					ctx.fillStyle = I.teal.fill;
@@ -2070,7 +1781,7 @@ export const figures = [
 		build( container, brakeEl ) {
 
 			const I = inks(), R = rideRig(), bike = R.bike, ride = R.ride, marks = skidMarks(), p = { x: 0, y: 0 };
-			const rearText = reading( ' N' ), frontText = reading( ' N' ), gripText = reading( ' N' ), slowText = reading( ' g', 2, 'slowing at ' );
+			const rearText = reading( '{0} N' ), frontText = reading( '{0} N' ), gripText = reading( '{0} N' ), slowText = reading( 'slowing at {0} g', 2 );
 			let locked = 0;
 			ride.reset( 8.3 );
 			const fig = new Figure( container, {
@@ -2128,7 +1839,7 @@ export const figures = [
 		build( container, brakeEl ) {
 
 			const I = inks(), R = rideRig(), bike = R.bike, ride = R.ride, p = { x: 0, y: 0 };
-			const rearText = reading( ' N' ), frontText = reading( ' N' ), gripText = reading( ' N' ), slowText = reading( ' g', 2, 'slowing at ' );
+			const rearText = reading( '{0} N' ), frontText = reading( '{0} N' ), gripText = reading( '{0} N' ), slowText = reading( 'slowing at {0} g', 2 );
 			let slider = null, fallen = 0;
 			ride.reset( 8.3 );
 			const fig = new Figure( container, {
@@ -2175,7 +1886,7 @@ export const figures = [
 					const grip = ride.over ? 0 : Math.max( 0, - ride.ff ), tail = R.push( ctx, BICYCLE.wheelbase, 0, 0, - 1, 0, grip, I.teal, u );
 					write( ctx, gripText( grip ), tail.x + 8 * u, tail.y - size * 0.8, I.teal.ink, size, 'left', smoothstep( 6, 20, grip ) );
 					R.at( bike.com.x, bike.com.y, 0, p );
-					centreMark( ctx, p.x, p.y, 8.5 * u );
+					massMark( ctx, p.x, p.y, 8.5 * u );
 					computer( ctx, 16 * u, 16 * u, 150 * u, ride.vx );
 					write( ctx, slowText( Math.max( 0, - ride.accel ) / GRAVITY ), f.width - 16 * u, 16 * u + size * 0.6, I.text, size, 'right', smoothstep( 0.2, 0.6, - ride.accel ) * ( 1 - fallen ) );
 					write( ctx, 'over the bars: let the brake go to try again', f.width - 16 * u, 16 * u + size * 0.6, I.red.ink, size, 'right', fallen );
@@ -2195,7 +1906,7 @@ export const figures = [
 		build( container, timeEl ) {
 
 			const I = inks(), R = rideRig(), bike = R.bike, ride = R.ride, p = { x: 0, y: 0 }, q = { x: 0, y: 0 };
-			const rearText = reading( ' N' ), frontText = reading( ' N' ), holdText = balanceSide(), liftText = balanceSide(), timeText = reading( ' s', 2 );
+			const rearText = reading( '{0} N' ), frontText = reading( '{0} N' ), holdText = reading( 'holds it down: {0} N × {1} m', 0, 2 ), liftText = reading( 'tips it over: {0} N × {1} m', 0, 2 ), timeText = reading( '{0} s', 2 );
 			const fig = new Figure( container, {
 				aspect: 1.25,
 				label: 'A rider braking so hard with the front brake that the bicycle turns over its front wheel, step by step',
@@ -2220,9 +1931,9 @@ export const figures = [
 					// the two arms about the front tyre's patch
 					R.at( front, 0, 0, p );
 					R.at( com.x, 0, 0, q );
-					rule( ctx, p.x, p.y, q.x, q.y, I.red.fill, 3.5 * u );
+					line( ctx, p.x, p.y, q.x, q.y, I.red.fill, 3.5 * u );
 					R.at( com.x, com.y, 0, p );
-					rule( ctx, q.x, q.y, p.x, p.y, I.teal.fill, 3.5 * u );
+					line( ctx, q.x, q.y, p.x, p.y, I.teal.fill, 3.5 * u );
 
 					for ( let i = 0; i < 2; i ++ ) {
 
@@ -2235,11 +1946,11 @@ export const figures = [
 
 					R.push( ctx, front, 0, 0, - 1, 0, grip, I.teal, u );
 					R.push( ctx, com.x, com.y, 0, 0, - 1, weight, I.red, u, true );
-					centreMark( ctx, p.x, p.y, 8.5 * u );
+					massMark( ctx, p.x, p.y, 8.5 * u );
 					const left = 16 * u, top = 16 * u + size * 0.6;
 					write( ctx, timeText( f.params.time ), left, top, I.text, size, 'left' );
-					write( ctx, holdText( weight, Math.max( 0, front - com.x ) / 1000, 'holds it down: ' ), f.width - left, top, I.red.ink, size, 'right' );
-					write( ctx, liftText( grip, com.y / 1000, 'tips it over: ' ), f.width - left, top + size * 1.4, I.teal.ink, size, 'right' );
+					write( ctx, holdText( weight, Math.max( 0, front - com.x ) / 1000 ), f.width - left, top, I.red.ink, size, 'right' );
+					write( ctx, liftText( grip, com.y / 1000 ), f.width - left, top + size * 1.4, I.teal.ink, size, 'right' );
 
 				}
 			} );
@@ -2255,7 +1966,7 @@ export const figures = [
 		controls: [ 'slider' ],
 		build( container, effortEl ) {
 
-			const I = inks(), R = rideRig(), bike = R.bike, ride = R.ride, driveText = reading( ' N' ), airText = reading( ' N' );
+			const I = inks(), R = rideRig(), bike = R.bike, ride = R.ride, driveText = reading( '{0} N' ), airText = reading( '{0} N' );
 			let drive = 0;
 			ride.air = AIR;
 			ride.reset( 4 );
@@ -2299,7 +2010,7 @@ export const figures = [
 		controls: [ 'slider', 'slider' ],
 		build( container, slopeEl, effortEl ) {
 
-			const I = inks(), R = rideRig(), bike = R.bike, ride = R.ride, driveText = reading( ' N' ), airText = reading( ' N' ), weightText = reading( ' N' ), p = { x: 0, y: 0 };
+			const I = inks(), R = rideRig(), bike = R.bike, ride = R.ride, driveText = reading( '{0} N' ), airText = reading( '{0} N' ), weightText = reading( '{0} N' ), p = { x: 0, y: 0 };
 			let drive = 0, stalled = 0;
 			ride.air = AIR;
 			ride.stall = true;
@@ -2334,7 +2045,7 @@ export const figures = [
 					const tip = R.push( ctx, x, y, 0, - 1, 0, pull * 8, I.red, u, true );
 					R.at( x, y, 0, p );
 					write( ctx, weightText( pull ), tip.x - 8 * u, tip.y, I.red.ink, size, 'right', smoothstep( 4, 12, pull ) );
-					centreMark( ctx, p.x, p.y, 8.5 * u );
+					massMark( ctx, p.x, p.y, 8.5 * u );
 					computer( ctx, 16 * u, 16 * u, 150 * u, ride.vx );
 					write( ctx, 'too steep for this effort', f.width - 16 * u, 16 * u + size * 0.6, I.red.ink, size, 'right', stalled );
 
