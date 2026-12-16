@@ -745,7 +745,6 @@ function gasLayersFigure( container ) {
 function roughSurfaceFigure( container ) {
 
 	const P = palette(), N = 5000, RADIUS = 0.016, FLOOR = - 0.62, WIND = 0.7, SLABS = 6, SHOWN = 36;
-	const gas = new ParticleGas( { count: N, dimensions: 3, radius: RADIUS, min: [ - 1, FLOOR, - 1 ], max: [ 1, 1, 1 ], boundary: [ 'periodic', 'wall', 'periodic' ], speed: 1 } );
 	const points = createParticlePoints( N, { radius: RADIUS, color: '#B9BDC2', highlightColor: P.c5 } );
 	const struck = new Float32Array( N ).fill( 9 ), glow = new Float32Array( N ), recent = new Int32Array( SHOWN ).fill( - 1 );
 	const mean = new Float32Array( SLABS ), sum = new Float32Array( SLABS ), tally = new Int32Array( SLABS );
@@ -754,6 +753,15 @@ function roughSurfaceFigure( container ) {
 	// the surface: a sum of waves that repeats across the box, so that it has no seam
 	const K = Math.PI, BASE = - 0.3;
 	const height = ( x, z ) => BASE + 0.085 * Math.sin( 3 * K * x + 1 ) * Math.cos( 2 * K * z ) + 0.07 * Math.sin( 5 * K * x + 4 * K * z + 2 ) + 0.055 * Math.cos( 4 * K * x - 7 * K * z ) + 0.04 * Math.sin( 9 * K * z + 0.5 ) * Math.sin( 6 * K * x );
+	const gas = new ParticleGas( { count: N, dimensions: 3, radius: RADIUS, min: [ - 1, FLOOR, - 1 ], max: [ 1, 1, 1 ], boundary: [ 'periodic', 'wall', 'periodic' ], speed: 1, ground: height } );
+	gas.onGroundHit = ( i ) => {
+
+		struck[ i ] = 0;
+		recent[ next ] = i;
+		next = ( next + 1 ) % SHOWN;
+
+	};
+
 	const geometry = new PlaneGeometry( 2, 2, 110, 110 );
 	geometry.rotateX( - Math.PI / 2 );
 	const at = geometry.attributes.position;
@@ -775,8 +783,6 @@ function roughSurfaceFigure( container ) {
 		const x = gas.position, v = gas.velocity;
 		for ( let i = 0; i < N; i ++ ) {
 
-			const floor = height( x[ 3 * i ], x[ 3 * i + 2 ] ) + RADIUS;
-			if ( x[ 3 * i + 1 ] < floor ) x[ 3 * i + 1 ] = floor + ( 1 - RADIUS - floor ) * ( ( x[ 3 * i + 1 ] - FLOOR ) / ( floor - FLOOR ) );
 			v[ 3 * i ] += WIND * clamp( ( x[ 3 * i + 1 ] - BASE ) / ( 1 - BASE ), 0, 1 );
 
 		}
@@ -800,38 +806,15 @@ function roughSurfaceFigure( container ) {
 		reset: start,
 		step( f, h ) {
 
+			for ( let i = 0; i < N; i ++ ) struck[ i ] += h;
 			gas.step( h );
-			const x = gas.position, v = gas.velocity, e = 1e-3;
+			const x = gas.position, v = gas.velocity;
 			let top = 0, topCount = 0, energy = 0;
 			sum.fill( 0 );
 			tally.fill( 0 );
 			for ( let i = 0; i < N; i ++ ) {
 
-				const px = x[ 3 * i ], py = x[ 3 * i + 1 ], pz = x[ 3 * i + 2 ], under = height( px, pz );
-				struck[ i ] += h;
-				if ( py < under + RADIUS ) {
-
-					// bounce off the slope under the molecule like a ball off a hard hillside
-					let nx = - ( height( px + e, pz ) - height( px - e, pz ) ) / ( 2 * e ), nz = - ( height( px, pz + e ) - height( px, pz - e ) ) / ( 2 * e );
-					const l = 1 / Math.hypot( nx, 1, nz );
-					nx *= l;
-					nz *= l;
-					const dot = v[ 3 * i ] * nx + v[ 3 * i + 1 ] * l + v[ 3 * i + 2 ] * nz;
-					if ( dot < 0 ) {
-
-						v[ 3 * i ] -= 2 * dot * nx;
-						v[ 3 * i + 1 ] -= 2 * dot * l;
-						v[ 3 * i + 2 ] -= 2 * dot * nz;
-						struck[ i ] = 0;
-						recent[ next ] = i;
-						next = ( next + 1 ) % SHOWN;
-
-					}
-
-					x[ 3 * i + 1 ] = under + RADIUS;
-
-				}
-
+				const py = x[ 3 * i + 1 ];
 				if ( py > 0.84 ) {
 
 					top += v[ 3 * i ];
