@@ -1,342 +1,14 @@
 // The flow round a wing: first the pressure field is put together by hand, one region at a time,
 // to see what each region does to the air, then the same field is left to a simulation, and its
 // push on the surface is added up into lift and drag as the wing is tilted until it stalls.
-import { Scene, OrthographicCamera, BufferGeometry, BufferAttribute, Mesh, ShaderMaterial, Group, DoubleSide } from 'naz.js';
 import { Figure, palette, faded, tone, numeral, tablet, forceArrow, label, labelSize, withAlpha, shade, arrow, line, feather, smoothstep, clamp } from 'naz.js/explain';
-import { AirfoilFlow, glslPressureMap, glslColormap, ROCKET } from 'naz.js/explain/sim';
+import { AirfoilFlow, Streaks, gridField, wingView } from 'naz.js/explain/sim';
 
 /** The grid every simulated figure of the article uses: modest, so that a step costs about a millisecond. */
 export const GRID = { radial: 64, around: 128, reynolds: 3e4, farField: 12, wallSpacing: 0.5, courant: 0.8 };
 
 const PIVOT = 0.5; // the wing turns about the middle of its chord
 const DEG = Math.PI / 180;
-
-/**
- * The fractional index of `s` in the increasing array `lines`.
- *
- * @param {Float64Array} lines
- * @param {number} s
- * @return {number}
- */
-function lineIndex( lines, s ) {
-
-	const n = lines.length;
-	if ( s <= lines[ 0 ] ) return 0;
-	if ( s >= lines[ n - 1 ] ) return n - 1;
-	let lo = 0, hi = n - 1;
-	while ( hi - lo > 1 ) {
-
-		const mid = ( lo + hi ) >> 1;
-		if ( lines[ mid ] > s ) hi = mid; else lo = mid;
-
-	}
-
-	return lo + ( s - lines[ lo ] ) / ( lines[ hi ] - lines[ lo ] );
-
-}
-
-// --- the view --------------------------------------------------------------------------------------
-
-/**
- * Maps between the wing's own axes (chord from 0 to 1 along x) and the figure. The wind always
- * blows from left to right on the page, so a wing at an angle of attack is drawn turned about
- * the middle of its chord, and the simulation's grid, which is fixed to the wing, turns with it.
- *
- * @return {Object} Call `frame` once per paint, then `put( x, y )` fills `X`, `Y` (px) and
- *     `lift( X, Y )` fills `x`, `y` (chords).
- */
-function createView() {
-
-	const v = { x0: 0, W: 0, H: 0, scale: 1, cx: 0, cy: 0, ca: 1, sa: 0, X: 0, Y: 0, x: 0, y: 0 };
-
-	/**
-	 * @param {number} x0 - Left edge of the pane, px.
-	 * @param {number} w - Width of the pane.
-	 * @param {number} h - Height of the pane.
-	 * @param {number} span - Chords across the pane.
-	 * @param {number} cx - Point of the wind's axes held in the middle.
-	 * @param {number} cy
-	 * @param {number} alpha - Angle of attack, radians.
-	 */
-	v.frame = ( x0, w, h, span, cx, cy, alpha ) => {
-
-		v.x0 = x0;
-		v.W = w;
-		v.H = h;
-		v.scale = w / span;
-		v.cx = cx;
-		v.cy = cy;
-		v.ca = Math.cos( alpha );
-		v.sa = Math.sin( alpha );
-
-	};
-
-	v.put = ( x, y ) => {
-
-		const dx = x - PIVOT, rx = PIVOT + dx * v.ca + y * v.sa, ry = - dx * v.sa + y * v.ca;
-		v.X = v.x0 + v.W / 2 + ( rx - v.cx ) * v.scale;
-		v.Y = v.H / 2 - ( ry - v.cy ) * v.scale;
-
-	};
-
-	v.lift = ( X, Y ) => {
-
-		const rx = v.cx + ( X - v.x0 - v.W / 2 ) / v.scale - PIVOT, ry = v.cy - ( Y - v.H / 2 ) / v.scale;
-		v.x = PIVOT + rx * v.ca - ry * v.sa;
-		v.y = rx * v.sa + ry * v.ca;
-
-	};
-
-	/** Sets an orthographic camera and the group that holds the grid's mesh to the same view. */
-	v.aim = ( camera, group ) => {
-
-		const hw = v.W / 2 / v.scale, hh = v.H / 2 / v.scale;
-		camera.left = v.cx - hw;
-		camera.right = v.cx + hw;
-		camera.top = v.cy + hh;
-		camera.bottom = v.cy - hh;
-		camera.updateProjectionMatrix();
-		group.position.set( PIVOT, 0, 0 );
-		group.rotation.z = - Math.atan2( v.sa, v.ca );
-		group.children[ 0 ].position.set( - PIVOT, 0, 0 );
-
-	};
-
-	return v;
-
-}
-
-// --- the field, painted on the grid ---------------------------------------------------------------
-
-const FIELD_VERTEX = /* glsl */`
-attribute float value;
-varying float vValue;
-void main() {
-	vValue = value;
-	gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
-}
-`;
-
-const fieldFragment = ( high, low ) => /* glsl */`
-uniform float uMode;
-uniform float uPixel;
-varying float vValue;
-${ glslPressureMap( high, low ) }
-${ glslColormap( 'speedColor', ROCKET ) }
-void main() {
-	vec4 colour = uMode < 0.5 ? pressureColor( vValue, 0.25, 0.42, uPixel ) : vec4( speedColor( vValue ), 1.0 );
-	gl_FragColor = colour;
-	#include <colorspace_fragment>
-	gl_FragColor.rgb *= gl_FragColor.a;
-}
-`;
-
-/**
- * A mesh over a flow's grid that shows one number per node: pressure, in two inks that fade to
- * nothing where the pressure is that of the free stream and with a contour line at every equal
- * step, or speed, from dark to light.
- *
- * @param {AirfoilFlow} flow
- * @return {{scene: Scene, camera: OrthographicCamera, group: Group, values: Float32Array, place: Function, show: Function}}
- *     Fill `values`, then call `show( 'pressure' | 'speed', pixelRatio )`; call `place` after the grid changes.
- */
-function fieldMesh( flow ) {
-
-	const P = palette(), N = flow.ns * flow.nt;
-	const geometry = new BufferGeometry();
-	const position = new BufferAttribute( new Float32Array( N * 3 ), 3 ), value = new BufferAttribute( new Float32Array( N ), 1 );
-	geometry.setAttribute( 'position', position );
-	geometry.setAttribute( 'value', value );
-	geometry.setIndex( new BufferAttribute( flow.triangles(), 1 ) );
-	const material = new ShaderMaterial( {
-		uniforms: { uMode: { value: 0 }, uPixel: { value: 1 } },
-		vertexShader: FIELD_VERTEX,
-		fragmentShader: fieldFragment( P.c5, P.c3 ),
-		transparent: true,
-		premultipliedAlpha: true,
-		depthWrite: false,
-		depthTest: false,
-		side: DoubleSide
-	} );
-	const mesh = new Mesh( geometry, material ), group = new Group(), scene = new Scene();
-	mesh.frustumCulled = false;
-	group.add( mesh );
-	scene.add( group );
-
-	function place() {
-
-		const a = position.array;
-		for ( let k = 0; k < N; k ++ ) {
-
-			a[ 3 * k ] = flow.x[ k ];
-			a[ 3 * k + 1 ] = flow.y[ k ];
-
-		}
-
-		position.needsUpdate = true;
-
-	}
-
-	function show( mode, pixelRatio ) {
-
-		material.uniforms.uMode.value = mode === 'speed' ? 1 : 0;
-		material.uniforms.uPixel.value = 0.6 * pixelRatio;
-		value.needsUpdate = true;
-
-	}
-
-	place();
-	return { scene, camera: new OrthographicCamera( - 1, 1, 1, - 1, - 1, 1 ), group, values: value.array, place, show };
-
-}
-
-// --- markers and the streaks they leave -----------------------------------------------------------
-
-/**
- * A fixed pool of markers, each with a short record of where it has been, kept in the wing's
- * axes. What moves a marker is up to the figure; this keeps the records and draws them.
- */
-class Streaks {
-
-	/**
-	 * @param {number} count - Markers in the pool.
-	 * @param {number} [trail=22] - Places remembered per marker.
-	 */
-	constructor( count, trail = 22 ) {
-
-		this.count = count;
-		this.trail = trail;
-		this.x = new Float32Array( count );
-		this.y = new Float32Array( count );
-		this.age = new Float32Array( count ).fill( - 1 ); // negative: not in use
-		this.life = new Float32Array( count );
-		this.a = new Float64Array( count ); // four numbers of state for whatever moves the marker
-		this.b = new Float64Array( count );
-		this.c = new Float64Array( count );
-		this.d = new Float64Array( count );
-		this.flag = new Uint8Array( count );
-		this.tx = new Float32Array( count * trail );
-		this.ty = new Float32Array( count * trail );
-		this.head = new Uint16Array( count );
-		this.length = new Uint16Array( count );
-
-	}
-
-	start( m, x, y, life ) {
-
-		this.x[ m ] = x;
-		this.y[ m ] = y;
-		this.age[ m ] = 0;
-		this.life[ m ] = life;
-		this.head[ m ] = 0;
-		this.length[ m ] = 0;
-		this.flag[ m ] = 0;
-
-	}
-
-	/** Adds the marker's present place to its record. */
-	record( m ) {
-
-		const T = this.trail, h = this.head[ m ];
-		this.tx[ m * T + h ] = this.x[ m ];
-		this.ty[ m * T + h ] = this.y[ m ];
-		this.head[ m ] = ( h + 1 ) % T;
-		if ( this.length[ m ] < T ) this.length[ m ] ++;
-
-	}
-
-	clear() {
-
-		this.age.fill( - 1 );
-
-	}
-
-	/** How visible a marker is: it fades in when released and out before it is withdrawn. */
-	fade( m ) {
-
-		const age = this.age[ m ];
-		return age < 0 ? 0 : smoothstep( 0, 0.12, age ) * ( 1 - smoothstep( this.life[ m ] - 0.35, this.life[ m ], age ) );
-
-	}
-
-	_path( ctx, view, m, from, to ) {
-
-		const T = this.trail, n = this.length[ m ], h = this.head[ m ];
-		if ( from >= n ) return;
-		// the streak runs from the marker back through its record, newest first
-		if ( from === 0 ) {
-
-			view.put( this.x[ m ], this.y[ m ] );
-			ctx.moveTo( view.X, view.Y );
-
-		}
-
-		for ( let i = from === 0 ? 0 : from - 1; i < Math.min( to, n ); i ++ ) {
-
-			const k = m * T + ( h - 1 - i + 2 * T ) % T;
-			view.put( this.tx[ k ], this.ty[ k ] );
-			if ( i === from - 1 ) ctx.moveTo( view.X, view.Y ); else ctx.lineTo( view.X, view.Y );
-
-		}
-
-	}
-
-	/**
-	 * Draws markers `first` to `last - 1`: streaks that thin out towards their old end, then the dots.
-	 *
-	 * @param {CanvasRenderingContext2D} ctx
-	 * @param {Object} view
-	 * @param {string} color
-	 * @param {number} [first=0]
-	 * @param {number} [last=this.count]
-	 * @param {number} [radius=1.7]
-	 * @param {number} [strength=0.5]
-	 * @param {number} [stride=1] - Draw only every so many markers, for figures too small to hold them all.
-	 */
-	draw( ctx, view, color, first = 0, last = this.count, radius = 1.7, strength = 0.5, stride = 1 ) {
-
-		const T = this.trail, bands = 3;
-		ctx.lineWidth = radius * 0.8;
-		ctx.strokeStyle = color;
-		ctx.fillStyle = color;
-		for ( let band = 0; band < bands; band ++ ) {
-
-			const from = Math.floor( band * T / bands ), to = Math.floor( ( band + 1 ) * T / bands ), alpha = strength * ( 1 - band / bands );
-			// markers at full strength share one path; the few that are fading are stroked on their own
-			ctx.globalAlpha = alpha;
-			ctx.beginPath();
-			for ( let m = first; m < last; m += stride ) if ( this.age[ m ] >= 0 && this.fade( m ) > 0.98 ) this._path( ctx, view, m, from, to );
-			ctx.stroke();
-			for ( let m = first; m < last; m += stride ) {
-
-				if ( this.age[ m ] < 0 ) continue;
-				const fade = this.fade( m );
-				if ( fade > 0.98 || fade <= 0 ) continue;
-				ctx.globalAlpha = alpha * fade;
-				ctx.beginPath();
-				this._path( ctx, view, m, from, to );
-				ctx.stroke();
-
-			}
-
-		}
-
-		for ( let m = first; m < last; m += stride ) {
-
-			if ( this.age[ m ] < 0 ) continue;
-			view.put( this.x[ m ], this.y[ m ] );
-			ctx.globalAlpha = this.fade( m ) * Math.min( 1, strength * 1.7 );
-			ctx.beginPath();
-			ctx.arc( view.X, view.Y, radius, 0, Math.PI * 2 );
-			ctx.fill();
-
-		}
-
-		ctx.globalAlpha = 1;
-
-	}
-
-}
 
 // --- drawing shared by every figure ---------------------------------------------------------------
 
@@ -484,7 +156,7 @@ export function flowFigure( container, slots, o ) {
 	const { aspect = 1.67, span = 3.1, cx = 0.62, cy = 0, field = 'pressure', rake = true, drop = false, taps = 0, force = null, forceScale = 2.4, protractor = false, arrows = false, plot = null, caption = null } = o;
 	const makeShape = o.shape || ( () => AirfoilFlow.naca() ), shapeKeys = o.shapeKeys || [];
 	const dark = field === 'speed', ink = dark ? '#ffffff' : P.ink;
-	const view = createView();
+	const view = wingView( PIVOT );
 
 	// markers: rows released upstream, then a ring of slots for the ones the reader drops
 	const ROW = 24, ROWS = 9, PERIOD = 0.5, FREE = drop ? 40 : 0, SAMPLE = 0.019;
@@ -503,7 +175,7 @@ export function flowFigure( container, slots, o ) {
 		if ( rig ) return rig;
 		const flow = new AirfoilFlow( Object.assign( {}, GRID, { angle: f.params.angle * DEG, shape: makeShape( f.params ) } ) );
 		const N = flow.ns * flow.nt;
-		rig = { flow, mesh: fieldMesh( flow ), gj: new Float32Array( N ), gi: new Float32Array( N ), fresh: false };
+		rig = { flow, mesh: gridField( flow ), gj: new Float32Array( N ), gi: new Float32Array( N ), fresh: false };
 		shapeStamp = stamp( f.params );
 		placeTaps();
 		return rig;
@@ -593,7 +265,7 @@ export function flowFigure( container, slots, o ) {
 
 		}
 
-		streaks.a[ m ] = lineIndex( flow.s, spot.s );
+		streaks.a[ m ] = flow.lineIndex( spot.s );
 		streaks.b[ m ] = spot.t / flow.dth;
 		streaks.start( m, x, y, life );
 
@@ -654,7 +326,7 @@ export function flowFigure( container, slots, o ) {
 			lattice.ok[ q ] = spot ? 1 : 0;
 			if ( spot ) {
 
-				lattice.j[ q ] = lineIndex( flow.s, spot.s );
+				lattice.j[ q ] = flow.lineIndex( spot.s );
 				lattice.i[ q ] = spot.t / flow.dth;
 
 			}
@@ -985,7 +657,7 @@ function idealFigure( container, slots, o ) {
 
 	const P = palette(), { span = 3.1, cx = 0.5, gain = 2.2 } = o;
 	const ROW = 24, ROWS = 10, GAP = 0.42, SAMPLE = 0.016, STEP = 0.004;
-	const streaks = new Streaks( ROW * ROWS ), view = createView();
+	const streaks = new Streaks( ROW * ROWS ), view = wingView( PIVOT );
 	let rig = null, nextRow = 0, rowClock = GAP, sampleClock = 0, blended = '', tick = 0;
 
 	function ensure() {
@@ -1003,7 +675,7 @@ function idealFigure( container, slots, o ) {
 
 		}
 
-		rig = { flow, mesh: fieldMesh( flow ), front, sides, rear, q: new Float32Array( N ), qx: new Float32Array( N ), qy: new Float32Array( N ) };
+		rig = { flow, mesh: gridField( flow ), front, sides, rear, q: new Float32Array( N ), qx: new Float32Array( N ), qy: new Float32Array( N ) };
 		return rig;
 
 	}
@@ -1076,7 +748,7 @@ function idealFigure( container, slots, o ) {
 				streaks.flag[ m ] = 0;
 				streaks.c[ m ] = spot.s;
 				streaks.d[ m ] = spot.t;
-				const fj = Math.min( lineIndex( flow.s, spot.s ), ns - 1.001 ), fi = spot.t / flow.dth;
+				const fj = Math.min( flow.lineIndex( spot.s ), ns - 1.001 ), fi = spot.t / flow.dth;
 				const j = Math.floor( fj ), a = fj - j, i = Math.floor( fi ) % nt, b = fi - Math.floor( fi ), i1 = ( i + 1 ) % nt;
 				const k00 = j * nt + i, k01 = j * nt + i1, k10 = k00 + nt, k11 = k01 + nt;
 				const gx = ( qx[ k00 ] * ( 1 - a ) + qx[ k10 ] * a ) * ( 1 - b ) + ( qx[ k01 ] * ( 1 - a ) + qx[ k11 ] * a ) * b;
