@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Engine · naz documentation</title>
-  <meta name="description" content="How a piston engine works, in forty live figures built with naz.js: the whole engine, the crankshaft, the piston and its rings, valves and cams, spark and fuel, and pressure, force and torque.">
-  <link rel="canonical" href="https://www.nazjs.site/site/docs/engine.html">
+  <title>Mechanical · naz documentation</title>
+  <meta name="description" content="Mechanical subjects explained with naz.js, beginning with how a piston engine works in forty live figures built with naz.js: the whole engine, the crankshaft, the piston and its rings, valves and cams, spark and fuel, and pressure, force and torque.">
+  <link rel="canonical" href="https://www.nazjs.site/site/docs/mechanical.html">
   <meta property="og:site_name" content="naz">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Engine · naz documentation">
-  <meta property="og:description" content="How a piston engine works, in forty live figures built with naz.js: the whole engine, the crankshaft, the piston and its rings, valves and cams, spark and fuel, and pressure, force and torque.">
-  <meta property="og:url" content="https://www.nazjs.site/site/docs/engine.html">
+  <meta property="og:title" content="Mechanical · naz documentation">
+  <meta property="og:description" content="Mechanical subjects explained with naz.js, beginning with how a piston engine works in forty live figures built with naz.js: the whole engine, the crankshaft, the piston and its rings, valves and cams, spark and fuel, and pressure, force and torque.">
+  <meta property="og:url" content="https://www.nazjs.site/site/docs/mechanical.html">
   <meta property="og:image" content="https://www.nazjs.site/site/images/share.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -48,13 +48,13 @@
         <li><a href="simulations.html"><span>IV.</span>Simulations</a></li>
         <li><a href="sky.html"><span>V.</span>Sky</a></li>
         <li><a href="examples.html"><span>VI.</span>Examples</a></li>
-        <li><a href="engine.html" aria-current="page"><span>VII.</span>Engine</a></li>
+        <li><a href="mechanical.html" aria-current="page"><span>VII.</span>Mechanical</a></li>
       </ol>
     </nav>
     <article>
-      <h1><small>Part VII</small>Engine</h1>
-      <p>This part is a whole article on how a piston engine works, written to show what naz can carry from the first idea to the finished machine, and every figure in it is built from the same engine model and the same library of parts, so each one only switches on the pieces it needs and can be dragged, played or scrubbed with the sliders beneath it.</p>
-      <p>The chapters are plain modules that each export a list of figures, and you can read them in <a href="https://github.com/iBz-04/naz.js/tree/main/site/docs/engine">site/docs/engine</a> and copy any figure into an article of your own.</p>
+      <h1><small>Part VII</small>Mechanical</h1>
+      <p>This part gathers mechanical subjects explained with naz, and it begins with a whole article on how a piston engine works, written to show what naz can carry from the first idea to the finished machine, and every figure in it is built from the same engine model and the same library of parts, so each one only switches on the pieces it needs and can be dragged, played or scrubbed with the sliders beneath it.</p>
+      <p>The chapters are plain modules that each export a list of figures, and you can read them in <a href="https://github.com/iBz-04/naz.js/tree/main/site/docs/mechanical/engine">site/docs/mechanical/engine</a> and copy any figure into an article of your own.</p>
       <ol class="chapters" id="contents"></ol>
       <div id="figures"></div>
     </article>
@@ -71,7 +71,7 @@
     const only = new URLSearchParams( location.search ).get( 'only' ); // ?only=id,id shows just those figures
     for ( const [ name, title ] of chapters ) {
 
-      const module = await import( `./engine/${ name }.js` );
+      const module = await import( `./mechanical/engine/${ name }.js` );
       const entries = module.figures.filter( ( entry ) => ! only || only.split( ',' ).includes( entry.id ) );
       if ( entries.length === 0 ) continue;
       const heading = document.createElement( 'h2' );
