@@ -1,11 +1,12 @@
 // The shapes of wings: what thickness, an uneven profile, a thickest point moved back and no
 // profile at all do to the pressure round a section, each on the same live simulation.
+import { numeral } from 'naz.js/explain';
 import { AirfoilFlow } from 'naz.js/explain/sim';
-import { flowFigure, signed, LIFT_CAMBERED } from './wing.js';
+import { flowFigure, LIFT_CAMBERED } from './wing.js';
 
 const DEG = Math.PI / 180;
 const ANGLE = ( min, max ) => ( { key: 'angle', label: 'Angle of attack', min, max } );
-const angleCaption = ( params, flow ) => `angle of attack ${ signed( flow.angle / DEG ) }°`;
+const angleCaption = ( params, flow ) => `angle of attack ${ numeral( flow.angle / DEG, 1 ) }°`;
 
 /** The classic section used through most of the article, with a mean line that rises to 2 % of the chord. */
 const cambered = () => AirfoilFlow.naca( { camber: 0.02 } );

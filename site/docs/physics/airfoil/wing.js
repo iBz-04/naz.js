@@ -2,7 +2,7 @@
 // to see what each region does to the air, then the same field is left to a simulation, and its
 // push on the surface is added up into lift and drag as the wing is tilted until it stalls.
 import { Scene, OrthographicCamera, BufferGeometry, BufferAttribute, Mesh, ShaderMaterial, Group, DoubleSide } from 'naz.js';
-import { Figure, palette, label, labelSize, withAlpha, shade, arrow, line, feather, font, smoothstep, clamp } from 'naz.js/explain';
+import { Figure, palette, faded, tone, numeral, tablet, forceArrow, label, labelSize, withAlpha, shade, arrow, line, feather, smoothstep, clamp } from 'naz.js/explain';
 import { AirfoilFlow, glslPressureMap, glslColormap, ROCKET } from 'naz.js/explain/sim';
 
 /** The grid every simulated figure of the article uses: modest, so that a step costs about a millisecond. */
@@ -10,34 +10,6 @@ export const GRID = { radial: 64, around: 128, reynolds: 3e4, farField: 12, wall
 
 const PIVOT = 0.5; // the wing turns about the middle of its chord
 const DEG = Math.PI / 180;
-const MINUS = '−';
-
-/**
- * A number of degrees or per cent written with a true minus sign.
- *
- * @param {number} value
- * @param {number} [digits=1]
- * @return {string}
- */
-export function signed( value, digits = 1 ) {
-
-	const text = Math.abs( value ).toFixed( digits );
-	return ( value < 0 && Number( text ) !== 0 ? MINUS : '' ) + text;
-
-}
-
-/**
- * A colour made translucent, for palette entries that may be written with three hex digits.
- *
- * @param {string} hex
- * @param {number} alpha
- * @return {string}
- */
-function tone( hex, alpha ) {
-
-	return withAlpha( hex.length === 4 ? '#' + hex[ 1 ] + hex[ 1 ] + hex[ 2 ] + hex[ 2 ] + hex[ 3 ] + hex[ 3 ] : hex, alpha );
-
-}
 
 /**
  * The fractional index of `s` in the increasing array `lines`.
@@ -397,38 +369,6 @@ function drawWing( ctx, view, flow, opacity = 1 ) {
 }
 
 /**
- * A caption on a rounded tablet, centred on (x, y).
- *
- * @param {CanvasRenderingContext2D} ctx
- * @param {string} text
- * @param {number} x
- * @param {number} y
- * @param {string} color
- * @param {number} [alpha=1]
- */
-export function tablet( ctx, text, x, y, color, alpha = 1 ) {
-
-	if ( alpha <= 0 ) return;
-	const P = palette(), size = labelSize( 16 );
-	ctx.save();
-	ctx.globalAlpha *= alpha;
-	ctx.font = font( size );
-	const w = ctx.measureText( text ).width + size * 1.2, h = size * 1.7;
-	ctx.beginPath();
-	ctx.roundRect( x - w / 2, y - h / 2, w, h, h * 0.3 );
-	ctx.fillStyle = P.paper;
-	ctx.globalAlpha *= 0.86;
-	ctx.fill();
-	ctx.strokeStyle = color;
-	ctx.globalAlpha *= 0.3;
-	ctx.lineWidth = 1;
-	ctx.stroke();
-	ctx.restore();
-	label( ctx, text, x, y + 0.5, { color, size, halo: 0, alpha } );
-
-}
-
-/**
  * An arrow for a force, with its name beside the head; both fade away as the arrow gets too short to read.
  *
  * @param {CanvasRenderingContext2D} ctx
@@ -441,18 +381,11 @@ export function tablet( ctx, text, x, y, color, alpha = 1 ) {
  * @param {number} nx - Where the name goes, as an offset from the head in px.
  * @param {number} ny
  */
-function forceArrow( ctx, x0, y0, x1, y1, color, name, nx, ny ) {
+function namedForce( ctx, x0, y0, x1, y1, color, name, nx, ny ) {
 
-	const P = palette(), length = Math.hypot( x1 - x0, y1 - y0 );
-	if ( length < 0.5 ) return;
-	const head = Math.min( 13, Math.max( 4, length * 0.7 ) );
-	ctx.save();
-	ctx.lineJoin = 'miter';
-	arrow( ctx, x0, y0, x1, y1, shade( color, 0.45 ), { width: 6.5, headWidth: head * 1.25 + 4, headLength: head + 2.5 } );
-	const ux = ( x1 - x0 ) / length, uy = ( y1 - y0 ) / length;
-	if ( length > 6 ) arrow( ctx, x0 + ux * 1.3, y0 + uy * 1.3, x1 - ux * 2.6, y1 - uy * 2.6, color, { width: 3.9, headWidth: head * 1.25, headLength: head } );
-	ctx.restore();
-	label( ctx, name, x1 + nx, y1 + ny, { color: shade( color, 0.8 ), size: labelSize( 16 ), align: nx > 4 ? 'left' : nx < - 4 ? 'right' : 'center', haloColor: P.paper, alpha: smoothstep( 7, 22, length ) } );
+	const length = Math.hypot( x1 - x0, y1 - y0 );
+	forceArrow( ctx, x0, y0, x1, y1, tone( color ), 0.85 );
+	label( ctx, name, x1 + nx, y1 + ny, { color: shade( color, 0.8 ), size: labelSize( 16 ), align: nx > 4 ? 'left' : nx < - 4 ? 'right' : 'center', alpha: smoothstep( 7, 22, length ) } );
 
 }
 
@@ -481,9 +414,9 @@ export function liftPlot( ctx, x, y, w, h, curve, range, limits, angle, lift ) {
 	ctx.lineJoin = 'round';
 	ctx.lineCap = 'round';
 	const ax = px( clamp( 0, range[ 0 ], range[ 1 ] ) ), ay = py( 0 );
-	line( ctx, ax, y, ax, y + h, tone( P.ink, 0.55 ), 1 );
-	line( ctx, x, ay, x + w, ay, tone( P.ink, 0.55 ), 1 );
-	for ( let a = Math.ceil( range[ 0 ] / 5 ) * 5; a <= range[ 1 ]; a += 5 ) if ( a !== 0 ) line( ctx, px( a ), ay - 3, px( a ), ay + 3, tone( P.ink, 0.55 ), 1 );
+	line( ctx, ax, y, ax, y + h, faded( P.ink, 0.55 ), 1 );
+	line( ctx, x, ay, x + w, ay, faded( P.ink, 0.55 ), 1 );
+	for ( let a = Math.ceil( range[ 0 ] / 5 ) * 5; a <= range[ 1 ]; a += 5 ) if ( a !== 0 ) line( ctx, px( a ), ay - 3, px( a ), ay + 3, faded( P.ink, 0.55 ), 1 );
 	// the band between the least and the greatest lift at each angle
 	ctx.beginPath();
 	for ( let i = i0; i <= i1; i ++ ) ctx.lineTo( px( curve.from + i * curve.step ), py( curve.high[ i ] ) );
@@ -851,7 +784,7 @@ export function flowFigure( container, slots, o ) {
 				}
 
 				// each arrow is the path the air there would cover in a fixed short time
-				ctx.strokeStyle = tone( ink, 0.32 );
+				ctx.strokeStyle = faded( ink, 0.32 );
 				ctx.lineWidth = 1.2;
 				ctx.beginPath();
 				const reach = 0.17, head = 3.4;
@@ -977,11 +910,11 @@ export function flowFigure( container, slots, o ) {
 				view.put( PIVOT, 0 );
 				const X = view.X, Y = view.Y, k = forceScale * view.scale, top = H * 0.46;
 				const up = clamp( liftNow * k, - top, top ), along = clamp( dragNow * k, - paneW * 0.3, paneW * 0.3 );
-				if ( force === 'net' ) forceArrow( ctx, X, Y, X + along, Y - up, P.c2, 'net force', Math.abs( up ) > 12 ? 10 : 0, Math.abs( up ) > 12 ? 0 : - 16 );
+				if ( force === 'net' ) namedForce( ctx, X, Y, X + along, Y - up, P.c2, 'net force', Math.abs( up ) > 12 ? 10 : 0, Math.abs( up ) > 12 ? 0 : - 16 );
 				else {
 
-					forceArrow( ctx, X, Y, X + along, Y, P.c1, 'drag', 8, 12 );
-					forceArrow( ctx, X, Y, X, Y - up, P.c2, 'lift', 10, up > 0 ? 6 : - 6 );
+					namedForce( ctx, X, Y, X + along, Y, P.c1, 'drag', 8, 12 );
+					namedForce( ctx, X, Y, X, Y - up, P.c2, 'lift', 10, up > 0 ? 6 : - 6 );
 
 				}
 
@@ -995,7 +928,7 @@ export function flowFigure( container, slots, o ) {
 			if ( plot ) {
 
 				const x0 = paneW + W * 0.03, w = W - x0 - W * 0.035;
-				line( ctx, paneW, H * 0.06, paneW, H * 0.94, tone( P.ink, 0.35 ), 1, [ 3, 4 ] );
+				line( ctx, paneW, H * 0.06, paneW, H * 0.94, faded( P.ink, 0.35 ), 1, [ 3, 4 ] );
 				liftPlot( ctx, x0, H * 0.08, w, H * 0.84, plot.curve, plot.range, plot.limits, flow.angle / DEG, liftAverage * 2 );
 
 			}
@@ -1022,7 +955,7 @@ export function flowFigure( container, slots, o ) {
 
 }
 
-const angleCaption = ( params, flow ) => `angle of attack ${ signed( flow.angle / DEG ) }°`;
+const angleCaption = ( params, flow ) => `angle of attack ${ numeral( flow.angle / DEG, 1 ) }°`;
 const ANGLE = ( min, max ) => ( { key: 'angle', label: 'Angle of attack', min, max } );
 
 // --- a figure of markers steered by a pressure field set by hand ----------------------------------
@@ -1234,7 +1167,7 @@ function idealFigure( container, slots, o ) {
 
 }
 
-const percent = ( value ) => `${ signed( value * 100, 0 ) } %`;
+const percent = ( value ) => `${ numeral( value * 100 ) } %`;
 
 // --- settled lift against angle of attack, from long runs of the same solver on the same grid -----
 
