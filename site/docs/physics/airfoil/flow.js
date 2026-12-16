@@ -4,7 +4,7 @@ import {
 	BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry,
 	Mesh, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2
 } from 'naz.js';
-import { Figure, Orbit, getStage, palette, withAlpha, label, labelSize, smoothstep, clamp, logLerp } from 'naz.js/explain';
+import { Figure, Orbit, getStage, palette, withAlpha, label, labelSize, feather, seededRandom, smoothstep, clamp, logLerp } from 'naz.js/explain';
 import { AirfoilFlow, FluidGrid, ROCKET, glslColormap, glslPressureMap, colormap } from 'naz.js/explain/sim';
 
 // --- the wind ------------------------------------------------------------------------------------
@@ -72,27 +72,6 @@ function wind( x, y, t, kind, turn, out ) {
 
 }
 
-/**
- * A small repeatable random number generator.
- *
- * @param {number} seed
- * @return {function():number} Returns numbers from 0 up to 1.
- */
-function random( seed ) {
-
-	let a = seed >>> 0;
-	return () => {
-
-		a = ( a + 0x6D2B79F5 ) >>> 0;
-		let t = a;
-		t = Math.imul( t ^ ( t >>> 15 ), t | 1 );
-		t ^= t + Math.imul( t ^ ( t >>> 7 ), t | 61 );
-		return ( ( t ^ ( t >>> 14 ) ) >>> 0 ) / 4294967296;
-
-	};
-
-}
-
 /** '#RRGGBB' as a GLSL vec3 of display values. */
 function glslColor( hex ) {
 
@@ -128,7 +107,7 @@ function fieldOfGrass() {
 	g.setAttribute( 'position', new BufferAttribute( strip, 3 ) );
 	g.setIndex( index );
 
-	const count = GRASS_SIDE * GRASS_SIDE, rnd = random( 7 );
+	const count = GRASS_SIDE * GRASS_SIDE, rnd = seededRandom( 7 );
 	const root = new Float32Array( count * 4 ), look = new Float32Array( count * 4 );
 	const cell = 2 / GRASS_SIDE;
 	for ( let j = 0, k = 0; j < GRASS_SIDE; j ++ ) for ( let i = 0; i < GRASS_SIDE; i ++, k ++ ) {
@@ -393,7 +372,7 @@ const _w = [ 0, 0 ], DOTS = [ 1.5, 3 ], SPEED_COLOR = colormap( ROCKET );
  */
 function createLeaves( count, { bx = 1, by = 1, seed = 1, color = '#E8743B' } = {} ) {
 
-	const rnd = random( seed );
+	const rnd = seededRandom( seed );
 	const x = new Float32Array( count ), y = new Float32Array( count ), z = new Float32Array( count );
 	const age = new Float32Array( count ), fade = new Float32Array( count ), yaw = new Float32Array( count ), phase = new Float32Array( count ), since = new Float32Array( count );
 	const trail = new Float32Array( count * TRAIL * 2 ), length = new Int32Array( count ), head = new Int32Array( count );
@@ -629,53 +608,6 @@ function drawMarkers( ctx, panel, leaves, color, dot = 3.4 ) {
 }
 
 /**
- * Fades the edges of a rectangle of the figure to nothing, so that what runs off it
- * dissolves. The gradients are kept in `cache` and made again only when the size changes.
- *
- * @param {CanvasRenderingContext2D} ctx
- * @param {Object} cache - Any object kept between frames.
- * @param {number} x
- * @param {number} y
- * @param {number} w
- * @param {number} h
- * @param {number} m - Width of the fade, CSS pixels.
- */
-function fadeEdges( ctx, cache, x, y, w, h, m ) {
-
-	if ( cache.x !== x || cache.y !== y || cache.w !== w || cache.h !== h || cache.m !== m ) {
-
-		cache.x = x;
-		cache.y = y;
-		cache.w = w;
-		cache.h = h;
-		cache.m = m;
-		const ramp = ( x0, y0, x1, y1 ) => {
-
-			const g = ctx.createLinearGradient( x0, y0, x1, y1 );
-			for ( let i = 0; i <= 10; i ++ ) g.addColorStop( i / 10, `rgba(0,0,0,${ 1 - smoothstep( 0, 1, i / 10 ) })` );
-			return g;
-
-		};
-
-		cache.g = [ ramp( x, 0, x + m, 0 ), ramp( x + w, 0, x + w - m, 0 ), ramp( 0, y, 0, y + m ), ramp( 0, y + h, 0, y + h - m ) ];
-
-	}
-
-	ctx.save();
-	ctx.globalCompositeOperation = 'destination-out';
-	ctx.fillStyle = cache.g[ 0 ];
-	ctx.fillRect( x - 1, y - 1, m + 1, h + 2 );
-	ctx.fillStyle = cache.g[ 1 ];
-	ctx.fillRect( x + w - m, y - 1, m + 1, h + 2 );
-	ctx.fillStyle = cache.g[ 2 ];
-	ctx.fillRect( x - 1, y - 1, w + 2, m + 1 );
-	ctx.fillStyle = cache.g[ 3 ];
-	ctx.fillRect( x - 1, y + h - m, w + 2, m + 1 );
-	ctx.restore();
-
-}
-
-/**
  * Draws the scale of colours for speed, from slow to fast, as a rounded bar with a word at
  * each end. Its gradient is kept in `cache` and made again only when the bar moves.
  *
@@ -855,7 +787,6 @@ function wingFigure( container, angleEl ) {
 
 	}
 
-	const edges = {};
 	restart();
 
 	const fig = new Figure( container, {
@@ -954,7 +885,7 @@ function wingFigure( container, angleEl ) {
 			ctx.strokeStyle = P.ink;
 			ctx.lineWidth = 1.6;
 			ctx.stroke();
-			fadeEdges( ctx, edges, 0, 0, W, H, W * 0.07 );
+			feather( ctx, W, H, { left: W * 0.07, right: W * 0.07, top: W * 0.07, bottom: W * 0.07 } );
 
 		}
 	} );
@@ -1057,7 +988,7 @@ function plateFigure( container, viscosityEl ) {
 	arrows.renderOrder = 2;
 	scene.add( arrows );
 	const camera = new OrthographicCamera( 0, fluid.width, fluid.height, 0, - 1, 1 );
-	const edges = {}, bar = {}, unable = { color: P.c5 };
+	const bar = {}, unable = { color: P.c5 };
 
 	const fig = new Figure( container, {
 		aspect: 2.6,
@@ -1104,7 +1035,7 @@ function plateFigure( container, viscosityEl ) {
 			ctx.rect( ( 0.78 - 0.035 ) * k, fh - ( 0.5 + 0.095 ) * k, 0.07 * k, 0.19 * k );
 			ctx.fill();
 			ctx.stroke();
-			fadeEdges( ctx, edges, 0, 0, fw, fh, W * 0.035 );
+			feather( ctx, fw, fh, { left: W * 0.035, right: W * 0.035, top: W * 0.035, bottom: W * 0.035 } );
 
 			const bw = Math.min( 240, W * 0.42 ), bh = 9;
 			speedBar( ctx, bar, ( W - bw ) / 2, fh + ( H - fh - bh ) / 2, bw, bh );
@@ -1127,7 +1058,7 @@ function grassFigure( container, timeEl ) {
 	const camera = new PerspectiveCamera( 19.5, 1, 1, 40 );
 	camera.position.set( 0, 0, 9.4 );
 	const control = new Orbit( { yaw: 0.55, pitch: - 1.02, pitchLimits: [ - 1.47, 0 ], up: 'z' } );
-	const edges = {}, sky = { key: 0, gradient: null };
+	const sky = { key: 0, gradient: null };
 
 	const fig = new Figure( container, {
 		aspect: 1.25,
@@ -1170,7 +1101,7 @@ function grassFigure( container, timeEl ) {
 			root.position.set( 0, - 0.22, 0 );
 			grass.uniforms.uTime.value = f.state.t;
 			f.renderScene( scene, camera );
-			fadeEdges( ctx, edges, 0, 0, W, H, Math.min( W, H ) * 0.09 );
+			feather( ctx, W, H, { left: Math.min( W, H ) * 0.09, right: Math.min( W, H ) * 0.09, top: Math.min( W, H ) * 0.09, bottom: Math.min( W, H ) * 0.09 } );
 
 		}
 	} );
@@ -1222,7 +1153,7 @@ function fieldFigure( container, timeEl, kind, description ) {
 
 	}
 
-	const edges = {}, bar = {}, divider = withAlpha( P.ink, 0.28 ), cellColor = withAlpha( P.c4, 0.75 ), arrowColor = kind === 'paths' ? withAlpha( P.c2, 0.3 ) : P.c2;
+	const bar = {}, divider = withAlpha( P.ink, 0.28 ), cellColor = withAlpha( P.c4, 0.75 ), arrowColor = kind === 'paths' ? withAlpha( P.c2, 0.3 ) : P.c2;
 	const panel = { x: 0, y: 0, w: 1, h: 1, bx: 1, by: 1 };
 	const LATTICE = kind === 'cells' ? 14 : 20;
 
@@ -1251,7 +1182,7 @@ function fieldFigure( container, timeEl, kind, description ) {
 			const lx = W / 4 - s / 2, rx = W * 3 / 4 - s / 2, top = 0;
 			grass.uniforms.uTime.value = t;
 			f.renderScene( scene, camera, lx, top, s, s );
-			fadeEdges( ctx, edges, lx, top, s, s, s * 0.07 );
+			feather( ctx, s, s, { x: lx, y: top, left: s * 0.07, right: s * 0.07, top: s * 0.07, bottom: s * 0.07 } );
 
 			ctx.fillStyle = divider;
 			ctx.fillRect( W / 2 - 0.5, s * 0.08, 1, s * 0.84 );
@@ -1287,7 +1218,7 @@ function steadyFigure( container, timeEl, turnEl ) {
 
 	const P = palette();
 	const leaves = createLeaves( 16, { bx: 2, by: 1, seed: 11 } );
-	const panel = { x: 0, y: 0, w: 1, h: 1, bx: 2, by: 1 }, edges = {}, arrowColor = withAlpha( P.c2, 0.6 );
+	const panel = { x: 0, y: 0, w: 1, h: 1, bx: 2, by: 1 }, arrowColor = withAlpha( P.c2, 0.6 );
 	const fig = new Figure( container, {
 		aspect: 2,
 		animated: true,
@@ -1313,7 +1244,7 @@ function steadyFigure( container, timeEl, turnEl ) {
 			panel.h = H;
 			drawArrows( ctx, panel, 32, 16, f.state.t, 1, f.params.turn, arrowColor, Math.max( 1.1, 1.6 * W / 700 ), 0.9 );
 			drawMarkers( ctx, panel, leaves, P.c1, Math.max( 2.2, 3 * W / 700 ) );
-			fadeEdges( ctx, edges, 0, 0, W, H, W * 0.05 );
+			feather( ctx, W, H, { left: W * 0.05, right: W * 0.05, top: W * 0.05, bottom: W * 0.05 } );
 
 		}
 	} );
