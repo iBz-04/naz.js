@@ -253,36 +253,51 @@ export function drawHandle( ctx, handle, figure, color = palette().c3 ) {
 
 }
 
-/**
- * Fades the figure's edges to transparent with a smootherstep ramp, so content
- * that bleeds off the canvas dissolves instead of being cut.
- * Sizes are CSS px; pass 0 to skip an edge.
- */
-export function feather( ctx, width, height, { left = 0, right = 0, top = 0, bottom = 0 } = {} ) {
+let _ramp = null;
 
-	const stops = 12;
+/** Erases along a ramp from the point ( x, y ), where nothing is left, over ( dx, dy ) to where all is kept, in a band `across` wide. */
+function erase( ctx, x, y, dx, dy, across ) {
+
 	ctx.save();
+	ctx.transform( dx, dy, dx === 0 ? across : 0, dx === 0 ? 0 : across, x, y );
+	ctx.fillRect( - 1 / ( Math.abs( dx + dy ) ), 0, 1 + 1 / Math.abs( dx + dy ), 1 ); // a pixel more on the outside, for edges that fall between pixels
+	ctx.restore();
+
+}
+
+/**
+ * Fades the edges of the figure, or of a rectangle of it, to transparent with a smootherstep
+ * ramp, so content that bleeds off dissolves instead of being cut.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} width - Of the rectangle, CSS px.
+ * @param {number} height
+ * @param {Object} [o]
+ * @param {number} [o.left=0] - Width of the fade at each edge, CSS px; 0 skips an edge.
+ * @param {number} [o.right=0]
+ * @param {number} [o.top=0]
+ * @param {number} [o.bottom=0]
+ * @param {number} [o.x=0] - Where the rectangle starts on the figure.
+ * @param {number} [o.y=0]
+ */
+export function feather( ctx, width, height, { left = 0, right = 0, top = 0, bottom = 0, x = 0, y = 0 } = {} ) {
+
+	if ( _ramp === null ) {
+
+		// one ramp, a unit long, is stretched over every edge of every figure
+		_ramp = ctx.createLinearGradient( 0, 0, 1, 0 );
+		for ( let i = 0; i <= 12; i ++ ) _ramp.addColorStop( i / 12, `rgba(0,0,0,${ 1 - smootherstep( 0, 1, i / 12 ) })` );
+
+	}
+
+	ctx.save();
+	ctx.globalAlpha = 1;
 	ctx.globalCompositeOperation = 'destination-out';
-
-	const ramp = ( x0, y0, x1, y1, rx, ry, rw, rh ) => {
-
-		const g = ctx.createLinearGradient( x0, y0, x1, y1 );
-		for ( let i = 0; i <= stops; i ++ ) {
-
-			const t = i / stops;
-			g.addColorStop( t, `rgba(0,0,0,${ 1 - smootherstep( 0, 1, t ) })` );
-
-		}
-
-		ctx.fillStyle = g;
-		ctx.fillRect( rx, ry, rw, rh );
-
-	};
-
-	if ( top ) ramp( 0, 0, 0, top, 0, 0, width, top );
-	if ( bottom ) ramp( 0, height, 0, height - bottom, 0, height - bottom, width, bottom );
-	if ( left ) ramp( 0, 0, left, 0, 0, 0, left, height );
-	if ( right ) ramp( width, 0, width - right, 0, width - right, 0, right, height );
+	ctx.fillStyle = _ramp;
+	if ( top ) erase( ctx, x, y, 0, top, width );
+	if ( bottom ) erase( ctx, x, y + height, 0, - bottom, width );
+	if ( left ) erase( ctx, x, y, left, 0, height );
+	if ( right ) erase( ctx, x + width, y, - right, 0, height );
 	ctx.restore();
 
 }

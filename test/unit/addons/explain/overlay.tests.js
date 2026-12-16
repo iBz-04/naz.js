@@ -1,5 +1,5 @@
 import { Group, OrthographicCamera, PerspectiveCamera, Vector3 } from 'naz.js';
-import { withAlpha, shade, place, project } from '../../../../examples/jsm/explain/overlay.js';
+import { withAlpha, shade, place, project, feather } from '../../../../examples/jsm/explain/overlay.js';
 
 export default QUnit.module( 'Explain overlay', () => {
 
@@ -39,6 +39,32 @@ export default QUnit.module( 'Explain overlay', () => {
 		camera.updateMatrixWorld();
 		const p = place( { left: 100, top: 40, width: 200, height: 200 }, object, camera, 0.5, 0.5 );
 		assert.deepEqual( [ p.x, p.y ], [ 250, 90 ] );
+
+	} );
+
+	QUnit.test( 'feather fades only the edges of the rectangle it is given', ( assert ) => {
+
+		const canvas = document.createElement( 'canvas' );
+		canvas.width = canvas.height = 100;
+		const ctx = canvas.getContext( '2d', { willReadFrequently: true } ), alpha = ( x, y ) => ctx.getImageData( x, y, 1, 1 ).data[ 3 ];
+		const fill = () => {
+
+			ctx.clearRect( 0, 0, 100, 100 );
+			ctx.fillRect( 0, 0, 100, 100 );
+
+		};
+
+		fill();
+		feather( ctx, 100, 100, { left: 20, bottom: 20 } );
+		assert.ok( alpha( 0, 50 ) < 8 && alpha( 50, 99 ) < 8, 'gone at the two edges' );
+		assert.ok( Math.abs( alpha( 10, 50 ) - 128 ) < 16 && Math.abs( alpha( 50, 89 ) - 128 ) < 16, 'half way along the fade' );
+		assert.ok( alpha( 25, 50 ) === 255 && alpha( 99, 50 ) === 255 && alpha( 50, 0 ) === 255, 'whole everywhere else' );
+
+		fill();
+		feather( ctx, 40, 40, { x: 30, y: 30, left: 10, right: 10, top: 10, bottom: 10 } );
+		assert.ok( alpha( 31, 50 ) < 16 && alpha( 68, 50 ) < 16 && alpha( 50, 31 ) < 16 && alpha( 50, 68 ) < 16 );
+		assert.ok( alpha( 50, 50 ) === 255 && alpha( 20, 50 ) === 255 && alpha( 80, 50 ) === 255 );
+		assert.strictEqual( ctx.globalCompositeOperation, 'source-over' );
 
 	} );
 
