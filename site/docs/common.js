@@ -1,7 +1,7 @@
 // Shared set-up for the article's figures: an orthographic stage that a figure can be turned on,
 // with or without a whole engine on it.
 import { Group, OrthographicCamera, Quaternion, Euler, Scene, Vector3 } from 'naz.js';
-import { ArcBall, EngineModel, inkedMesh, project, palette, withAlpha, label, labelSize, line, circle } from 'naz.js/explain';
+import { ArcBall, EngineModel, inkedMesh, place, palette, withAlpha, label, labelSize, line, circle } from 'naz.js/explain';
 
 /** A part in the standard look: flat shading, tinted outline, no cut face of its own. */
 export const part = ( geometry, color, options ) => inkedMesh( geometry, Object.assign( { color, cap: 'none' }, options ) );
@@ -96,24 +96,7 @@ export function turn( f, dt, speed = 2 ) {
 
 }
 
-const _v = /*@__PURE__*/ new Vector3();
-
-/**
- * Where a point given in an object's own coordinates lands on the figure, in CSS pixels.
- *
- * @param {{width: number, height: number}} f - The figure, or the part of it the scene is drawn in.
- * @param {Object3D} object
- * @param {Camera} camera
- * @param {number} x
- * @param {number} y
- * @param {number} [z=0]
- * @return {{x: number, y: number}}
- */
-export function place( f, object, camera, x, y, z = 0 ) {
-
-	return project( object.localToWorld( _v.set( x, y, z ) ), camera, f.width, f.height );
-
-}
+export { place };
 
 /**
  * A label joined to the point it names by a thin leader with a dot on the point.

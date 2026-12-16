@@ -1258,7 +1258,7 @@ class Cable {
  * A road bicycle, with a rider unless told otherwise. Everything hangs from `root`. Call
  * `pose` each frame with one object describing how the bicycle stands; it sets every moving
  * part and then fills in the points listed below, all in `root`'s own coordinates, so that
- * `root.localToWorld` (or the docs' `place`) takes them to the figure.
+ * `place` takes them to the figure.
  *
  * Points kept up to date by `pose`: `contactRear`, `contactFront` (lowest point of each tyre,
  * which is on the ground unless the wheel has been lifted), `rearCentre`, `frontCentre`,
