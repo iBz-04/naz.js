@@ -2,6 +2,15 @@
   "name": "naz.js",
   "version": "0.1.0",
   "description": "naz (Narrative, Animation, Z-depth): 3D engine for interactive technical explanations",
+  "homepage": "https://www.nazjs.site/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iBz-04/naz.js.git"
+  },
+  "bugs": {
+    "url": "https://github.com/iBz-04/naz.js/issues"
+  },
+  "author": "naz authors",
   "type": "module",
   "main": "./build/naz.module.js",
   "module": "./build/naz.module.js",
@@ -18,10 +27,12 @@
     "./explain": "./examples/jsm/explain/index.js",
     "./explain/sim": "./examples/jsm/explain/sim/index.js",
     "./explain/sky": "./examples/jsm/explain/sky/index.js",
-    "./explain.css": "./examples/jsm/explain/explain.css"
+    "./explain.css": "./examples/jsm/explain/explain.css",
+    "./package.json": "./package.json"
   },
   "sideEffects": [
-    "./src/nodes/**/*"
+    "./src/nodes/**/*",
+    "**/*.css"
   ],
   "files": [
     "build",
@@ -38,6 +49,7 @@
   "scripts": {
     "start": "npm run dev",
     "test": "npm run lint && npm run test-unit && npm run test-unit-addons",
+    "prepack": "npm run build",
     "build": "rollup -c utils/build/rollup.config.js",
     "dev": "node utils/build/dev.js && node utils/server.js -p 8080",
     "preview": "node utils/build/preview.js",
@@ -57,8 +69,12 @@
   "keywords": [
     "3d",
     "webgl",
+    "webgpu",
     "interactive",
     "explanations",
+    "explorable",
+    "simulation",
+    "physics",
     "visualization"
   ],
   "license": "MIT",
