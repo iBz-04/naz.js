@@ -1225,7 +1225,7 @@ export function cylinderHeadGeometry( { cylinders = 1, pitch = 104, valves = 2, 
 	// slices across one cylinder, as [ profile, centre, width ]; the towers stand between cylinders
 	const towerWidth = 16, reach = ( pitch - towerWidth ) / 2;
 	const layout = valves === 4 ?
-		[[ 'welled', 0, 4 ], [ 'ported', 18, 32 ], [ 'ported', - 18, 32 ], [ 'flank', ( 34 + reach ) / 2, reach - 34 ], [ 'flank', - ( 34 + reach ) / 2, reach - 34 ]] :
+		[[ 'welled', 0, 4 ], [ 'portedWell', 6.5, 9 ], [ 'portedWell', - 6.5, 9 ], [ 'ported', 22.5, 23 ], [ 'ported', - 22.5, 23 ], [ 'flank', ( 34 + reach ) / 2, reach - 34 ], [ 'flank', - ( 34 + reach ) / 2, reach - 34 ]] :
 		[[ 'portedWell', 0, 32 ], [ 'flank', ( 16 + reach ) / 2, reach - 16 ], [ 'flank', - ( 16 + reach ) / 2, reach - 16 ]];
 
 	const pieces = [], half = cylinders * pitch / 2;
