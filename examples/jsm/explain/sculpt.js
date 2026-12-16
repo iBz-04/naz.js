@@ -140,6 +140,7 @@ export function pathFrames( pts, up = [ 0, 0, 1 ] ) {
 	for ( let i = 0; i < n; i ++ ) {
 
 		const t = unit( sub( pts[ Math.min( i + 1, n - 1 ) ], pts[ Math.max( i - 1, 0 ) ] ) );
+		if ( Math.abs( dot( n1, t ) ) > 0.9999 ) n1 = Math.abs( t[ 0 ] ) < 0.9 ? [ 1, 0, 0 ] : [ 0, 1, 0 ]; // a path along the first normal needs another
 		n1 = unit( add( n1, t, - dot( n1, t ) ) );
 		if ( i > 0 ) s += len( sub( pts[ i ], pts[ i - 1 ] ) );
 		out.push( { p: pts[ i ], t, n1, n2: cross( t, n1 ), s } );
