@@ -90,6 +90,22 @@ export function shade( hex, k = 0.6 ) {
 
 }
 
+/**
+ * Mixes two hex colours in display space.
+ *
+ * @param {string} a - '#RGB' or '#RRGGBB'.
+ * @param {string} b
+ * @param {number} t - 0 gives `a` and 1 gives `b`.
+ * @return {string} '#RRGGBB'.
+ */
+export function mix( a, b, t ) {
+
+	const p = hexNumber( a ), q = hexNumber( b );
+	const c = ( s ) => Math.round( ( ( p >> s ) & 255 ) * ( 1 - t ) + ( ( q >> s ) & 255 ) * t ).toString( 16 ).padStart( 2, '0' );
+	return '#' + c( 16 ) + c( 8 ) + c( 0 );
+
+}
+
 // --- typography ------------------------------------------------------------
 
 export const FONT_FAMILY = '"IBM Plex Sans", "Helvetica Neue", Arial, sans-serif';
