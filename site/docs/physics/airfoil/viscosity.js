@@ -8,7 +8,7 @@ import {
 	Figure, ArcBall, Handle, place, faded, HeadlightMaterial, getStage, palette, withAlpha, shade, label, labelSize, font, line, arrow, arrowPath, feather,
 	logLerp, smoothstep, clamp
 } from 'naz.js/explain';
-import { FluidGrid, FlowMarkers, Diffusion1D, BoundaryLayer, AirfoilFlow, ParticleGas, createParticlePoints, lennardJones, ROCKET } from 'naz.js/explain/sim';
+import { FluidGrid, FlowMarkers, Diffusion1D, BoundaryLayer, laminarProfile, lawOfTheWall, turbulentProfile, AirfoilFlow, ParticleGas, createParticlePoints, lennardJones, ROCKET } from 'naz.js/explain/sim';
 
 const TAU = Math.PI * 2;
 const SPEED_RANGE = 1.25; // the speed drawn in the lightest colour of the map, in units of the free stream
@@ -1188,24 +1188,10 @@ function roughSurfaceFigure( container ) {
 
 // --- the boundary layer over a flat wall ----------------------------------------------------------
 
-/**
- * Marches a boundary layer forward in time until it has stopped changing.
- *
- * @param {BoundaryLayer} layer
- * @param {number} [time=8] - Time to march through, in which the outer flow crosses the wall more than twice.
- * @return {BoundaryLayer}
- */
-function settle( layer, time = 8 ) {
-
-	for ( let t = 0; t < time; t += 0.1 ) layer.step( 0.1 );
-	return layer;
-
-}
-
 let _plate = null;
 
 /** The steady boundary layer on a flat plate with no pressure gradient, solved once for the figures that share it. */
-const plateLayer = () => _plate || ( _plate = settle( new BoundaryLayer() ) );
+const plateLayer = () => _plate || ( _plate = new BoundaryLayer().settle() );
 
 /**
  * A canvas that holds a boundary layer's speed as colours, one pixel per cell of the simulation.
@@ -1383,9 +1369,9 @@ function gradientFigure( container, gradientEl ) {
 	// shear fell to zero; `held` is the distance over which the pressure has gone on changing, with a rounded corner.
 	const ROUND = 0.12, held = ( x ) => parted - ROUND * Math.log( 1 + Math.exp( ( parted - x ) / ROUND ) );
 	const outer = ( x ) => Math.sqrt( Math.max( 0.05, 1 - 2 * gradient * held( x ) ) );
-	const layer = new BoundaryLayer( { outer } ), length = layer.nx * layer.dx;
+	const layer = new BoundaryLayer( { outer, maxLift: 0.4 } ), length = layer.nx * layer.dx;
 	gradient = - 0.056;
-	settle( layer, 6 );
+	layer.settle( 6 );
 	const picture = layerImage( layer );
 	const strip = document.createElement( 'canvas' );
 	strip.width = layer.nx;
@@ -1415,35 +1401,8 @@ function gradientFigure( container, gradientEl ) {
 		},
 		step( f, h ) {
 
-			// The thin-layer equations have a spike in the upward velocity where the layer leaves the wall, so that
-			// velocity is limited before each step, and the steps are taken one at a time and capped in number.
-			const v = layer.v;
-			for ( let left = h * 2, k = 0; left > 1e-4 && k < 24; k ++ ) {
-
-				for ( let i = 0; i < v.length; i ++ ) v[ i ] = v[ i ] > 0.4 ? 0.4 : v[ i ] < - 0.4 ? - 0.4 : v[ i ];
-				const d = Math.min( left, layer.maxStep() );
-				if ( ! ( d > 1e-5 ) ) {
-
-					layer.reset(); // never reached in testing: a guard against a runaway
-					parted = length;
-					break;
-
-				}
-
-				layer.step( d );
-				left -= d;
-
-			}
-
-			let found = length;
-			for ( let i = 6; i < layer.nx; i ++ ) if ( layer.wallShear( i ) <= 0 ) {
-
-				found = i * layer.dx;
-				break;
-
-			}
-
-			parted += ( found - parted ) * ( 1 - Math.exp( - h / 0.5 ) );
+			layer.step( h * 2, 24 );
+			parted += ( layer.separation() - parted ) * ( 1 - Math.exp( - h / 0.5 ) );
 
 		},
 		draw( f, ctx ) {
@@ -1510,69 +1469,6 @@ function gradientFigure( container, gradientEl ) {
 }
 
 // --- laminar and turbulent profiles ----------------------------------------------------------
-
-/**
- * The velocity profile of a laminar boundary layer on a flat plate, from the similarity equation
- * 2 f''' + f f'' = 0 with f(0) = f'(0) = 0 and f'(∞) = 1.
- *
- * @param {number} n - Samples.
- * @param {number} top - Height of the last sample, in thicknesses of the layer.
- * @return {Float32Array} Speed as a fraction of the outer speed at evenly spaced heights from the wall.
- */
-function laminarProfile( n, top ) {
-
-	const out = new Float32Array( n ), EDGE = 4.91, sub = 40; // the similarity height at which the speed reaches 99 percent
-	let f = 0, g = 0, k = 0.33206;
-	const h = top * EDGE / ( n - 1 ) / sub;
-	for ( let i = 0; i < n; i ++ ) {
-
-		out[ i ] = Math.min( 1, g );
-		for ( let s = 0; s < sub; s ++ ) {
-
-			// midpoint rule on ( f, f', f'' )
-			const f1 = f + 0.5 * h * g, g1 = g + 0.5 * h * k, k1 = k - 0.5 * h * 0.5 * f * k;
-			f += h * g1;
-			g += h * k1;
-			k -= h * 0.5 * f1 * k1;
-
-		}
-
-	}
-
-	return out;
-
-}
-
-/**
- * The mean speed in a turbulent boundary layer in wall units: the law of the wall, which is linear
- * in the thin sublayer and logarithmic above it, with the wake that completes it towards the edge.
- *
- * @param {number} eta - Height as a fraction of the thickness of the layer.
- * @param {number} reynolds - Thickness of the layer in wall units.
- * @return {number} Speed divided by the friction velocity.
- */
-function lawOfTheWall( eta, reynolds ) {
-
-	const KAPPA = 0.41, WAKE = 0.45, y = eta * reynolds;
-	return Math.log( 1 + KAPPA * y ) / KAPPA + 7.8 * ( 1 - Math.exp( - y / 11 ) - y / 11 * Math.exp( - y / 3 ) ) + 2 * WAKE / KAPPA * Math.sin( Math.PI / 2 * Math.min( eta, 1 ) ) ** 2;
-
-}
-
-/**
- * The mean velocity profile of a turbulent boundary layer.
- *
- * @param {number} n - Samples.
- * @param {number} top - Height of the last sample, in thicknesses of the layer.
- * @param {number} reynolds - Thickness of the layer in wall units.
- * @return {Float32Array} Speed as a fraction of the outer speed at evenly spaced heights from the wall.
- */
-function turbulentProfile( n, top, reynolds ) {
-
-	const out = new Float32Array( n ), outer = lawOfTheWall( 1, reynolds );
-	for ( let i = 0; i < n; i ++ ) out[ i ] = lawOfTheWall( Math.min( 1, i / ( n - 1 ) * top ), reynolds ) / outer;
-	return out;
-
-}
 
 /**
  * The velocity profiles of a laminar and of a turbulent boundary layer of the same thickness, side by side.
@@ -1654,36 +1550,6 @@ function comparisonFigure( container ) {
 // --- the flow round a wing ----------------------------------------------------------------------
 
 const _g = { x: 0, y: 0, u: 0, v: 0, ds: 0, dt: 0 };
-
-/**
- * Position, velocity and the rate of change of the grid coordinates at a point of an airfoil
- * flow given in grid coordinates, interpolated between the nodes without creating anything.
- * `flow.computeVelocity()` must have run since the last step.
- *
- * @param {AirfoilFlow} flow
- * @param {number} s - Outward coordinate.
- * @param {number} t - Angle round the wing.
- * @param {Object} [out]
- * @return {{x: number, y: number, u: number, v: number, ds: number, dt: number}}
- */
-function sampleFlow( flow, s, t, out = _g ) {
-
-	const { ns, nt } = flow;
-	const fj = clamp( s / flow.ds, 0, ns - 1.0001 ), fi = ( ( t / flow.dth ) % nt + nt ) % nt;
-	const j = Math.floor( fj ), i = Math.floor( fi ), a = fj - j, b = fi - i, i1 = ( i + 1 ) % nt;
-	const k00 = j * nt + i, k01 = j * nt + i1, k10 = k00 + nt, k11 = k01 + nt;
-	const w00 = ( 1 - a ) * ( 1 - b ), w01 = ( 1 - a ) * b, w10 = a * ( 1 - b ), w11 = a * b;
-	const mix = ( f ) => f[ k00 ] * w00 + f[ k01 ] * w01 + f[ k10 ] * w10 + f[ k11 ] * w11;
-	out.x = mix( flow.x );
-	out.y = mix( flow.y );
-	out.u = mix( flow.u );
-	out.v = mix( flow.v );
-	const xs = mix( flow.xs ), ys = mix( flow.ys ), h2 = xs * xs + ys * ys;
-	out.ds = ( xs * out.u + ys * out.v ) / h2;
-	out.dt = ( - ys * out.u + xs * out.v ) / h2;
-	return out;
-
-}
 
 /**
  * A figure of the viscous flow round a wing section: pressure as colour, streak lines released
@@ -1777,11 +1643,11 @@ function wingFigure( container, o ) {
 			}
 
 			// a midpoint step in grid coordinates
-			sampleFlow( flow, ms[ m ], mt[ m ] );
-			sampleFlow( flow, ms[ m ] + 0.5 * dt * _g.ds, mt[ m ] + 0.5 * dt * _g.dt );
+			flow.sample( ms[ m ], mt[ m ], _g );
+			flow.sample( ms[ m ] + 0.5 * dt * _g.ds, mt[ m ] + 0.5 * dt * _g.dt, _g );
 			ms[ m ] = Math.max( 0, ms[ m ] + dt * _g.ds );
 			mt[ m ] += dt * _g.dt;
-			sampleFlow( flow, ms[ m ], mt[ m ] );
+			flow.sample( ms[ m ], mt[ m ], _g );
 			const k = ( m * TRAIL + head[ m ] ) * 2;
 			trail[ k ] = _g.x;
 			trail[ k + 1 ] = _g.y;
@@ -1882,7 +1748,7 @@ function wingFigure( container, o ) {
 				ctx.beginPath();
 				for ( let k = 0; k < lattice.length; k += 2 ) {
 
-					sampleFlow( flow, lattice[ k ], lattice[ k + 1 ] );
+					flow.sample( lattice[ k ], lattice[ k + 1 ], _g );
 					const x0 = sx( _g.x, _g.y ), y0 = sy( _g.x, _g.y );
 					if ( x0 < - 20 || x0 > W + 20 || y0 < - 20 || y0 > H + 20 ) continue;
 					const du = ( _g.u * view.ca - _g.v * view.sa ) * reach, dv = - ( _g.u * view.sa + _g.v * view.ca ) * reach, l = Math.hypot( du, dv );
