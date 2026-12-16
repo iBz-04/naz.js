@@ -149,6 +149,7 @@ function moleculeCloud( count, { radius, color, markColor, paper, alpha = 1 } ) 
 			fragmentShader: /* glsl */`
 				uniform vec3 uColor;
 				uniform float uAlpha;
+				uniform float uMarked;
 				uniform vec3 uPaper;
 				varying float vNear;
 				void main() {
@@ -160,7 +161,7 @@ function moleculeCloud( count, { radius, color, markColor, paper, alpha = 1 } ) 
 					vec3 n = vec3( p.x, - p.y, sqrt( max( 0.0, 1.0 - r2 ) ) );
 					float d = max( 0.0, dot( n, normalize( vec3( - 0.5, 0.62, 0.6 ) ) ) );
 					vec3 c = uColor * ( 0.42 + 0.72 * d ) + 0.22 * pow( d, 14.0 );
-					c = mix( uPaper, c, 0.5 + 0.5 * vNear ); // spheres farther back sink into the page
+					c = mix( uPaper, c, mix( 0.5, 0.82, uMarked ) + mix( 0.5, 0.18, uMarked ) * vNear ); // spheres farther back sink into the page
 					gl_FragColor = vec4( c, 1.0 );
 					#include <colorspace_fragment>
 					gl_FragColor.rgb *= a;
@@ -273,14 +274,15 @@ const KMH = 3.6;
  */
 function gasFigure( container, { description, seed, faded = false, tracked = 0, parcel = false, windy = false, time, wind, size } ) {
 
-	const P = palette(), N = 2600, R = 0.019;
+	const P = palette(), N = 2000, R = 0.02;
 	const gas = new ParticleGas( { count: N, radius: R, boundary: [ 'periodic', 'periodic', 'periodic' ], speed: 1, random: seeded( seed ) } );
 	const cloud = moleculeCloud( N, { radius: R, color: faded ? '#9AA0A6' : '#5B6168', markColor: P.c5, paper: P.paper, alpha: faded ? 0.3 : 1 } );
 	const marks = new Float32Array( N );
 	const { scene, root, camera, control, frame } = stage( { euler: [ 0.42, - 0.55, 0 ] } );
 	root.add( cloud );
 	const view = { width: 1, height: 1 }, a = { x: 0, y: 0, z: 0 }, b = { x: 0, y: 0, z: 0 };
-	const mean = [ 0, 0, 0 ];
+	const mean = [ 0, 0, 0 ], hidden = withAlpha( P.ink, 0.32 ), edge = withAlpha( P.ink, 0.42 );
+	const countLabel = { color: P.c5, size: 18 }, windLabel = { color: P.c3, size: 18 };
 	let applied = 0, inside = 0, insideShown = - 1, insideText = '', windText = '', windShown = - 1;
 
 	// a wind is the same velocity added to every molecule, which the periodic box carries without end
@@ -300,7 +302,7 @@ function gasFigure( container, { description, seed, faded = false, tracked = 0, 
 		control,
 		label: description,
 		params: { time: 0.5, wind: 0.5, size: 0.4 },
-		fixedStep: 1 / 240,
+		fixedStep: 1 / 120,
 		step( f, h ) {
 
 			blow( f );
@@ -337,9 +339,9 @@ function gasFigure( container, { description, seed, faded = false, tracked = 0, 
 			}
 
 			cloud.update( x, marks );
-			cubeEdges( ctx, root, camera, W, H, 1, true, withAlpha( P.ink, 0.32 ), 1.2, DASH );
+			cubeEdges( ctx, root, camera, W, H, 1, true, hidden, 1.2, DASH );
 			f.renderScene( scene, camera, 0, 0, W, H );
-			cubeEdges( ctx, root, camera, W, H, 1, false, withAlpha( P.ink, 0.42 ), 1.2, DASH );
+			cubeEdges( ctx, root, camera, W, H, 1, false, edge, 1.2, DASH );
 
 			// each marked molecule's velocity, fading where the molecule leaves one face to return through the opposite one
 			const unit = H / ( camera.top - camera.bottom );
@@ -363,7 +365,8 @@ function gasFigure( container, { description, seed, faded = false, tracked = 0, 
 
 			}
 
-			const ly = f.height - foot * 0.55, ls = labelSize( 18 );
+			const ly = f.height - foot * 0.55;
+			countLabel.size = windLabel.size = labelSize( 18 );
 			if ( parcel ) {
 
 				if ( inside !== insideShown ) {
@@ -373,7 +376,7 @@ function gasFigure( container, { description, seed, faded = false, tracked = 0, 
 
 				}
 
-				label( ctx, insideText, windy ? W * 0.72 : W / 2, ly, { color: P.c5, size: ls } );
+				label( ctx, insideText, windy ? W * 0.72 : W / 2, ly, countLabel );
 
 			}
 
@@ -387,7 +390,7 @@ function gasFigure( container, { description, seed, faded = false, tracked = 0, 
 
 				}
 
-				label( ctx, windText, parcel ? W * 0.28 : W / 2, ly, { color: P.c3, size: ls } );
+				label( ctx, windText, parcel ? W * 0.28 : W / 2, ly, windLabel );
 
 			}
 
@@ -420,7 +423,7 @@ function averageFigure( container, stepEl ) {
 
 			const W = f.width, H = f.height, t = f.params.t, foot = labelSize( 18 ) * 2;
 			const s = Math.min( W / 100, ( H - foot ) / 44 ), ox = ( W - 100 * s ) / 2, oy = ( H - foot + 44 * s ) / 2;
-			const X = ( x ) => ox + x * s, Y = ( y ) => oy - ( y - 7.5 ) * s;
+			const X = ( x ) => ox + x * s, Y = ( y ) => oy - ( y - 7.5 ) * s; // this figure repaints only when its slider moves
 			const move = smoothstep( 0.06, 0.3, t ), grow = smoothstep( 0.38, 0.6, t ), shrink = smoothstep( 0.72, 0.94, t );
 			const dim = 1 - 0.72 * smoothstep( 0.6, 0.72, t ), w = Math.max( 3, s * 1.5 );
 
@@ -564,6 +567,7 @@ function art() {
 
 }
 
+const _name = { size: 15, color: '', align: 'left', haloColor: 'rgba(255,255,255,0.75)' };
 const SKY = [ '#A8D0E8', '#E4F0F7' ], HIGH_SKY = [ '#7DB7DD', '#D6E9F4' ];
 
 /**
@@ -599,14 +603,21 @@ function endPanel( ctx, px, py, pw, ph, name ) {
 	ctx.strokeStyle = 'rgba(0,0,0,0.14)';
 	ctx.lineWidth = 1;
 	ctx.stroke();
-	if ( name ) label( ctx, name, px + 12, py + 8 + labelSize( 15 ) / 2, { size: labelSize( 15 ), align: 'left', color: palette().text, haloColor: 'rgba(255,255,255,0.75)' } );
+	if ( name ) {
+
+		_name.size = labelSize( 15 );
+		_name.color = palette().text;
+		label( ctx, name, px + 12, py + 8 + _name.size / 2, _name );
+
+	}
+
 
 }
 
-/** Lightens what has been painted in a panel so far, so that arrows drawn next stand out. */
-function wash( ctx, px, py, pw, ph, amount ) {
+/** Lightens what has been painted in a panel so far, so that what is drawn next stands out. */
+function wash( ctx, px, py, pw, ph, veil ) {
 
-	ctx.fillStyle = `rgba(255,255,255,${ amount })`;
+	ctx.fillStyle = veil;
 	ctx.fillRect( px, py, pw, ph );
 
 }
@@ -1107,20 +1118,20 @@ const _air = { u: 0, v: 0 };
  * Arrows for the velocity of the air round the car, on a lattice fixed to the panel.
  *
  * @param {CanvasRenderingContext2D} ctx
- * @param {number} px - The panel.
- * @param {number} py
+ * @param {number} px - Left of the panel.
  * @param {number} pw
  * @param {number} s - Pixels per metre.
  * @param {number} gy - Screen y of the road.
+ * @param {number} top - Screen y above which no arrows are drawn.
  * @param {number} carX - Screen x of the middle of the car.
  * @param {boolean} fromCar - Measure from the car instead of from the ground.
  * @param {string} color
  */
-function carArrows( ctx, px, py, pw, s, gy, carX, fromCar, color ) {
+function carArrows( ctx, px, pw, s, gy, top, carX, fromCar, color ) {
 
 	const flow = carFlow(), step = pw / 34, reach = step * 0.7;
 	ctx.beginPath();
-	for ( let y = gy - step * 0.5; y > py + labelSize( 15 ) + 22; y -= step ) for ( let x = px + step / 2; x < px + pw; x += step ) {
+	for ( let y = gy - step * 0.5; y > top; y -= step ) for ( let x = px + step / 2; x < px + pw; x += step ) {
 
 		if ( ! flow.sample( ( x - carX ) / s, ( gy - y ) / s, _air ) ) continue;
 		addArrow( ctx, x, y, ( _air.u + ( fromCar ? 1 : 0 ) ) * reach, - _air.v * reach, step * 0.26 );
@@ -1153,6 +1164,7 @@ const wrap = ( x, period ) => x - period * Math.floor( x / period + 0.5 );
 function framesFigure( container, timeEl, { description, plane = false, arrows = false, wind = false, names } ) {
 
 	const P = palette(), span = plane ? 27 : 20, period = plane ? 40 : 3 * SPAN, speed = plane ? 9 : 5;
+	const ink = withAlpha( P.ink, 0.78 );
 	let travelled = 0;
 	const fig = new Figure( container, {
 		aspect: 1 / 0.64,
@@ -1172,7 +1184,7 @@ function framesFigure( container, timeEl, { description, plane = false, arrows =
 		},
 		draw( f, ctx ) {
 
-			const W = f.width, H = f.height, gap = Math.round( W * 0.02 ), ph = ( H - gap ) / 2, s = W / span, ink = withAlpha( P.ink, 0.78 );
+			const W = f.width, H = f.height, gap = Math.round( W * 0.02 ), ph = ( H - gap ) / 2, s = W / span;
 			for ( let view = 0; view < 2; view ++ ) {
 
 				const py = view * ( ph + gap ), riding = wind ? view === 0 : view === 1;
@@ -1189,9 +1201,10 @@ function framesFigure( container, timeEl, { description, plane = false, arrows =
 				} else {
 
 					const gy = roadScene( ctx, 0, py, W, ph, s, cam );
-					if ( arrows || wind ) wash( ctx, 0, py, W, ph, 0.5 );
-					parcels( ctx, 0, W, s, cam, Math.max( py + 0.75 * s, gy - 5.3 * s ), 6, air );
-					if ( arrows || wind ) carArrows( ctx, 0, py, W, s, gy, vx, wind || view === 1, ink );
+					if ( arrows || wind ) wash( ctx, 0, py, W, ph, 'rgba(255,255,255,0.5)' );
+					const high = Math.max( py + 0.75 * s, gy - 5.3 * s );
+					parcels( ctx, 0, W, s, cam, high, 6, air );
+					if ( arrows || wind ) carArrows( ctx, 0, W, s, gy, high + 0.45 * s + 6, vx, wind || view === 1, ink );
 					drawCar( ctx, vx, gy, s, parked ? 0 : travelled / 0.335 );
 
 				}
@@ -1271,7 +1284,7 @@ function forcesFigure( container, speedEl, plane ) {
 
 			}
 
-			wash( ctx, 0, 0, W, H, 0.22 );
+			wash( ctx, 0, 0, W, H, 'rgba(255,255,255,0.22)' );
 			force( ctx, cx, cy, 0, - unit, 0, plane ? 'lift' : 'ground' );
 			force( ctx, cx, cy, 0, unit, 1, 'weight' );
 			force( ctx, cx, cy, - drag, 0, 2, plane ? 'thrust' : 'push' );
@@ -1308,7 +1321,7 @@ function sectionFigure( container ) {
 
 			const W = f.width, H = f.height, s = W / 8.3, cx = W * 0.47, cy = H * 0.56;
 			beginPanel( ctx, 0, 0, W, H, HIGH_SKY );
-			wash( ctx, 0, 0, W, H, 0.45 );
+			wash( ctx, 0, 0, W, H, 'rgba(255,255,255,0.45)' );
 			drawPlane( ctx, cx, cy, s, 0, 0.1, true );
 			endPanel( ctx, 0, 0, W, H, null );
 			callout( ctx, 'airfoil', cx - 0.1 * s, cy + 0.36 * s, cx + 0.7 * s, cy + 0.98 * s, tint );
@@ -1320,7 +1333,35 @@ function sectionFigure( container ) {
 
 // --- the air round a wing ------------------------------------------------------------------------------
 
-const _pt = { x: 0, y: 0 };
+const _pt = { x: 0, y: 0 }, wings = [];
+
+/**
+ * Whether a wing figure is the one nearest the middle of the window. Each runs a costly
+ * simulation, so only that one advances; the answer is refreshed a few times a second.
+ *
+ * @param {Object} wing - An entry of `wings`: `{ fig, turn, nearest }`.
+ * @return {boolean}
+ */
+function nearestWing( wing ) {
+
+	if ( wing.turn -- > 0 ) return wing.nearest;
+	wing.turn = 12;
+	let best = null, least = Infinity;
+	for ( const w of wings ) {
+
+		const r = w.fig.container.getBoundingClientRect(), d = Math.abs( ( r.top + r.bottom ) / 2 - window.innerHeight / 2 );
+		if ( d < least ) {
+
+			least = d;
+			best = w;
+
+		}
+
+	}
+
+	return ( wing.nearest = best === wing );
+
+}
 
 /**
  * A simulated flow round a wing section, seen from the wing with the oncoming air level, drawn
@@ -1340,7 +1381,7 @@ const _pt = { x: 0, y: 0 };
 function wingFigure( container, timeEl, { description, thickness, camber, angle, markers = false, ghost = null } ) {
 
 	const P = palette();
-	const flow = new AirfoilFlow( { thickness, camber, angle, reynolds: 1200, radial: 64, around: 128 } );
+	const flow = new AirfoilFlow( { thickness, camber, angle, reynolds: 6000, radial: 64, around: 128 } );
 	const ns = flow.ns, nt = flow.nt, ca = Math.cos( angle ), sa = Math.sin( angle );
 	const WIDE = 2.15, LEFT = - 0.56, COLS = 34, ROWS = 15, STEP = WIDE / COLS; // the view, in chords
 
@@ -1373,15 +1414,23 @@ function wingFigure( container, timeEl, { description, thickness, camber, angle,
 
 	// velocity, grid velocity and position at grid coordinates (s, θ), from the node arrays
 	const at = { u: 0, v: 0, sd: 0, td: 0, x: 0, y: 0 };
+	let k00 = 0, k01 = 0, k10 = 0, k11 = 0, w00 = 0, w01 = 0, w10 = 0, w11 = 0;
+	const blend = ( f ) => f[ k00 ] * w00 + f[ k10 ] * w10 + f[ k01 ] * w01 + f[ k11 ] * w11;
 	function sample( s, t ) {
 
 		const fj = clamp( s / flow.ds, 0, ns - 1.001 ), fi = t / flow.dth, j = Math.floor( fj ), i0 = Math.floor( fi ), a = fj - j, b = fi - i0;
-		const i = ( ( i0 % nt ) + nt ) % nt, k00 = j * nt + i, k01 = j * nt + ( i + 1 ) % nt, k10 = k00 + nt, k11 = k01 + nt;
-		const w00 = ( 1 - a ) * ( 1 - b ), w10 = a * ( 1 - b ), w01 = ( 1 - a ) * b, w11 = a * b;
-		const mix = ( f ) => f[ k00 ] * w00 + f[ k10 ] * w10 + f[ k01 ] * w01 + f[ k11 ] * w11;
-		const u = at.u = mix( flow.u ), v = at.v = mix( flow.v ), xs = mix( flow.xs ), ys = mix( flow.ys ), h2 = xs * xs + ys * ys;
-		at.x = mix( flow.x );
-		at.y = mix( flow.y );
+		const i = ( ( i0 % nt ) + nt ) % nt;
+		k00 = j * nt + i;
+		k01 = j * nt + ( i + 1 ) % nt;
+		k10 = k00 + nt;
+		k11 = k01 + nt;
+		w00 = ( 1 - a ) * ( 1 - b );
+		w10 = a * ( 1 - b );
+		w01 = ( 1 - a ) * b;
+		w11 = a * b;
+		const u = at.u = blend( flow.u ), v = at.v = blend( flow.v ), xs = blend( flow.xs ), ys = blend( flow.ys ), h2 = xs * xs + ys * ys;
+		at.x = blend( flow.x );
+		at.y = blend( flow.y );
 		at.sd = ( xs * u + ys * v ) / h2;
 		at.td = ( - ys * u + xs * v ) / h2;
 
@@ -1415,10 +1464,13 @@ function wingFigure( container, timeEl, { description, thickness, camber, angle,
 	}
 
 	// markers: grid coordinates, age, kind (0 free, 1 released in a line, 2 dropped by the reader) and a ring of past positions
-	const M = 150, TRAIL = 40, EVERY = 0.5;
+	const M = 150, TRAIL = 40, EVERY = 0.5, LIFE = 9; // LIFE retires markers that the slow air next to the surface has all but stopped
 	const ms = new Float32Array( M ), mt = new Float32Array( M ), age = new Float32Array( M ), kind = new Uint8Array( M );
 	const trail = new Float32Array( M * TRAIL * 2 ), head = new Uint16Array( M ), filled = new Uint16Array( M );
-	let clock = EVERY, cursor = 0, hint = 1, dropped = false;
+	let clock = EVERY, cursor = 0, hint = 1, dropped = false, scale = 1, middle = 0;
+	const X = ( x ) => ( x - LEFT ) * scale, Y = ( y ) => middle - y * scale; // view to pixels, set at the top of draw
+	const arrowInk = withAlpha( P.ink, markers ? 0.2 : 0.7 ), trailInk = withAlpha( P.ink, 0.3 ), ownInk = withAlpha( P.c1, 0.55 ), ghostInk = withAlpha( P.ink, 0.55 );
+	const hintLabel = { align: 'right', size: 15, color: P.muted, alpha: 1 };
 
 	function spawn( s, t, k ) {
 
@@ -1456,7 +1508,7 @@ function wingFigure( container, timeEl, { description, thickness, camber, angle,
 			trail[ k + 1 ] = _pt.y;
 			head[ m ] = ( head[ m ] + 1 ) % TRAIL;
 			if ( filled[ m ] < TRAIL ) filled[ m ] ++;
-			if ( _pt.x > LEFT + WIDE + 0.4 || Math.abs( _pt.y ) > 0.9 || ms[ m ] > flow.smax * 0.98 ) kind[ m ] = 0;
+			if ( _pt.x > LEFT + WIDE + 0.4 || Math.abs( _pt.y ) > 0.9 || ms[ m ] > flow.smax * 0.98 || age[ m ] > LIFE ) kind[ m ] = 0;
 
 		}
 
@@ -1473,14 +1525,14 @@ function wingFigure( container, timeEl, { description, thickness, camber, angle,
 	const fig = new Figure( container, {
 		aspect: 2.2,
 		animated: true,
-		exclusive: true,
 		label: description,
-		params: { time: 0.5 },
+		params: { time: 0.7 },
 		update( f, dt ) {
 
 			if ( ! ready ) prepare();
+			if ( ! nearestWing( self ) ) return;
 			const before = flow.time;
-			flow.advance( dt * ( timeEl ? 1.6 * f.params.time * f.params.time : 0.4 ), 12 );
+			flow.advance( dt * ( timeEl ? 0.7 * f.params.time : 0.45 ), 3 ); // a few steps a frame at most, so the page stays smooth
 			if ( markers && flow.time > before ) carry( flow.time - before );
 			if ( dropped ) hint = Math.max( 0, hint - dt * 2 );
 
@@ -1488,7 +1540,10 @@ function wingFigure( container, timeEl, { description, thickness, camber, angle,
 		draw( f, ctx ) {
 
 			if ( ! ready ) prepare();
-			const W = f.width, H = f.height, s = W / WIDE, X = ( x ) => ( x - LEFT ) * s, Y = ( y ) => H / 2 - y * s;
+			const W = f.width, H = f.height, s = scale = W / WIDE;
+			middle = H / 2;
+			hintLabel.size = labelSize( 15 );
+			hintLabel.alpha = hint;
 			flow.computeVelocity();
 			const reach = 0.74 * STEP * s;
 			ctx.beginPath();
@@ -1501,7 +1556,7 @@ function wingFigure( container, timeEl, { description, thickness, camber, angle,
 
 			}
 
-			ctx.strokeStyle = withAlpha( P.ink, markers ? 0.2 : 0.7 );
+			ctx.strokeStyle = arrowInk;
 			ctx.lineWidth = Math.max( 1.1, STEP * s * 0.07 );
 			ctx.stroke();
 
@@ -1509,7 +1564,7 @@ function wingFigure( container, timeEl, { description, thickness, camber, angle,
 
 				if ( ! kind[ m ] || filled[ m ] < 1 ) continue;
 				const n = filled[ m ], first = ( head[ m ] - n + TRAIL ) % TRAIL, own = kind[ m ] === 2;
-				ctx.globalAlpha = smoothstep( 0, 0.1, age[ m ] );
+				ctx.globalAlpha = fadeWindow( age[ m ], 0, LIFE, 0.12 );
 				ctx.beginPath();
 				for ( let q = 0; q < n; q ++ ) {
 
@@ -1518,7 +1573,7 @@ function wingFigure( container, timeEl, { description, thickness, camber, angle,
 
 				}
 
-				ctx.strokeStyle = own ? withAlpha( P.c1, 0.55 ) : withAlpha( P.ink, 0.3 );
+				ctx.strokeStyle = own ? ownInk : trailInk;
 				ctx.lineWidth = own ? 2 : 1.5;
 				ctx.stroke();
 				const k = ( m * TRAIL + ( head[ m ] - 1 + TRAIL ) % TRAIL ) * 2;
@@ -1533,7 +1588,7 @@ function wingFigure( container, timeEl, { description, thickness, camber, angle,
 				for ( let k = 0; k < shadow.length; k += 2 ) k === 0 ? ctx.moveTo( X( shadow[ 0 ] ), Y( shadow[ 1 ] ) ) : ctx.lineTo( X( shadow[ k ] ), Y( shadow[ k + 1 ] ) );
 				ctx.closePath();
 				ctx.setLineDash( DASH );
-				ctx.strokeStyle = withAlpha( P.ink, 0.55 );
+				ctx.strokeStyle = ghostInk;
 				ctx.lineWidth = 1.5;
 				ctx.stroke();
 				ctx.setLineDash( [] );
@@ -1548,11 +1603,13 @@ function wingFigure( container, timeEl, { description, thickness, camber, angle,
 			ctx.strokeStyle = art().wingInk;
 			ctx.lineWidth = 1.6;
 			ctx.stroke();
-			if ( markers ) label( ctx, 'click to drop a marker', W - 14, H - 16, { align: 'right', size: labelSize( 15 ), color: P.muted, alpha: hint } );
+			if ( markers ) label( ctx, 'click to drop a marker', W - 14, H - 16, hintLabel );
 
 		}
 	} );
 
+	const self = { fig, turn: 0, nearest: false };
+	wings.push( self );
 	if ( markers ) {
 
 		fig.wrapper.style.cursor = 'crosshair';
@@ -1569,12 +1626,12 @@ function wingFigure( container, timeEl, { description, thickness, camber, angle,
 
 	}
 
-	if ( timeEl ) fig.slider( timeEl, 'time', { label: 'Speed of time', color: P.muted, format: ( t ) => `${ ( 4 * t * t ).toFixed( 2 ) } times` } );
+	if ( timeEl ) fig.slider( timeEl, 'time', { label: 'Speed of time', color: P.muted, format: ( t ) => `${ Math.round( t * 100 ) } percent` } );
 	return fig;
 
 }
 
-const WING = { thickness: 0.11, camber: 0.06, angle: 0.06 };
+const WING = { thickness: 0.11, camber: 0.06, angle: 0.08 };
 
 export const figures = [
 	{

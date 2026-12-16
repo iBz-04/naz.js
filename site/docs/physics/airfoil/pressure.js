@@ -917,7 +917,7 @@ function drawBlobHandle( f, ctx, P, handle, blob ) {
 
 	const x = handle.x * f.width, y = handle.y * f.width, small = f.width < 480;
 	const r = ( small ? 12 : 15 ) + ( handle.active ? 2 : ( handle.hover ? 1 : 0 ) ), arm = ( small ? 4.5 : 5.5 ) + 4 * Math.abs( blob.s );
-	if ( handle.hover || handle.active ) circle( ctx, x, y, r, withAlpha( P.paper, 0.45 ) );
+	if ( handle.hover || handle.active ) circle( ctx, x, y, r, 'rgba(255,255,255,0.5)' );
 	ctx.beginPath();
 	ctx.arc( x, y, r, 0, TAU );
 	ctx.strokeStyle = withAlpha( P.ink, 0.85 );
@@ -1454,7 +1454,7 @@ function landscapeFigure( container, timeEl ) {
 					t[ o + 3 ] = fx + dy;
 					t[ o + 4 ] = fy + dx;
 					t[ o + 5 ] = z;
-					a[ ( i * KNOTS + j ) * 2 ] = a[ ( i * KNOTS + j ) * 2 + 1 ] = j > n ? 0 : alpha * 0.6 * ( 1 - j / KNOTS );
+					a[ ( i * KNOTS + j ) * 2 ] = a[ ( i * KNOTS + j ) * 2 + 1 ] = j > n ? 0 : alpha * 0.6 * ( 1 - j / KNOTS ) * smoothstep( 0, 0.02, kx );
 					px = kx;
 					py = ky;
 
