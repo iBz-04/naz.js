@@ -5,6 +5,8 @@
  * CPU flow: AirfoilFlow (viscous flow round a wing on a wing-fitted grid).
  * CPU: ParticleGas (hard spheres), NBody (orbits), SPH (self-gravitating fluid),
  * Chain and ModalString (vibration), Diffusion1D, BoundaryLayer.
+ * Structures: FrameSolver (plane frames), WheelFrame (spoked wheels), elastica (a buckled rod).
+ * Vehicles: Ride (a bicycle speeding up and braking), Lateral (leaning and steering), tyres.
  * Audio: AudioEngine.
  *
  * @module explain/sim
@@ -22,5 +24,11 @@ export { NBody } from './NBody.js';
 export { SPH, sunflower } from './SPH.js';
 export { TrailBuffer } from './TrailBuffer.js';
 export { Chain, ModalString, lennardJones, lennardJonesPotential } from './springs.js';
-export { Diffusion1D, BoundaryLayer, thomas } from './fields1d.js';
+export { Diffusion1D, BoundaryLayer, laminarProfile, lawOfTheWall, turbulentProfile, thomas } from './fields1d.js';
+export { FrameSolver } from './FrameSolver.js';
+export { WheelFrame, WHEEL, lacing, rimSection, polygonMoments, spokeStiffness, balancedTensions, hubTwist } from './WheelFrame.js';
+export { CLINCHER, squashedCasing, casingAt, squashAt, tyreSink, tyrePatchArea } from './Tyre.js';
+export { elastica } from './elastica.js';
+export { Ride, tyreGrip } from './Ride.js';
+export { Lateral, bicycleMatrices, standsAlone, steadyBand, recordRide, sampleRide, RIDE_RATE } from './Lateral.js';
 export { AudioEngine, Voice, Propagation, getAudio } from './audio.js';
