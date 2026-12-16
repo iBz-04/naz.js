@@ -213,6 +213,44 @@ export function forceArrow( ctx, x0, y0, x1, y1, t, size = 1 ) {
 
 }
 
+/**
+ * A velocity or a direction: a plain filled arrow whose head shrinks with it, so that a short
+ * arrow stays an arrow, with an optional rim that keeps it readable over a busy background.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} x0 - Tail.
+ * @param {number} y0
+ * @param {number} x1 - Tip.
+ * @param {number} y1
+ * @param {string} color
+ * @param {number} [width=3] - Shaft width, px.
+ * @param {?string} [rim=null] - Colour of the rim.
+ * @param {number} [alpha=1]
+ */
+export function vectorArrow( ctx, x0, y0, x1, y1, color, width = 3, rim = null, alpha = 1 ) {
+
+	const length = Math.hypot( x1 - x0, y1 - y0 );
+	if ( length < 0.6 || alpha <= 0 ) return;
+	const k = Math.min( 1, length / ( width * 6.5 ) ), before = ctx.globalAlpha;
+	_head.width = width * ( 0.45 + 0.55 * k );
+	_head.headWidth = width * 3.6 * ( 0.35 + 0.65 * k );
+	_head.headLength = width * 4 * k;
+	ctx.globalAlpha = before * alpha;
+	arrowPath( ctx, x0, y0, x1, y1, _head );
+	if ( rim !== null ) {
+
+		ctx.lineWidth = 2.5;
+		ctx.strokeStyle = rim;
+		ctx.stroke();
+
+	}
+
+	ctx.fillStyle = color;
+	ctx.fill();
+	ctx.globalAlpha = before;
+
+}
+
 const ARC = 40, _arc = new Float64Array( 2 * ( ARC + 1 ) );
 
 /** The arrow along the points in `_arc`, whose sweep in radians decides how large it is. */

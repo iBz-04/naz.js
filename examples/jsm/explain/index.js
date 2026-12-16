@@ -13,7 +13,7 @@ export { Slider, SegmentedControl, iconButton, setIcon } from './controls.js';
 export { ArcBall, Orbit, Handle } from './interaction.js';
 export * as overlay from './overlay.js';
 export { palette, withAlpha, shade, label, arrow, arrowPath, circle, line, polyline, coil, plot, drawHandle, feather, project, place, font, labelSize } from './overlay.js';
-export { tone, faded, write, numeral, reading, tablet, forceArrow, turnArrow, turnArrow3, massMark, dimension, sprite, Projection } from './diagram.js';
+export { tone, faded, write, numeral, reading, tablet, forceArrow, vectorArrow, turnArrow, turnArrow3, massMark, dimension, sprite, Projection } from './diagram.js';
 export { HeadlightMaterial, inkEdges, silhouette, inkedMesh, tint } from './materials.js';
 export { Section } from './section.js';
 export { GasVolume, Spray } from './volume.js';
