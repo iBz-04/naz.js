@@ -3,6 +3,7 @@
  *
  * GPU: FluidGrid (incompressible 2D flow), FlowMarkers (streak lines).
  * CPU flow: AirfoilFlow (viscous flow round a wing on a wing-fitted grid).
+ * Flow made visible: fluidArrows, fluidProfile, gridField, Streaks, grass and leaves in the wind.
  * CPU: ParticleGas (hard spheres), NBody (orbits), SPH (self-gravitating fluid),
  * Chain and ModalString (vibration), Diffusion1D, BoundaryLayer.
  * Structures: FrameSolver (plane frames), WheelFrame (spoked wheels), elastica (a buckled rod).
@@ -16,7 +17,12 @@ export { ComputePass, PingPong, GLSL_COMMON, createTarget, floatTargetType, read
 export { FluidGrid } from './FluidGrid.js';
 export { FlowMarkers } from './FlowMarkers.js';
 export { AirfoilFlow } from './AirfoilFlow.js';
-export { ROCKET, OCEAN, glslColormap, glslPressureMap, colormap } from './colormaps.js';
+export { ROCKET, OCEAN, glslColormap, glslPressureMap, colormap, colormapBytes, colorBar } from './colormaps.js';
+export { fluidArrows, fluidProfile } from './fluidOverlays.js';
+export { gridField } from './gridField.js';
+export { wingView } from './wingView.js';
+export { Streaks } from './Streaks.js';
+export { WIND_GLSL, WIND_TURN, windAt, createGrass, createLeaves, drawWind, drawLeafTrails } from './meadow.js';
 export { ParticleGas, sortByDepth } from './ParticleGas.js';
 export { createParticlePoints } from './ParticlePoints.js';
 export { BarnesHut } from './BarnesHut.js';
