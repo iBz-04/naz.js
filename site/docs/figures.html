@@ -171,6 +171,32 @@ engine.cut( 'along' ); // or 'across', or 'none'
 engine.pose( angle, fig.time ).place( control.quaternion );
 fig.renderScene( scene, camera );</code></pre>
       <p>The same module holds the engine's physics, in which <code>pistonMotion</code> gives the piston's position, velocity and acceleration exactly, <code>pressureCycle</code> works out the cylinder pressure through the four strokes from the gas law and a burn curve, <code>cylinderTorque</code> turns that pressure and the inertia of the moving parts into torque on the crank, and <code>engineCycle</code> adds the cylinders together and shows how much a flywheel of a given inertia steadies the speed.</p>
+      <h2>A whole bicycle</h2>
+      <p>A <code>BicycleModel</code> is a road bicycle with an optional rider, posed each frame by one object that says how far it has rolled and how it leans, steers and pitches, after which it reports where its tyres touch the ground, where its centre of mass is and where the rider's hands and feet are, so that forces can be drawn exactly where they act.</p>
+      <pre><code>import { BicycleModel, createWheel } from 'naz.js/explain';
+
+const bike = new BicycleModel( { rider: true } );
+scene.add( bike.root );
+
+// in draw
+bike.pose( { distance: metres * 1000, crank, lean, steer } );
+
+const wheel = createWheel( { cross: 3 } ); // one wheel in full detail, with every spoke and bearing ball
+wheel.cut( section );</code></pre>
+      <p>The same module gives the bicycle's layout, its trail, the run of its chain and, through <code>bicycleBodies</code>, the masses and inertias that the steering simulation needs, while <code>createWheel</code> builds a wheel whose tyre flattens on the ground, whose spokes can be laced, coloured and moved one by one and which a <code>Section</code> can cut open.</p>
+      <h2>Parts that bend, repeat or show a value</h2>
+      <dl>
+        <dt>SweptMember, divergingScale</dt>
+        <dd>The first is a tube, rod or slab rebuilt in place along any line and coloured point by point by the stress inside it, and the second is the scale of colours, from squeezed through neutral to stretched, that it reads.</dd>
+        <dt>SweptRing</dt>
+        <dd>This carries a cross-section round an axle as a closed solid, and the section may change from place to place, so the same ring can be a rigid rim or a tyre pressed flat where it meets the ground.</dd>
+        <dt>inkedInstances</dt>
+        <dd>This draws many copies of one part with their outlines and crease lines, such as the links of a chain, and thins the creases away when the copies become too small to hold them.</dd>
+        <dt>recolor, inkedMesh with ghost</dt>
+        <dd>The first changes the colour of a part and its outline while a figure runs, and the <code>ghost</code> option draws a part as a thin veil through which whatever is inside it can be seen.</dd>
+        <dt>sculpt</dt>
+        <dd>This namespace shapes what a lathe cannot, with <code>sweep</code> for tubes bent along a path and mitred to fit one another, <code>loft</code> for skins over rings of points, and <code>hullShape</code> and <code>stripShape</code> for outlines to extrude.</dd>
+      </dl>
       <h2>Plots</h2>
       <p>The <code>plot</code> function draws a curve of samples in a box on the 2D context, with a zero line, named divisions such as the four strokes, an optional shaded area and a cursor that reports the value under it, which is how a figure sets a graph beside the mechanism it describes.</p>
       <h2>Machine parts</h2>
