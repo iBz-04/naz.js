@@ -37,7 +37,7 @@ vec2 velocityAt( vec2 p ) {
  * @param {number|string} [o.color=0xffffff]
  * @param {number} [o.opacity=0.8]
  * @param {number} [o.limit=Infinity] - Speed beyond which an arrow grows no longer.
- * @return {Mesh} With `sync( reach, pixelRatio, weight )`, to call before every render with the length in CSS pixels of the
+ * @return {Mesh & {sync: (reach: number, pixelRatio?: number, weight?: number) => void, layout: (columns: number, rows: number) => void}} With `sync( reach, pixelRatio, weight )`, to call before every render with the length in CSS pixels of the
  *     arrow for unit speed and, for a small figure, a `weight` below 1 for lighter lines, and `layout( columns, rows )`,
  *     which changes the lattice to one no larger than the first.
  */
@@ -150,7 +150,7 @@ export function fluidArrows( fluid, { columns = 40, rows = 20, color = 0xffffff,
  * @param {number} [o.width=2.5] - Line width in CSS pixels.
  * @param {number|string} [o.color=0xffffff]
  * @param {number} [o.pixelRatio=1]
- * @return {Mesh} With `sync()`, to call after the fluid has stepped.
+ * @return {Mesh & {sync: function():void}} With `sync()`, to call after the fluid has stepped.
  */
 export function fluidProfile( fluid, x, { reach = 0.2, width = 2.5, color = 0xffffff, pixelRatio = 1 } = {} ) {
 

@@ -205,7 +205,10 @@ export class Lateral {
 
 	}
 
-	/** @return {number} The sideways push of the road on both tyres together, N, positive to the right. */
+	/**
+	 * @param {number} v
+	 * @return {number} The sideways push of the road on both tyres together, N, positive to the right.
+	 */
 	sideForce( v ) {
 
 		return this.m.mass * ( v * this.yawRate + this.m.x * this.yawAcc + this.m.h * this.leanAcc );

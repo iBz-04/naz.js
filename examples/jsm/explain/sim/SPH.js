@@ -71,6 +71,10 @@ export class SPH {
 	/**
 	 * Adds a particle. Its mass is material density × h² (one particle per h × h area).
 	 *
+	 * @param {number} x
+	 * @param {number} y
+	 * @param {number} [vx=0]
+	 * @param {number} [vy=0]
 	 * @return {number} Index, or -1 if full.
 	 */
 	add( x, y, vx = 0, vy = 0, material = 0 ) {
@@ -143,6 +147,9 @@ export class SPH {
 
 	}
 
+	/**
+	 * @param {number} dt
+	 */
 	step( dt ) {
 
 		const n = this.count * 2, x = this.position, v = this.velocity, a = this._acc;
@@ -161,7 +168,12 @@ export class SPH {
 
 	}
 
-	/** Calls fn(j, dx, dy, r2) for every particle within 2h of particle i (excluding i). */
+	/**
+	 * Calls fn(j, dx, dy, r2) for every particle within 2h of particle i (excluding i).
+	 *
+	 * @param {number} i
+	 * @param {function(number, number, number, number):void} fn
+	 */
 	forEachNeighbour( i, fn ) {
 
 		const x = this.position, cell = 2 * this.h;
@@ -298,6 +310,9 @@ export class SPH {
  * Points of a sunflower (Vogel) spiral filling a disc of radius `radius`: even
  * density with no grid artefacts. `profile(t)` may remap radius for t in [0, 1].
  *
+ * @param {number} count
+ * @param {number} radius
+ * @param {function(number):number} [profile=Math.sqrt]
  * @return {Float64Array} [x0, y0, x1, y1, ...]
  */
 export function sunflower( count, radius, profile = Math.sqrt ) {

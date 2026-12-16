@@ -72,7 +72,11 @@ export class Chain {
 
 	}
 
-	/** One velocity Verlet step (damping treated explicitly; fine for light damping). */
+	/**
+	 * One velocity Verlet step (damping treated explicitly; fine for light damping).
+	 *
+	 * @param {number} h
+	 */
 	step( h ) {
 
 		const u = this.displacement, v = this.velocity, a = this._acc, n = this.count;
@@ -142,7 +146,11 @@ export class ModalString {
 
 	}
 
-	/** Frequency of harmonic n relative to the fundamental. */
+	/**
+	 * Frequency of harmonic n relative to the fundamental.
+	 *
+	 * @param {number} n
+	 */
 	ratio( n ) {
 
 		return n * Math.sqrt( 1 + this.stiffness * n * n );
@@ -152,6 +160,9 @@ export class ModalString {
 	/**
 	 * Plucks: the string is pulled to height `height` at position `at` (0..1 along the
 	 * effective length) and released from rest. Replaces the current motion.
+	 *
+	 * @param {number} at
+	 * @param {number} [height=1]
 	 */
 	pluck( at, height = 1 ) {
 
@@ -168,20 +179,34 @@ export class ModalString {
 
 	}
 
-	/** Pulled shape before release, for drawing the string while it is held. */
+	/**
+	 * Pulled shape before release, for drawing the string while it is held.
+	 *
+	 * @param {number} x
+	 * @param {number} at
+	 * @param {number} height
+	 */
 	static heldShape( x, at, height ) {
 
 		return x < at ? height * x / at : height * ( 1 - x ) / ( 1 - at );
 
 	}
 
+	/**
+	 * @param {number} dt
+	 */
 	advance( dt ) {
 
 		this.time += dt;
 
 	}
 
-	/** Displacement at x in [0, 1] (of the vibrating length) at the current time. */
+	/**
+	 * Displacement at x in [0, 1] (of the vibrating length) at the current time.
+	 *
+	 * @param {number} x
+	 * @param {number} [t=this.time]
+	 */
 	displacement( x, t = this.time ) {
 
 		let y = 0;
@@ -198,14 +223,23 @@ export class ModalString {
 
 	}
 
-	/** Remaining amplitude of harmonic n now (for spectra). */
+	/**
+	 * Remaining amplitude of harmonic n now (for spectra).
+	 *
+	 * @param {number} n
+	 * @param {number} [t=this.time]
+	 */
 	modeAmplitude( n, t = this.time ) {
 
 		return Math.abs( this.amplitude[ n ] ) * Math.exp( - this.decay * Math.pow( n, this.decayGrowth ) * t );
 
 	}
 
-	/** Largest current amplitude, to auto-sleep a figure when the string falls silent. */
+	/**
+	 * Largest current amplitude, to auto-sleep a figure when the string falls silent.
+	 *
+	 * @param {number} [t=this.time]
+	 */
 	energy( t = this.time ) {
 
 		let e = 0;
@@ -219,6 +253,10 @@ export class ModalString {
 	 * `duration` seconds at `sampleRate`, with fundamental `frequency` Hz. Harmonic n
 	 * decays at `decay * n^decayGrowth` per second. Only modes below Nyquist are rendered.
 	 *
+	 * @param {number} frequency
+	 * @param {number} duration
+	 * @param {number} sampleRate
+	 * @param {number} [decay=2]
 	 * @return {Float32Array} Normalised to a peak of 1.
 	 */
 	samples( frequency, duration, sampleRate, decay = 2 ) {
@@ -257,6 +295,10 @@ export class ModalString {
 /**
  * Lennard-Jones force magnitude between two atoms at distance r (positive = repulsive),
  * for well depth `epsilon` and zero-crossing distance `sigma`.
+ *
+ * @param {number} r
+ * @param {number} [epsilon=1]
+ * @param {number} [sigma=1]
  */
 export function lennardJones( r, epsilon = 1, sigma = 1 ) {
 
@@ -265,7 +307,13 @@ export function lennardJones( r, epsilon = 1, sigma = 1 ) {
 
 }
 
-/** Lennard-Jones potential energy at distance r. */
+/**
+ * Lennard-Jones potential energy at distance r.
+ *
+ * @param {number} r
+ * @param {number} [epsilon=1]
+ * @param {number} [sigma=1]
+ */
 export function lennardJonesPotential( r, epsilon = 1, sigma = 1 ) {
 
 	const s6 = Math.pow( sigma / r, 6 );

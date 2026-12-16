@@ -44,6 +44,9 @@ export class Diffusion1D {
 
 	}
 
+	/**
+	 * @param {number} dt
+	 */
 	step( dt ) {
 
 		const n = this.cells, u = this.value, r = this.diffusivity * dt / ( this.dx * this.dx );
@@ -89,7 +92,17 @@ export class Diffusion1D {
 
 }
 
-/** Solves a tridiagonal system in place (Thomas algorithm). Overwrites c and d. */
+/**
+ * Solves a tridiagonal system in place (Thomas algorithm). Overwrites c and d.
+ *
+ * @param {Float64Array} a
+ * @param {Float64Array} b
+ * @param {Float64Array} c
+ * @param {Float64Array} d
+ * @param {Float64Array} out
+ * @param {number} [n=b.length]
+ * @return {Float64Array}
+ */
 export function thomas( a, b, c, d, out, n = b.length ) {
 
 	c[ 0 ] /= b[ 0 ];
@@ -275,14 +288,24 @@ export class BoundaryLayer {
 
 	}
 
-	/** Velocity at (column i, row j). */
+	/**
+	 * Velocity at (column i, row j).
+	 *
+	 * @param {number} i
+	 * @param {number} j
+	 */
 	at( i, j ) {
 
 		return this.u[ j * this.nx + i ];
 
 	}
 
-	/** Height where u first reaches 99 % of the outer velocity at column i (linear interpolation). */
+	/**
+	 * Height where u first reaches 99 % of the outer velocity at column i (linear interpolation).
+	 *
+	 * @param {number} i
+	 * @param {number} [fraction=0.99]
+	 */
 	thickness( i, fraction = 0.99 ) {
 
 		const { nx, ny, dy } = this;
@@ -298,7 +321,11 @@ export class BoundaryLayer {
 
 	}
 
-	/** Wall shear rate du/dy at the wall for column i (negative = reversed flow, separated). */
+	/**
+	 * Wall shear rate du/dy at the wall for column i (negative = reversed flow, separated).
+	 *
+	 * @param {number} i
+	 */
 	wallShear( i ) {
 
 		const nx = this.nx;

@@ -107,7 +107,11 @@ export class FlowMarkers {
 
 	}
 
-	/** Advances markers by `h` simulated seconds through the fluid's current field. */
+	/**
+	 * Advances markers by `h` simulated seconds through the fluid's current field.
+	 *
+	 * @param {number} h
+	 */
 	step( h ) {
 
 		if ( ! this.supported ) return;

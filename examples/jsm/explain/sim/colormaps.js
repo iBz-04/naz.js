@@ -76,6 +76,7 @@ vec4 pressureColor( float p, float spacing, float strength, float pixelScale ) {
 /**
  * JS lookup over `stops`, for 2D overlays and legends.
  *
+ * @param {Array<string>} stops
  * @return {function(number): string} t in [0, 1] -> CSS colour.
  */
 export function colormap( stops ) {

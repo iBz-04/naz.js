@@ -60,7 +60,11 @@ export class ParticleGas {
 
 	}
 
-	/** Places particles uniformly without overlap (best effort) with random velocities of RMS `speed`, zero total momentum. */
+	/**
+	 * Places particles uniformly without overlap (best effort) with random velocities of RMS `speed`, zero total momentum.
+	 *
+	 * @param {number} [speed=1]
+	 */
 	randomize( speed = 1 ) {
 
 		const { count, dimensions: d, position: x, velocity: v, radius: r } = this;
@@ -93,7 +97,11 @@ export class ParticleGas {
 
 	}
 
-	/** Removes net momentum and rescales velocities to RMS speed `speed`. */
+	/**
+	 * Removes net momentum and rescales velocities to RMS speed `speed`.
+	 *
+	 * @param {number} speed
+	 */
 	setTemperature( speed ) {
 
 		const { count, dimensions: d, velocity: v } = this;
@@ -131,6 +139,11 @@ export class ParticleGas {
 	/**
 	 * Moves a wall to `value` (simulation units) over the next step: the wall velocity
 	 * is derived from the motion so particles feel the piston.
+	 *
+	 * @param {number} axis
+	 * @param {number} side
+	 * @param {number} value
+	 * @param {number} dt
 	 */
 	moveWall( axis, side, value, dt ) {
 
@@ -142,7 +155,11 @@ export class ParticleGas {
 
 	}
 
-	/** Advances by `dt`: ballistic motion, wall reflections, then pairwise collisions. */
+	/**
+	 * Advances by `dt`: ballistic motion, wall reflections, then pairwise collisions.
+	 *
+	 * @param {number} dt
+	 */
 	step( dt ) {
 
 		const { count, dimensions: d, position: x, velocity: v, radius: r } = this;

@@ -114,6 +114,11 @@ export function createTarget( width, height, { type = FloatType, wrapS = ClampTo
 /** Two render targets that swap roles after every write. */
 export class PingPong {
 
+	/**
+	 * @param {number} width
+	 * @param {number} height
+	 * @param {Object} [options]
+	 */
 	constructor( width, height, options ) {
 
 		this.width = width;
@@ -181,6 +186,10 @@ export class ComputePass {
 	/**
 	 * Runs the pass into `target`, optionally only inside the pixel rectangle `rect`
 	 * ({ x, y, width, height }, origin bottom-left). Pixels outside keep their values.
+	 *
+	 * @param {WebGLRenderer} renderer
+	 * @param {WebGLRenderTarget} target
+	 * @param {?Object} [rect=null]
 	 */
 	run( renderer, target, rect = null ) {
 
@@ -221,6 +230,12 @@ const CAMERA = new Camera();
 /**
  * Reads a render target back to the CPU (slow; for tests and probes only).
  *
+ * @param {WebGLRenderer} renderer
+ * @param {WebGLRenderTarget} target
+ * @param {number} [x=0]
+ * @param {number} [y=0]
+ * @param {number} [width=target.width]
+ * @param {number} [height]
  * @return {Float32Array} RGBA values, row-major from the bottom row.
  */
 export function readTarget( renderer, target, x = 0, y = 0, width = target.width, height = target.height ) {

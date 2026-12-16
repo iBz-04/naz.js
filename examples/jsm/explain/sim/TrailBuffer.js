@@ -39,6 +39,8 @@ export class TrailBuffer {
 	 * Offers the current positions after `dt` simulated seconds; stores a sample when
 	 * the interval has elapsed. `positions` is interleaved per track.
 	 *
+	 * @param {ArrayLike<number>} positions
+	 * @param {number} [dt=0]
 	 * @return {boolean} Whether a sample was stored.
 	 */
 	record( positions, dt = 0 ) {
@@ -56,7 +58,11 @@ export class TrailBuffer {
 
 	}
 
-	/** Stores one sample for every track unconditionally. */
+	/**
+	 * Stores one sample for every track unconditionally.
+	 *
+	 * @param {ArrayLike<number>} positions
+	 */
 	push( positions ) {
 
 		const d = this.dimensions;
@@ -72,7 +78,11 @@ export class TrailBuffer {
 
 	}
 
-	/** Marks a break in one track's trail (the next sample starts a new piece). */
+	/**
+	 * Marks a break in one track's trail (the next sample starts a new piece).
+	 *
+	 * @param {number} track
+	 */
 	breakTrack( track ) {
 
 		const d = this.dimensions;
@@ -84,6 +94,9 @@ export class TrailBuffer {
 	/**
 	 * Sample `age` (0 = newest) of `track`, written into `out`.
 	 *
+	 * @param {number} track
+	 * @param {number} age
+	 * @param {Array<number>|Float32Array} out
 	 * @return {boolean} False if the sample is missing or a break.
 	 */
 	get( track, age, out ) {
@@ -100,6 +113,9 @@ export class TrailBuffer {
 	/**
 	 * Calls `fn(points, ages)` for each unbroken piece of `track`, newest first.
 	 * `points` is a flat array of `dimensions`-tuples; `ages` are sample ages in [0, 1).
+	 *
+	 * @param {number} track
+	 * @param {Function} fn
 	 */
 	forEachPiece( track, fn ) {
 

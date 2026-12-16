@@ -934,6 +934,8 @@ export class AirfoilFlow {
 	/**
 	 * Advances by `dt` chord transits, taking at most `maxSteps` steps.
 	 *
+	 * @param {number} dt
+	 * @param {number} [maxSteps=40]
 	 * @return {number} Steps taken.
 	 */
 	advance( dt, maxSteps = 40 ) {
@@ -953,7 +955,11 @@ export class AirfoilFlow {
 
 	}
 
-	/** Restarts from rest (an impulsive start), optionally at a new angle of attack. */
+	/**
+	 * Restarts from rest (an impulsive start), optionally at a new angle of attack.
+	 *
+	 * @param {number} [angle=this.angle]
+	 */
 	reset( angle = this.angle ) {
 
 		this.angle = angle;
@@ -1135,7 +1141,11 @@ export class AirfoilFlow {
 
 	}
 
-	/** Vorticity, speed or pressure at every node, as a view of an internal array. */
+	/**
+	 * Vorticity, speed or pressure at every node, as a view of an internal array.
+	 *
+	 * @param {string} name
+	 */
 	field( name ) {
 
 		if ( name === 'vorticity' ) return this.omega;

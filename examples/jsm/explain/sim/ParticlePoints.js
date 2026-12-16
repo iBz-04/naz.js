@@ -11,7 +11,7 @@ import { BufferGeometry, BufferAttribute, Points, ShaderMaterial, Color, Vector2
  * @param {number|string} [opts.color]
  * @param {number|string} [opts.highlightColor]
  * @param {number} [opts.dimensions=3] - Layout of the positions array passed to `update`.
- * @return {Points} With `update(positions, highlight?)`.
+ * @return {Points & {update: (positions: ArrayLike<number>, highlight?: ArrayLike<number>) => void}} With `update(positions, highlight?)`.
  */
 export function createParticlePoints( count, { radius = 0.02, color = 0x2f6fb6, highlightColor = 0xe8743b, dimensions = 3 } = {} ) {
 

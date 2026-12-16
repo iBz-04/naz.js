@@ -50,7 +50,11 @@ export class Streaks {
 
 	}
 
-	/** Adds the marker's present place to its record. */
+	/**
+	 * Adds the marker's present place to its record.
+	 *
+	 * @param {number} m
+	 */
 	record( m ) {
 
 		const T = this.trail, h = this.head[ m ];
@@ -68,7 +72,11 @@ export class Streaks {
 
 	}
 
-	/** How visible a marker is: it fades in when released and out before it is withdrawn. */
+	/**
+	 * How visible a marker is: it fades in when released and out before it is withdrawn.
+	 *
+	 * @param {number} m
+	 */
 	fade( m ) {
 
 		const age = this.age[ m ];

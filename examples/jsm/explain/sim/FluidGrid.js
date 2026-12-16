@@ -150,6 +150,13 @@ export class FluidGrid {
 	/**
 	 * Pushes fluid near (x, y) toward velocity (vx, vy) and adds dye, until `clearSplat`.
 	 * Use for pointer stirring.
+	 *
+	 * @param {number} x
+	 * @param {number} y
+	 * @param {number} vx
+	 * @param {number} vy
+	 * @param {number} [radius=0.05]
+	 * @param {number} [dye=0]
 	 */
 	splat( x, y, vx, vy, radius = 0.05, dye = 0 ) {
 
@@ -187,7 +194,11 @@ export class FluidGrid {
 
 	}
 
-	/** One time step of size `h` (keep h at or below `this.dt` for stability). */
+	/**
+	 * One time step of size `h` (keep h at or below `this.dt` for stability).
+	 *
+	 * @param {number} [h=this.dt]
+	 */
 	step( h = this.dt ) {
 
 		if ( ! this.supported ) return;
@@ -239,7 +250,8 @@ export class FluidGrid {
 	 * @param {number} [opts.isolines=0.1] - Pressure/vorticity isoline spacing (in units of `range`).
 	 * @param {number} [opts.isolineStrength=0.6]
 	 * @param {number} [opts.solidOpacity=0] - Obstacles are transparent by default: draw them in 2D on top.
-	 * @return {ShaderMaterial}
+	 * @param {Color|number|string} [opts.solidColor=0xffffff]
+	 * @return {ShaderMaterial & {setMode: function(string):void}}
 	 */
 	displayMaterial( { mode = 'speed', range = 1, colormap = ROCKET, isolines = 0.1, isolineStrength = 0.6, solidOpacity = 0, solidColor = 0xffffff } = {} ) {
 
@@ -275,6 +287,9 @@ export class FluidGrid {
 
 	/**
 	 * Reads the state of cell (i, j) back to the CPU: { u, v, p, dye }. Slow; for tests.
+	 *
+	 * @param {number} i
+	 * @param {number} j
 	 */
 	readCell( i, j ) {
 

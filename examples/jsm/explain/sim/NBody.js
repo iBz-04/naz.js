@@ -39,7 +39,11 @@ export class NBody {
 
 	}
 
-	/** Sets body i. Arrays or numbers per axis. */
+	/**
+	 * Sets body i. Arrays or numbers per axis.
+	 *
+	 * @param {number} i
+	 */
 	set( i, { position, velocity, mass, radius } ) {
 
 		const d = this.dimensions;
@@ -109,7 +113,11 @@ export class NBody {
 
 	}
 
-	/** One leapfrog step of size h. */
+	/**
+	 * One leapfrog step of size h.
+	 *
+	 * @param {number} h
+	 */
 	step( h ) {
 
 		const n = this.count * this.dimensions, x = this.position, v = this.velocity, a = this._acc;

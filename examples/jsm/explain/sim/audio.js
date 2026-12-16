@@ -103,6 +103,9 @@ export class AudioEngine {
 
 	}
 
+	/**
+	 * @param {number} v
+	 */
 	setVolume( v ) {
 
 		this._volume = v;
@@ -110,6 +113,9 @@ export class AudioEngine {
 
 	}
 
+	/**
+	 * @param {boolean} m
+	 */
 	setMuted( m ) {
 
 		this.muted = m;
@@ -182,6 +188,7 @@ export class AudioEngine {
 	/**
 	 * Plays samples once (e.g. a plucked string from `ModalString.samples`).
 	 *
+	 * @param {Float32Array} samples
 	 * @return {AudioBufferSourceNode}
 	 */
 	play( samples, { gain = 0.5, when = 0, destination = null } = {} ) {
@@ -257,6 +264,11 @@ export class AudioEngine {
 /** A running tone. */
 export class Voice {
 
+	/**
+	 * @param {AudioEngine} engine
+	 * @param {AudioScheduledSourceNode} osc
+	 * @param {GainNode} gain
+	 */
 	constructor( engine, osc, gain ) {
 
 		this.engine = engine;
@@ -266,12 +278,20 @@ export class Voice {
 
 	}
 
+	/**
+	 * @param {Figure} f
+	 * @param {number} [smoothing=0.01]
+	 */
 	setFrequency( f, smoothing = 0.01 ) {
 
 		this.oscillator.frequency.setTargetAtTime( f, this.engine.now(), smoothing );
 
 	}
 
+	/**
+	 * @param {number} g
+	 * @param {number} [smoothing=0.01]
+	 */
 	setGain( g, smoothing = 0.01 ) {
 
 		this.gain.gain.setTargetAtTime( g, this.engine.now(), smoothing );
@@ -298,6 +318,12 @@ export class Voice {
 /** See AudioEngine.propagation. Connect sources to `input`. */
 export class Propagation {
 
+	/**
+	 * @param {AudioEngine} engine
+	 * @param {number} speed
+	 * @param {number} maxDelay
+	 * @param {number} reference
+	 */
 	constructor( engine, speed, maxDelay, reference ) {
 
 		const ctx = engine.context;
@@ -342,7 +368,11 @@ export class Propagation {
 
 let defaultEngine = null;
 
-/** The page's shared audio engine (created on first call; context created on first gesture or use). */
+/**
+ * The page's shared audio engine (created on first call; context created on first gesture or use).
+ *
+ * @return {AudioEngine}
+ */
 export function getAudio() {
 
 	if ( defaultEngine === null ) defaultEngine = new AudioEngine();

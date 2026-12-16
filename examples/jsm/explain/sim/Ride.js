@@ -107,14 +107,22 @@ export class Ride {
 
 	}
 
-	/** Advances by `h` seconds in sixteen short steps. */
+	/**
+	 * Advances by `h` seconds in sixteen short steps.
+	 *
+	 * @param {number} h
+	 */
 	step( h ) {
 
 		for ( let i = 0; i < 16; i ++ ) this.advance( h / 16 );
 
 	}
 
-	/** One short step of `dt` seconds. */
+	/**
+	 * One short step of `dt` seconds.
+	 *
+	 * @param {number} dt
+	 */
 	advance( dt ) {
 
 		if ( this.over ) return;
