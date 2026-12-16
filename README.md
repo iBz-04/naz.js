@@ -16,17 +16,42 @@ I created this because i wanted to understand abstract engineering and physical 
 ## Quick start
 
 ```bash
-npm install && npm run build
-```
-
-```bash
-npm start
+npm install naz.js
 ```
 
 ```js
-import { Scene, PerspectiveCamera, BoxGeometry } from 'naz.js';
-import { Figure, ArcBall, inkedMesh } from 'naz.js/explain';
-import { FluidGrid, NBody, ParticleGas } from 'naz.js/explain/sim';
+import { Figure } from 'naz.js/explain';
+import { ParticleGas } from 'naz.js/explain/sim';
+import 'naz.js/explain.css';
+
+const gas = new ParticleGas( { count: 400, dimensions: 2, radius: 0.02 } );
+
+new Figure( document.getElementById( 'gas' ), {
+	aspect: 1,
+	animated: true,
+	fixedStep: 1 / 240,
+	step: ( f, h ) => gas.step( h ),
+	draw( f, ctx ) {
+
+		const s = f.width / 2;
+		for ( let i = 0; i < gas.count; i ++ ) {
+
+			ctx.beginPath();
+			ctx.arc( s + gas.position[ 2 * i ] * s, s - gas.position[ 2 * i + 1 ] * s, gas.radius * s, 0, 2 * Math.PI );
+			ctx.fill();
+
+		}
+
+	}
+} );
+```
+
+The engine itself is imported from `naz.js`, and [Getting started](https://www.nazjs.site/site/docs/getting-started.html) shows how to use it with a bundler or straight from a page.
+
+To work on naz itself, clone the repository and run:
+
+```bash
+npm install && npm start
 ```
 
 ## Repository
@@ -39,7 +64,7 @@ import { FluidGrid, NBody, ParticleGas } from 'naz.js/explain/sim';
 | `examples/jsm/explain/sim/` | `naz.js/explain/sim`: GPU fluid and markers, particle gas, N-body, SPH, springs and strings, 1D fields, audio |
 | `demo/` | The figures and simulations that the Examples part of the documentation runs; README animations in `media/` |
 | `site/` | Documentation site: guide and API overview, with live figures (`site/index.html`) |
-| `test/unit/` | QUnit tests run in headless Chrome: 2,118 engine tests, 132 add-on tests |
+| `test/unit/` | QUnit tests run in headless Chrome: 2,118 engine tests, 188 add-on tests |
 | `utils/` | Build configuration and the local development server |
 | `build/` | Generated bundles (`npm run build`) |
 | `sbom.cdx.json` | Software bill of materials with the licences of imported components |
