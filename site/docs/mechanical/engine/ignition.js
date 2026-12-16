@@ -1,5 +1,5 @@
 // Spark plugs and injectors: what lights the mixture, what meters the fuel and when each cylinder fires.
-import { Color, Group, Mesh, MeshBasicMaterial, Vector3 } from 'naz.js';
+import { Color, Group, Vector3 } from 'naz.js';
 import {
 	Figure, Section, Spray, ENGINE, STROKES, parts, palette, withAlpha, shade, label, labelSize, line, circle,
 	smoothstep, fadeWindow, hash
@@ -158,23 +158,8 @@ export const figures = [
 		build( container, sliderEl ) {
 
 			const P = palette(), E = ENGINE, { scene, root, camera, control, frame } = stage( { euler: [ 0.52, - 0.72, 0 ] } );
-			const head = part( parts.cylinderHeadGeometry( { cylinders: 4, valves: 2, bore: E.bore } ), IRON, { silhouettes: false } ), centre = new Vector3( 34, 96, 0 );
-			// the head is drawn as a ghost, so that the plugs can be followed down their wells: a first pass lays
-			// down its depth alone, then its nearest surfaces are washed thinly over whatever is inside, and
-			// its edges are inked last so that the hidden ones stay hidden
-			const veil = new Mesh( head.geometry, new MeshBasicMaterial( { colorWrite: false, transparent: true } ) );
-			veil.renderOrder = 4;
-			head.renderOrder = 5;
-			head.material.transparent = true;
-			head.material.uniforms.opacity.value = 0.5;
-			for ( const edges of head.children ) {
-
-				edges.renderOrder = 6;
-				edges.material.transparent = true;
-
-			}
-
-			root.add( veil, head );
+			const head = part( parts.cylinderHeadGeometry( { cylinders: 4, valves: 2, bore: E.bore } ), IRON, { ghost: 0.5 } ), centre = new Vector3( 34, 96, 0 ); // the plugs can be followed down their wells
+			root.add( head );
 			const plugG = parts.sparkPlugGeometry(), injectorG = parts.injectorGeometry(), SLANT = 62 * DEG;
 			const plugs = [], injectors = [];
 			for ( let i = 0; i < 4; i ++ ) {
