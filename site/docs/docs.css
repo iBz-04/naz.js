@@ -227,3 +227,10 @@ body {
 .tok-comment { color: #7a7a7a; font-style: italic; }
 .tok-tag { color: #4279b4; }
 .tok-attr { color: #9a7420; }
+
+/* The chapters of a long part, listed under its introduction. */
+.docs article .chapters {
+  margin: 1.2em 0 0;
+  padding-left: 1.4em;
+  columns: 2;
+}
