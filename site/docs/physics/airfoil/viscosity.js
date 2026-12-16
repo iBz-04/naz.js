@@ -1,73 +1,18 @@
 // Viscosity and the boundary layer: how neighbouring streams of air share their momentum, why air
 // sticks to a surface, and what the thin slowed layer next to a wing does when the pressure rises.
 import {
-	Scene, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Mesh, Group, ShaderMaterial, MeshBasicMaterial, InstancedBufferGeometry,
-	InstancedBufferAttribute, BufferGeometry, BufferAttribute, Float32BufferAttribute, Vector2, Vector4, Quaternion, Euler, Color, DoubleSide
+	Scene, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Mesh, Group, MeshBasicMaterial,
+	BufferGeometry, BufferAttribute, Quaternion, Euler, Color, DoubleSide
 } from 'naz.js';
 import {
 	Figure, ArcBall, Handle, place, faded, HeadlightMaterial, getStage, palette, withAlpha, shade, label, labelSize, font, line, arrow, arrowPath, feather,
 	logLerp, smoothstep, clamp
 } from 'naz.js/explain';
-import { FluidGrid, FlowMarkers, Diffusion1D, BoundaryLayer, laminarProfile, lawOfTheWall, turbulentProfile, AirfoilFlow, ParticleGas, createParticlePoints, lennardJones, ROCKET } from 'naz.js/explain/sim';
+import { FluidGrid, FlowMarkers, Diffusion1D, BoundaryLayer, laminarProfile, lawOfTheWall, turbulentProfile, AirfoilFlow, ParticleGas, createParticlePoints, lennardJones, ROCKET, fluidArrows, fluidProfile, colormapBytes, colorBar } from 'naz.js/explain/sim';
 
 const TAU = Math.PI * 2;
 const SPEED_RANGE = 1.25; // the speed drawn in the lightest colour of the map, in units of the free stream
 const WALL = '#8A8A8A', WALL_INK = '#333333';
-
-// --- the colour map as pixels ------------------------------------------------------------
-
-let _lut = null, _strip = null;
-
-/**
- * The speed colour map as 256 RGB triples, for fields that are coloured on the CPU.
- *
- * @return {Uint8ClampedArray} 768 values.
- */
-function speedLut() {
-
-	if ( _lut ) return _lut;
-	_lut = new Uint8ClampedArray( 768 );
-	const a = new Color(), b = new Color(), n = ROCKET.length - 1;
-	for ( let i = 0; i < 256; i ++ ) {
-
-		const x = i / 255 * n, k = Math.min( n - 1, Math.floor( x ) );
-		a.set( ROCKET[ k ] ).lerp( b.set( ROCKET[ k + 1 ] ), x - k );
-		const hex = a.getHex();
-		_lut[ 3 * i ] = hex >> 16;
-		_lut[ 3 * i + 1 ] = ( hex >> 8 ) & 255;
-		_lut[ 3 * i + 2 ] = hex & 255;
-
-	}
-
-	return _lut;
-
-}
-
-/**
- * The colour map as a canvas one pixel high, to stretch into a scale bar.
- *
- * @return {HTMLCanvasElement}
- */
-function speedStrip() {
-
-	if ( _strip ) return _strip;
-	_strip = document.createElement( 'canvas' );
-	_strip.width = 256;
-	_strip.height = 1;
-	const ctx = _strip.getContext( '2d' ), image = ctx.createImageData( 256, 1 ), lut = speedLut();
-	for ( let i = 0; i < 256; i ++ ) {
-
-		image.data[ 4 * i ] = lut[ 3 * i ];
-		image.data[ 4 * i + 1 ] = lut[ 3 * i + 1 ];
-		image.data[ 4 * i + 2 ] = lut[ 3 * i + 2 ];
-		image.data[ 4 * i + 3 ] = 255;
-
-	}
-
-	ctx.putImageData( image, 0, 0 );
-	return _strip;
-
-}
 
 /**
  * A scale bar for the speed colours at the bottom of a figure, from still air to the fastest.
@@ -80,222 +25,7 @@ function speedStrip() {
 function speedBar( ctx, f, lift = 0, paper = false ) {
 
 	const w = Math.min( 210, f.width * 0.34 ), h = 11, x = ( f.width - w ) / 2, y = f.height - h - 14 - lift, size = labelSize( 14 );
-	ctx.save();
-	ctx.beginPath();
-	ctx.roundRect( x, y, w, h, 3 );
-	ctx.clip();
-	ctx.drawImage( speedStrip(), x, y, w, h );
-	ctx.restore();
-	ctx.beginPath();
-	ctx.roundRect( x, y, w, h, 3 );
-	ctx.lineWidth = 1;
-	ctx.strokeStyle = paper ? '#777777' : 'rgba(255,255,255,0.75)';
-	ctx.stroke();
-	const color = paper ? palette().muted : '#ffffff', halo = paper ? 0 : 2.5;
-	label( ctx, 'still', x - 7, y + h / 2 + 0.5, { color, size, align: 'right', halo, haloColor: 'rgba(20,10,30,0.55)' } );
-	label( ctx, 'fast', x + w + 7, y + h / 2 + 0.5, { color, size, align: 'left', halo, haloColor: 'rgba(40,20,20,0.45)' } );
-
-}
-
-// --- pieces drawn on the GPU straight from a fluid's state ----------------------------------
-
-const STATE_GLSL = /* glsl */`
-precision highp sampler2D;
-uniform sampler2D uState;
-uniform float uH;
-vec4 stateAt( ivec2 i ) { return texelFetch( uState, clamp( i, ivec2( 0 ), textureSize( uState, 0 ) - 1 ), 0 ); }
-vec4 stateLerp( vec2 p ) {
-	vec2 q = p - 0.5, f = fract( q );
-	ivec2 i = ivec2( floor( q ) );
-	return mix( mix( stateAt( i ), stateAt( i + ivec2( 1, 0 ) ), f.x ), mix( stateAt( i + ivec2( 0, 1 ) ), stateAt( i + 1 ), f.x ), f.y );
-}
-// velocity at a point in simulation units, from the staggered faces
-vec2 velocityAt( vec2 p ) {
-	vec2 q = p / uH;
-	return vec2( stateLerp( vec2( q.x + 0.5, q.y ) ).r, stateLerp( vec2( q.x, q.y + 0.5 ) ).g );
-}
-`;
-
-/**
- * A lattice of velocity arrows over a fluid, each as long as the air there is fast. The arrows are
- * laid out and drawn by the GPU from the fluid's own texture, so nothing is read back.
- *
- * @param {FluidGrid} fluid
- * @param {Object} [o]
- * @param {number} [o.columns=40]
- * @param {number} [o.rows=20]
- * @param {number|string} [o.color=0xffffff]
- * @param {number} [o.opacity=0.8]
- * @param {number} [o.pixelRatio=1]
- * @return {Mesh} With `sync()`, to call after the fluid has stepped, and `uniforms.uReach`, the
- *     length in device pixels of the arrow for unit speed.
- */
-function flowArrows( fluid, { columns = 40, rows = 20, color = 0xffffff, opacity = 0.8, pixelRatio = 1 } = {} ) {
-
-	const geometry = new InstancedBufferGeometry();
-	geometry.setAttribute( 'position', new Float32BufferAttribute( [ 0, - 1, 0, 1, - 1, 0, 1, 1, 0, 0, - 1, 0, 1, 1, 0, 0, 1, 0 ], 3 ) );
-	const anchors = new Float32Array( columns * rows * 2 );
-	for ( let j = 0; j < rows; j ++ ) for ( let i = 0; i < columns; i ++ ) {
-
-		anchors[ ( j * columns + i ) * 2 ] = ( i + 0.5 ) / columns * fluid.width;
-		anchors[ ( j * columns + i ) * 2 + 1 ] = ( j + 0.5 ) / rows * fluid.height;
-
-	}
-
-	geometry.setAttribute( 'anchor', new InstancedBufferAttribute( anchors, 2 ) );
-	geometry.instanceCount = columns * rows;
-	const c = new Color( color );
-	const material = new ShaderMaterial( {
-		uniforms: {
-			uState: { value: fluid.supported ? fluid.texture : null },
-			uH: { value: fluid.h },
-			uReach: { value: 12 },
-			uColor: { value: new Vector4( c.r, c.g, c.b, opacity ) },
-			uPixel: { value: pixelRatio },
-			resolution: { value: new Vector2( 1, 1 ) }
-		},
-		vertexShader: STATE_GLSL + /* glsl */`
-			attribute vec2 anchor;
-			uniform float uReach, uPixel;
-			uniform vec2 resolution;
-			varying vec2 vAt;
-			varying float vLength;
-			void main() {
-				vec2 vel = velocityAt( anchor );
-				float speed = length( vel );
-				vec2 dir = speed > 1e-5 ? vel / speed : vec2( 1.0, 0.0 );
-				float len = speed * uReach, pad = 2.0 * uPixel, across = 4.0 * uPixel + pad;
-				vec2 at = vec2( mix( - pad, len + pad, position.x ), position.y * across );
-				vec2 px = dir * ( at.x - 0.5 * len ) + vec2( - dir.y, dir.x ) * at.y;
-				vec4 clip = projectionMatrix * modelViewMatrix * vec4( anchor, 0.0, 1.0 );
-				clip.xy += px * 2.0 / resolution * clip.w;
-				gl_Position = clip;
-				vAt = at;
-				vLength = len;
-			}
-		`,
-		fragmentShader: /* glsl */`
-			uniform vec4 uColor;
-			uniform float uPixel;
-			varying vec2 vAt;
-			varying float vLength;
-			float toSegment( vec2 p, vec2 a, vec2 b ) {
-				vec2 pa = p - a, ba = b - a;
-				return length( pa - ba * clamp( dot( pa, ba ) / dot( ba, ba ), 0.0, 1.0 ) );
-			}
-			void main() {
-				vec2 p = vec2( vAt.x, abs( vAt.y ) );
-				float head = min( 0.45 * vLength, 3.6 * uPixel );
-				float d = min( toSegment( p, vec2( 0.0 ), vec2( max( vLength, 1e-3 ), 0.0 ) ), toSegment( p, vec2( vLength, 0.0 ), vec2( vLength - head, 0.8 * head ) ) );
-				float a = uColor.a * ( 1.0 - smoothstep( 0.55 * uPixel - 0.5, 0.55 * uPixel + 0.5, d ) ) * smoothstep( 0.6 * uPixel, 3.0 * uPixel, vLength );
-				gl_FragColor = vec4( uColor.rgb, 1.0 );
-				#include <colorspace_fragment>
-				gl_FragColor = vec4( gl_FragColor.rgb * a, a );
-			}
-		`,
-		transparent: true,
-		premultipliedAlpha: true,
-		depthTest: false,
-		depthWrite: false,
-		side: DoubleSide
-	} );
-	material.userData.nazResolution = true;
-	const mesh = new Mesh( geometry, material );
-	mesh.frustumCulled = false;
-	mesh.renderOrder = 3;
-	mesh.sync = () => {
-
-		material.uniforms.uState.value = fluid.texture;
-
-	};
-
-	return mesh;
-
-}
-
-/**
- * The profile of the streamwise speed across a fluid at one station, as a line that leans
- * downstream by the speed at each height. It is drawn by the GPU from the fluid's texture.
- *
- * @param {FluidGrid} fluid
- * @param {number} x - The station, in simulation units.
- * @param {Object} [o]
- * @param {number} [o.reach=0.2] - How far the line leans for unit speed, in simulation units.
- * @param {number} [o.width=2.5] - Line width in CSS pixels.
- * @param {number|string} [o.color=0xffffff]
- * @param {number} [o.pixelRatio=1]
- * @return {Mesh} With `sync()`, to call after the fluid has stepped.
- */
-function speedProfile( fluid, x, { reach = 0.2, width = 2.5, color = 0xffffff, pixelRatio = 1 } = {} ) {
-
-	const n = fluid.ny, position = new Float32Array( n * 6 ), index = [];
-	for ( let j = 0; j < n; j ++ ) {
-
-		position.set( [ j, - 1, 0, j, 1, 0 ], j * 6 );
-		if ( j < n - 1 ) index.push( 2 * j, 2 * j + 1, 2 * j + 3, 2 * j, 2 * j + 3, 2 * j + 2 );
-
-	}
-
-	const geometry = new BufferGeometry();
-	geometry.setAttribute( 'position', new Float32BufferAttribute( position, 3 ) );
-	geometry.setIndex( index );
-	const c = new Color( color );
-	const material = new ShaderMaterial( {
-		uniforms: {
-			uState: { value: fluid.supported ? fluid.texture : null },
-			uH: { value: fluid.h },
-			uStation: { value: Math.round( x / fluid.h ) },
-			uReach: { value: reach },
-			uWidth: { value: width * pixelRatio },
-			uColor: { value: new Vector4( c.r, c.g, c.b, 1 ) },
-			resolution: { value: new Vector2( 1, 1 ) }
-		},
-		vertexShader: STATE_GLSL + /* glsl */`
-			uniform float uStation, uReach, uWidth;
-			uniform vec2 resolution;
-			varying float vAcross;
-			vec4 point( float j ) {
-				float u = stateAt( ivec2( int( uStation ), int( j ) ) ).r;
-				return projectionMatrix * modelViewMatrix * vec4( uStation * uH + u * uReach, ( j + 0.5 ) * uH, 0.0, 1.0 );
-			}
-			void main() {
-				float top = float( textureSize( uState, 0 ).y ) - 1.0;
-				vec4 here = point( position.x ), below = point( max( position.x - 1.0, 0.0 ) ), above = point( min( position.x + 1.0, top ) );
-				vec2 along = normalize( ( above.xy - below.xy ) * resolution );
-				float side = 0.5 * uWidth + 1.0;
-				here.xy += vec2( - along.y, along.x ) * position.y * side * 2.0 / resolution * here.w;
-				gl_Position = here;
-				vAcross = position.y * side;
-			}
-		`,
-		fragmentShader: /* glsl */`
-			uniform vec4 uColor;
-			uniform float uWidth;
-			varying float vAcross;
-			void main() {
-				float a = clamp( 0.5 * uWidth + 0.5 - abs( vAcross ), 0.0, 1.0 );
-				gl_FragColor = vec4( uColor.rgb, 1.0 );
-				#include <colorspace_fragment>
-				gl_FragColor = vec4( gl_FragColor.rgb * a, a );
-			}
-		`,
-		transparent: true,
-		premultipliedAlpha: true,
-		depthTest: false,
-		depthWrite: false,
-		side: DoubleSide
-	} );
-	material.userData.nazResolution = true;
-	const mesh = new Mesh( geometry, material );
-	mesh.frustumCulled = false;
-	mesh.renderOrder = 4;
-	mesh.sync = () => {
-
-		material.uniforms.uState.value = fluid.texture;
-
-	};
-
-	return mesh;
+	colorBar( ctx, ROCKET, x, y, w, h, paper ? { low: 'still', high: 'fast', size, border: '#777777' } : { low: 'still', high: 'fast', size, border: 'rgba(255,255,255,0.75)', color: '#ffffff', halo: 2.5, haloColor: 'rgba(30,15,25,0.5)' } );
 
 }
 
@@ -356,11 +86,11 @@ function tunnel( container, o ) {
 
 	const light = field ? 0xffffff : 0x1a1a1a;
 	const columns = Math.round( 40 * ( x1 - x0 ) / 2 );
-	const arrows = o.arrows !== false ? flowArrows( fluid, { columns: Math.round( columns * fluid.width / ( x1 - x0 ) ), rows: 20, color: light, opacity: field ? 0.72 : 0.85, pixelRatio: stage.pixelRatio } ) : null;
+	const arrows = o.arrows !== false ? fluidArrows( fluid, { columns: Math.round( columns * fluid.width / ( x1 - x0 ) ), rows: 20, color: light, opacity: field ? 0.72 : 0.85 } ) : null;
 	if ( arrows ) scene.add( arrows );
 	const markers = o.sources ? new FlowMarkers( fluid, { sources: o.sources, perSource: 40, history: 48, sampleInterval: 0.03, releaseInterval: 0.09 } ) : null;
 	if ( markers ) scene.add( markers.createMesh( { width: 1.3, color: light, opacity: 0.8, pixelRatio: stage.pixelRatio } ) );
-	const profiles = ( o.profiles || [] ).map( ( x ) => speedProfile( fluid, x, { color: light, pixelRatio: stage.pixelRatio } ) );
+	const profiles = ( o.profiles || [] ).map( ( x ) => fluidProfile( fluid, x, { color: light, pixelRatio: stage.pixelRatio } ) );
 	for ( const p of profiles ) scene.add( p );
 
 	const px = ( x ) => ( x - x0 ) / ( x1 - x0 ) * fig.width, py = ( y ) => ( 1 - y / fluid.height ) * fig.height;
@@ -400,9 +130,7 @@ function tunnel( container, o ) {
 
 			if ( arrows ) {
 
-				arrows.sync();
-				arrows.material.uniforms.uReach.value = 0.82 * f.width / columns * f.pixelRatio; // unit speed spans most of a lattice cell
-				arrows.material.uniforms.uPixel.value = f.pixelRatio * Math.min( 1, f.width / 560 );
+				arrows.sync( 0.82 * f.width / columns, f.pixelRatio, Math.min( 1, f.width / 560 ) ); // unit speed spans most of a lattice cell
 
 			}
 
@@ -1204,7 +932,7 @@ function layerImage( layer ) {
 	const canvas = document.createElement( 'canvas' );
 	canvas.width = layer.nx;
 	canvas.height = layer.ny;
-	const ctx = canvas.getContext( '2d' ), image = ctx.createImageData( layer.nx, layer.ny ), lut = speedLut();
+	const ctx = canvas.getContext( '2d' ), image = ctx.createImageData( layer.nx, layer.ny ), lut = colormapBytes( ROCKET );
 	const paint = () => {
 
 		const { nx, ny, u } = layer, d = image.data;
@@ -1481,7 +1209,7 @@ function comparisonFigure( container ) {
 	const P = palette(), N = 96, TOP = 1.55, REYNOLDS = 500;
 	// the rise of speed per thickness at the wall, as a fraction of the outer speed, follows from each law
 	const tables = [ laminarProfile( N, TOP ), turbulentProfile( N, TOP, REYNOLDS ) ], slopes = [ 0.33206 * 4.91, REYNOLDS / lawOfTheWall( 1, REYNOLDS ) ];
-	const names = [ 'laminar', 'turbulent' ], colors = [ P.c3, P.c1 ], lut = speedLut();
+	const names = [ 'laminar', 'turbulent' ], colors = [ P.c3, P.c1 ], lut = colormapBytes( ROCKET );
 	const pictures = tables.map( ( table ) => {
 
 		const canvas = document.createElement( 'canvas' );
