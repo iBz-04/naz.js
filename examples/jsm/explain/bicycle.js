@@ -15,7 +15,7 @@
  */
 
 import { BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Shape, Vector3 } from 'naz.js';
-import { HeadlightMaterial, inkedMesh, silhouette, tint } from './materials.js';
+import { HeadlightMaterial, inkedInstances, inkedMesh, silhouette, tint } from './materials.js';
 import { getStage } from './Stage.js';
 import { palette } from './overlay.js';
 import { smoothstep } from './math.js';
@@ -123,6 +123,48 @@ export function bicycleLayout( headAngle = B.headAngle, forkOffset = B.forkOffse
 		bar: [ top[ 0 ] + B.stem, top[ 1 ] ],
 		trail: trail( headAngle, forkOffset ), ground: B.wheelbase + trail( headAngle, forkOffset )
 	};
+
+}
+
+/**
+ * Where the upper run of the chain leaves a sprocket: the unit vector from the sprocket's
+ * axle to that point, the same for both sprockets, and the direction the run travels in.
+ *
+ * @param {Object} layout - The bicycle's layout.
+ * @param {Object} [out] - Receives the result.
+ * @return {{nx: number, ny: number, dx: number, dy: number}} The unit vector and the direction.
+ */
+export function chainRun( layout, out = {} ) {
+
+	const ex = layout.bb[ 0 ] - layout.rear[ 0 ], ey = layout.bb[ 1 ] - layout.rear[ 1 ], c = Math.hypot( ex, ey ), sb = ( wrapRadius( B.chainring ) - wrapRadius( B.sprocket ) ) / c, cb = Math.sqrt( 1 - sb * sb );
+	out.nx = ( - sb * ex - cb * ey ) / c;
+	out.ny = ( - sb * ey + cb * ex ) / c;
+	out.dx = out.ny;
+	out.dy = - out.nx;
+	return out;
+
+}
+
+/**
+ * The rigid bodies a bicycle is made of as it leans and steers, in the form `bicycleMatrices`
+ * takes: the rear wheel, the frame with whatever sits on it, the front assembly of fork, stem
+ * and bar, and the front wheel, with their masses, centres of mass and moments of inertia.
+ *
+ * @param {Object} [o]
+ * @param {boolean} [o.rider=true] - With the rider sitting still on the frame.
+ * @param {Object} [o.change] - Values to use in place of the bicycle's own, such as `{ IRyy: 0, IFyy: 0 }` for wheels that do not act as gyroscopes.
+ * @return {Object} Metres, kilograms and radians, with heights negative.
+ */
+export function bicycleBodies( { rider = true, change } = {} ) {
+
+	const lam = Math.PI / 2 - B.headAngle, radius = B.wheelRadius / 1000;
+	return Object.assign( {
+		w: B.wheelbase / 1000, c: radius * Math.tan( lam ) - B.forkOffset / Math.cos( lam ) / 1000, lam,
+		rR: radius, mR: 1.7, IRxx: 0.05, IRyy: 0.1,
+		xB: 0.33, zB: - 0.53, mB: 5.3, IBxx: 0.32, IBzz: 0.3, IBxz: 0.05,
+		xH: 0.89, zH: - 0.72, mH: 1.7, IHxx: 0.035, IHzz: 0.006, IHxz: - 0.005,
+		rF: radius, mF: 1.3, IFxx: 0.0425, IFyy: 0.085
+	}, rider ? { xB: 0.45, zB: - 1.0255, mB: B.riderMass + 5.3, IBxx: 8.5, IBzz: 2.6, IBxz: 2.0 } : null, change );
 
 }
 
@@ -939,17 +981,10 @@ export class BicycleModel {
 		for ( const outer of [ true, false ] ) {
 
 			const g = shared( outer ? 'linkOuter' : 'linkInner', () => chainLinkGeometry( outer ) );
-			const fill = put( 'drivetrain', new InstancedMesh( g, new HeadlightMaterial( { color: outer ? C.chain : tint( C.chain, 0.82 ), cap: 'none' } ), B.chainLinks / 2 ) );
+			const color = outer ? C.chain : tint( C.chain, 0.82 ), fill = put( 'drivetrain', small ? new InstancedMesh( g, new HeadlightMaterial( { color, cap: 'none' } ), B.chainLinks / 2 ) : inkedInstances( g, B.chainLinks / 2, {
+				color, line: tint( C.chain, 0.55 ), width: 1, minSize: 22, hull: shared( outer ? 'linkOuterHull' : 'linkInnerHull', () => softened( g ) )
+			} ) );
 			fill.frustumCulled = false;
-			if ( ! small ) {
-
-				const edge = silhouette( shared( outer ? 'linkOuterHull' : 'linkInnerHull', () => softened( g ) ), { color: tint( C.chain, 0.55 ) } ), hull = put( 'drivetrain', new InstancedMesh( edge.geometry, edge.material, B.chainLinks / 2 ) );
-				hull.instanceMatrix = fill.instanceMatrix;
-				hull.renderOrder = - 1;
-				hull.frustumCulled = false;
-
-			}
-
 			this._chain.links.push( fill );
 
 		}
@@ -1353,6 +1388,7 @@ export class BicycleModel {
 
 		outer.needsUpdate = true;
 		inner.needsUpdate = true;
+		for ( const links of c.links ) if ( links.updateInk ) links.updateInk();
 
 	}
 
