@@ -17,7 +17,7 @@ The source is at https://github.com/iBz-04/naz.js under the MIT licence. Import 
 
 - [Figures](https://www.nazjs.site/demo/): gears, four-cylinder engine, cutaway, piston assembly, spring, globe
 - [Simulations](https://www.nazjs.site/demo/sim.html): wind tunnel, gas, orbits, giant impact, string, wing
-- [Engine article](https://www.nazjs.site/demo/article/): an article whose chapters are lists of figures built on `EngineModel`
+- [Engine article](https://www.nazjs.site/site/docs/engine.html): an article whose chapters are lists of figures built on `EngineModel`
 
 ## Source
 
