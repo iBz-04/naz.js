@@ -12,7 +12,8 @@ The source is at https://github.com/iBz-04/naz.js under the MIT licence. Import 
 - [Simulations](https://www.nazjs.site/site/docs/simulations.html): `FluidGrid`, `FlowMarkers`, `ParticleGas`, `NBody`, `SPH`, `Chain`, `ModalString`, `Diffusion1D`, `BoundaryLayer`, `AudioEngine`
 - [Sky](https://www.nazjs.site/site/docs/sky.html): ephemeris, eclipses, atmosphere, Moon shading and stars
 - [Examples](https://www.nazjs.site/site/docs/examples.html): live figures with links to their source, among them gears, a four-cylinder engine, a cutaway, a piston assembly, a spring, a globe, a wind tunnel, a wing, a gas, orbits, a giant impact and a string
-- [Mechanical](https://www.nazjs.site/site/docs/mechanical.html): mechanical subjects, beginning with an article on how a piston engine works, whose chapters are lists of figures built on `EngineModel`
+- [Mechanical](https://www.nazjs.site/site/docs/mechanical.html): mechanical subjects, each as an article of live figures
+- [The piston engine](https://www.nazjs.site/site/docs/mechanical/engine.html): an article on how a piston engine works, whose chapters are lists of figures built on `EngineModel`
 
 ## Source
 
