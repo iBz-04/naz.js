@@ -1,13 +1,13 @@
 // Turning and balance: why a bicycle falls over when it stands still, how it is leaned into a
 // turn and held there, and why one that is rolling fast enough stays up with nobody on it.
 import { Group, Quaternion, Vector3 } from 'naz.js';
-import { BICYCLE, BicycleModel, Figure, Orbit, wheelGeometry, parts, palette, withAlpha, shade, label, labelSize, line, circle, arrowPath, feather, smoothstep, smootherstep, fadeWindow, clamp, hash } from 'naz.js/explain';
-import { stage, place, part, callout, STEEL, DARK } from '../../common.js';
+import { BICYCLE, BicycleModel, Figure, Orbit, Projection, tone, forceArrow, turnArrow3, massMark, wheelGeometry, parts, palette, withAlpha, label, labelSize, line, circle, feather, smoothstep, smootherstep, fadeWindow, clamp, hash } from 'naz.js/explain';
+import { stage, part, callout, STEEL, DARK } from '../../common.js';
 
 const DEG = Math.PI / 180, TAU = Math.PI * 2, G = 9.81;
 const W = BICYCLE.wheelbase, LAMBDA = Math.PI / 2 - BICYCLE.headAngle;
 const GREY = { frame: '#C9CDD2', fork: '#C9CDD2', rider: '#DDD9D1' };
-const DASH = [ 6, 5 ], DOTS = [ 2, 5 ];
+const DASH = [ 6, 5 ], DOTS = [ 2, 5 ], SOLID = [];
 
 // --- the lateral dynamics of a bicycle ----------------------------------------------
 
@@ -320,61 +320,6 @@ function shovedRide() {
 
 // --- drawing helpers -----------------------------------------------------------------
 
-/**
- * The mapping from an object's own coordinates to the figure's pixels, worked out once a frame
- * from four points so that any number of points can then be placed without allocating. It holds
- * for the orthographic cameras these figures use.
- */
-class Projection {
-
-	constructor() {
-
-		this.ox = this.oy = this.xx = this.xy = this.yx = this.yy = this.zx = this.zy = 0;
-
-	}
-
-	/**
-	 * @param {{width: number, height: number}} view - The figure, or the part of it the scene is drawn in.
-	 * @param {Object3D} object
-	 * @param {Camera} camera
-	 * @return {Projection}
-	 */
-	set( view, object, camera ) {
-
-		const o = place( view, object, camera, 0, 0, 0 ), x = place( view, object, camera, 1, 0, 0 ), y = place( view, object, camera, 0, 1, 0 ), z = place( view, object, camera, 0, 0, 1 );
-		this.ox = o.x;
-		this.oy = o.y;
-		this.xx = x.x - o.x;
-		this.xy = x.y - o.y;
-		this.yx = y.x - o.x;
-		this.yy = y.y - o.y;
-		this.zx = z.x - o.x;
-		this.zy = z.y - o.y;
-		return this;
-
-	}
-
-	x( X, Y, Z ) {
-
-		return this.ox + this.xx * X + this.yx * Y + this.zx * Z;
-
-	}
-
-	y( X, Y, Z ) {
-
-		return this.oy + this.xy * X + this.yy * Y + this.zy * Z;
-
-	}
-
-	/** @return {number} Pixels per unit of length for lengths that lie square to the line of sight. */
-	get scale() {
-
-		return Math.sqrt( ( this.xx * this.xx + this.xy * this.xy + this.yx * this.yx + this.yy * this.yy + this.zx * this.zx + this.zy * this.zy ) / 2 );
-
-	}
-
-}
-
 const _up = /*@__PURE__*/ new Vector3( 0, 1, 0 );
 
 /**
@@ -561,135 +506,14 @@ function strokeRecorded( ctx, g, xs, zs, from, to, ex, ey, color, width, dash = 
 
 }
 
-const SOLID = [];
-
 /** The fill and outline colours of the arrows of each kind of force, and of the lines of each angle. */
 const tones = ( P ) => ( {
-	weight: [ P.c5, shade( P.c5, 0.62 ) ], road: [ P.c3, shade( P.c3, 0.62 ) ], side: [ P.c2, shade( P.c2, 0.62 ) ],
-	steer: [ P.c0, shade( P.c0, 0.62 ) ], lean: [ P.c4, shade( P.c4, 0.62 ) ], push: [ P.c1, shade( P.c1, 0.62 ) ],
+	weight: tone( P.c5 ), road: tone( P.c3 ), side: tone( P.c2 ),
+	steer: tone( P.c0 ), lean: tone( P.c4 ), push: tone( P.c1 ),
 	floor: withAlpha( P.muted, 0.13 ), faint: withAlpha( P.ink, 0.5 ), plumb: withAlpha( P.ink, 0.58 ), hair: withAlpha( P.ink, 0.35 ),
 	rear: withAlpha( P.c1, 0.75 ), front: withAlpha( P.c0, 0.85 ), guide: withAlpha( P.c0, 0.8 ),
-	grain: withAlpha( P.muted, 0.3 ), glass: withAlpha( P.ink, 0.1 ), press: withAlpha( P.ink, 0.12 ), travel: [ withAlpha( P.muted, 0.9 ), P.ink ], wall: withAlpha( '#CDAA7A', 0.55 )
+	grain: withAlpha( P.muted, 0.3 ), glass: withAlpha( P.ink, 0.1 ), press: withAlpha( P.ink, 0.12 ), travel: { fill: withAlpha( P.muted, 0.9 ), ink: P.ink }, wall: withAlpha( '#CDAA7A', 0.55 )
 } );
-
-const _head = { width: 7, headWidth: 17, headLength: 15 };
-
-/**
- * A force arrow, filled in its colour and outlined in a darker one, whose head shrinks with it
- * as it gets short so that a force can fade to nothing.
- *
- * @param {CanvasRenderingContext2D} ctx
- * @param {number} x0 - Tail.
- * @param {number} y0
- * @param {number} x1 - Tip.
- * @param {number} y1
- * @param {Array<string>} tone - [ fill, outline ].
- * @param {number} [size=1]
- */
-function force( ctx, x0, y0, x1, y1, tone, size = 1 ) {
-
-	const len = Math.hypot( x1 - x0, y1 - y0 ), k = size * clamp( len / 30, 0, 1 );
-	if ( len < 1.5 || size <= 0 ) return;
-	_head.width = 7 * k;
-	_head.headWidth = 17 * k;
-	_head.headLength = 15 * k;
-	arrowPath( ctx, x0, y0, x1, y1, _head );
-	ctx.fillStyle = tone[ 0 ];
-	ctx.fill();
-	ctx.strokeStyle = tone[ 1 ];
-	ctx.lineWidth = 1.2;
-	ctx.stroke();
-
-}
-
-/**
- * The mark of a centre of mass: a disc in quarters, two of them filled.
- *
- * @param {CanvasRenderingContext2D} ctx
- * @param {number} x
- * @param {number} y
- * @param {number} r
- * @param {string} color
- * @param {string} paper
- */
-function massMark( ctx, x, y, r, color, paper ) {
-
-	circle( ctx, x, y, r, paper );
-	ctx.fillStyle = color;
-	for ( let i = 0; i < 2; i ++ ) {
-
-		ctx.beginPath();
-		ctx.moveTo( x, y );
-		ctx.arc( x, y, r, i * Math.PI - Math.PI / 2, i * Math.PI );
-		ctx.closePath();
-		ctx.fill();
-
-	}
-
-	circle( ctx, x, y, r, null, color, 1.5 );
-
-}
-
-
-/**
- * A curved arrow around an axis in space, for a turning effect or a rotation, drawn through a
- * projection. It runs from angle `a0` to `a1` about `c`, counted from `u` towards `v`.
- *
- * @param {CanvasRenderingContext2D} ctx
- * @param {Projection} g
- * @param {Vector3} c - Centre of the circle.
- * @param {Vector3} u - Unit vector in its plane.
- * @param {Vector3} v - The unit vector square to `u` in its plane.
- * @param {number} radius
- * @param {number} a0
- * @param {number} a1
- * @param {Array<string>} tone - [ fill, outline ].
- * @param {number} [width=5]
- */
-function turnArrow( ctx, g, c, u, v, radius, a0, a1, tone, width = 5 ) {
-
-	const sweep = a1 - a0, size = clamp( Math.abs( sweep ) / 0.5, 0, 1 );
-	if ( size < 0.1 ) return;
-	const head = 0.26 * Math.sign( sweep ) * Math.min( 1, Math.abs( sweep ) / 0.5 ), n = Math.max( 4, Math.ceil( Math.abs( sweep ) * 10 ) ), w = width * size;
-	const px = ( a, r ) => g.x( c.x + r * ( Math.cos( a ) * u.x + Math.sin( a ) * v.x ), c.y + r * ( Math.cos( a ) * u.y + Math.sin( a ) * v.y ), c.z + r * ( Math.cos( a ) * u.z + Math.sin( a ) * v.z ) );
-	const py = ( a, r ) => g.y( c.x + r * ( Math.cos( a ) * u.x + Math.sin( a ) * v.x ), c.y + r * ( Math.cos( a ) * u.y + Math.sin( a ) * v.y ), c.z + r * ( Math.cos( a ) * u.z + Math.sin( a ) * v.z ) );
-	for ( let pass = 0; pass < 2; pass ++ ) {
-
-		// the outline first, wider and darker, then the arrow itself over it
-		ctx.beginPath();
-		for ( let i = 0; i <= n; i ++ ) {
-
-			const a = a0 + ( sweep - head ) * i / n;
-			if ( i === 0 ) ctx.moveTo( px( a, radius ), py( a, radius ) );
-			else ctx.lineTo( px( a, radius ), py( a, radius ) );
-
-		}
-
-		ctx.strokeStyle = tone[ 1 - pass ];
-		ctx.lineWidth = w + ( pass === 0 ? 2.4 : 0 );
-		ctx.lineCap = 'butt';
-		ctx.stroke();
-		ctx.lineCap = 'round';
-		// the head is laid out on the figure, so that it keeps its shape however the circle is seen
-		const b = a1 - head, ex = px( a1, radius ), ey = py( a1, radius ), bx = px( b, radius ), by = py( b, radius ), l = Math.hypot( ex - bx, ey - by ) || 1, reach = Math.max( l, 2.2 * w );
-		const dx = ( ex - bx ) / l, dy = ( ey - by ) / l, tx = bx + dx * reach, ty = by + dy * reach;
-		ctx.beginPath();
-		ctx.moveTo( tx, ty );
-		ctx.lineTo( bx - dy * 1.7 * w, by + dx * 1.7 * w );
-		ctx.lineTo( bx + dy * 1.7 * w, by - dx * 1.7 * w );
-		ctx.closePath();
-		ctx.fillStyle = tone[ 1 - pass ];
-		ctx.fill();
-		if ( pass === 0 ) {
-
-			ctx.lineWidth = 2.4;
-			ctx.stroke();
-
-		}
-
-	}
-
-}
 
 /** A straight line between two points given in an object's own coordinates. */
 function line3( ctx, g, a, b, color, width = 1.5, dash = null ) {
@@ -701,7 +525,7 @@ function line3( ctx, g, a, b, color, width = 1.5, dash = null ) {
 /** A force arrow between two points given in an object's own coordinates. */
 function force3( ctx, g, ax, ay, az, bx, by, bz, tone, size = 1 ) {
 
-	force( ctx, g.x( ax, ay, az ), g.y( ax, ay, az ), g.x( bx, by, bz ), g.y( bx, by, bz ), tone, size );
+	forceArrow( ctx, g.x( ax, ay, az ), g.y( ax, ay, az ), g.x( bx, by, bz ), g.y( bx, by, bz ), tone, size );
 
 }
 
@@ -847,7 +671,7 @@ function rideFigure( container, timeEl, o ) {
 			const share = m.x / m.w, cx = body.x( com.x, com.y, com.z ), cy = body.y( com.x, com.y, com.z );
 			line( ctx, cx, cy, body.x( com.x, 0, com.z ), body.y( com.x, 0, com.z ), P.c4, 1.5, DOTS );
 			circle( ctx, body.x( com.x, 0, com.z ), body.y( com.x, 0, com.z ), 3.5, P.c4, P.paper, 1.5 );
-			massMark( ctx, cx, cy, 8, P.ink, P.paper );
+			massMark( ctx, cx, cy, 8, P.ink );
 			if ( forces > 0 ) {
 
 				force3( ctx, body, rear.x, 0, rear.z - now.force * ( 1 - share ) * forces, rear.x, 0, rear.z, T.side );
@@ -897,7 +721,7 @@ function frontFigure( container, leanEl, offsetEl ) {
 	const P = palette(), T = tones( P ), byTrail = offsetEl !== null, SPRING = 3.2;
 	const { scene, root, camera, control, ground, aim } = rig( { yaw: - 0.62, pitch: 0.24 } );
 	const bike = new BicycleModel( { rider: false, colors: byTrail ? GREY : { frame: GREY.frame, fork: P.c3 } } ), state = { distance: 0, crank: 1.02, lean: 0, steer: 0 };
-	const body = new Projection(), centre = new Vector3( W - 130, 500, 0 ), turned = new Vector3(), tone = [ P.c4, shade( P.c4, 0.62 ) ];
+	const body = new Projection(), centre = new Vector3( W - 130, 500, 0 ), turned = new Vector3(), pink = tone( P.c4 );
 	root.add( bike.root );
 	const load = BARE.mass * G * BARE.x / BARE.w, weight = BARE.mA * G;
 	let steer = 0, torque = 0;
@@ -952,7 +776,7 @@ function frontFigure( container, leanEl, offsetEl ) {
 				_b.copy( low ).addScaledVector( axis, _a.dot( axis ) );
 				line3( ctx, body, _b, turned, P.c0, 4 );
 				force3( ctx, body, turned.x, turned.y, turned.z, turned.x, turned.y - 300, turned.z, T.weight, 1.15 );
-				massMark( ctx, body.x( turned.x, turned.y, turned.z ), body.y( turned.x, turned.y, turned.z ), 8, P.c5, P.paper );
+				massMark( ctx, body.x( turned.x, turned.y, turned.z ), body.y( turned.x, turned.y, turned.z ), 8, P.c5 );
 				label( ctx, `${ Math.round( _b.distanceTo( turned ) ) } mm ahead`, body.x( turned.x, turned.y, turned.z ) + 14, body.y( turned.x, turned.y, turned.z ) - size * 0.2, { color: P.c0, size, align: 'left' } );
 
 			}
@@ -961,7 +785,7 @@ function frontFigure( container, leanEl, offsetEl ) {
 			_a.copy( low ).addScaledVector( axis, 1075 );
 			_u.crossVectors( axis, _z ).normalize();
 			_v.crossVectors( axis, _u );
-			turnArrow( ctx, body, _a, _u, _v, 95, 0.4, 0.4 - clamp( torque * 4.2, - 4.6, 4.6 ), tone, 6 );
+			turnArrow3( ctx, body, _a, _u, _v, 95, 0.4, - clamp( torque * 4.2, - 4.6, 4.6 ), pink );
 			label( ctx, `${ Math.abs( torque ).toFixed( 2 ) } N m`, body.x( _a.x, _a.y, _a.z ), body.y( _a.x, _a.y, _a.z ) - 95 * body.scale - size * 1.2, { color: P.c4, size } );
 
 		}
@@ -1058,7 +882,7 @@ export const figures = [
 					ctx.globalAlpha = 1;
 					force3( ctx, body, c.x, - long, z0, c.x, 0, z0, T.road, 1.15 );
 					force3( ctx, body, c.x, c.y, c.z, c.x, c.y - long, c.z, T.weight, 1.15 );
-					massMark( ctx, cx, cy, 9, P.ink, P.paper );
+					massMark( ctx, cx, cy, 9, P.ink );
 					label( ctx, `lean ${ degrees( f.params.lean ) }`, 14, 12 + size / 2, { color: P.c4, size, align: 'left' } );
 
 				}
@@ -1109,9 +933,9 @@ export const figures = [
 					callout( ctx, 'rider', rx, ry, right, ry - 34, P.c0 );
 					callout( ctx, 'bicycle', bx, by, right, by + 30, P.c3 );
 					callout( ctx, 'both', cx, cy, left, cy - 30, P.text );
-					massMark( ctx, rx, ry, 8, P.c0, P.paper );
-					massMark( ctx, bx, by, 8, P.c3, P.paper );
-					massMark( ctx, cx, cy, 10, P.ink, P.paper );
+					massMark( ctx, rx, ry, 8, P.c0 );
+					massMark( ctx, bx, by, 8, P.c3 );
+					massMark( ctx, cx, cy, 10, P.ink );
 
 				}
 			} );
@@ -1256,9 +1080,9 @@ export const figures = [
 					// which way the wheel travels, which way it points and the push that comes of the difference
 					const fraction = gripFraction( slip ), newtons = fraction * GRIP, at = sum > 0 ? moment / sum : 0, reach = 24 + 50 * fraction;
 					const px = cx + ( tx * at + nx * 17 ) * s, py = cy + ( ty * at + ny * 17 ) * s;
-					force( ctx, px, py, px + nx * reach * s * 0.9, py + ny * reach * s * 0.9, T.side, 1.1 * smoothstep( 0, 0.1, fraction ) );
-					force( ctx, cx, cy + 92 * s, cx, cy + 56 * s, T.travel );
-					force( ctx, cx + tx * 56 * s, cy + ty * 56 * s, cx + tx * 92 * s, cy + ty * 92 * s, T.steer );
+					forceArrow( ctx, px, py, px + nx * reach * s * 0.9, py + ny * reach * s * 0.9, T.side, 1.1 * smoothstep( 0, 0.1, fraction ) );
+					forceArrow( ctx, cx, cy + 92 * s, cx, cy + 56 * s, T.travel );
+					forceArrow( ctx, cx + tx * 56 * s, cy + ty * 56 * s, cx + tx * 92 * s, cy + ty * 92 * s, T.steer );
 					line( ctx, cx, cy - 56 * s, cx, cy - 92 * s, T.faint, 1.5, DASH );
 					label( ctx, 'travel', cx + 10, cy + 84 * s, { color: P.muted, size: small, align: 'left' } );
 					label( ctx, `${ ( slip / DEG ).toFixed( 1 ) }°`, cx + tx * 92 * s + 12, cy - 84 * s, { color: P.c0, size, align: 'left' } );
@@ -1376,7 +1200,7 @@ export const figures = [
 					force3( ctx, body, a.x, 0, a.z - sideways * ( 1 - share ), a.x, 0, a.z, T.side );
 					force3( ctx, body, b.x, 0, b.z - sideways * share, b.x, 0, b.z, T.side );
 					force3( ctx, body, c.x, c.y, c.z, c.x, c.y - up, c.z, T.weight );
-					massMark( ctx, body.x( c.x, c.y, c.z ), body.y( c.x, c.y, c.z ), 9, P.ink, P.paper );
+					massMark( ctx, body.x( c.x, c.y, c.z ), body.y( c.x, c.y, c.z ), 9, P.ink );
 					label( ctx, `${ Math.round( f.params.speed * 3.6 ) } km/h   radius ${ f.params.radius.toFixed( 0 ) } m   lean ${ Math.round( state.lean / DEG ) }°`, f.width / 2, 12 + size / 2, { color: P.text, size } );
 
 				}
@@ -1524,7 +1348,7 @@ export const figures = [
 			yaw.add( roll, green );
 			root.add( yaw, blue );
 			const body = new Projection(), turning = new Projection(), c = new Vector3(), ex = new Vector3( 1, 0, 0 ), ey = new Vector3( 0, 1, 0 ), ez = new Vector3( 0, 0, 1 );
-			const tones3 = { twist: [ P.c2, shade( P.c2, 0.62 ) ], spin: [ P.c5, shade( P.c5, 0.62 ) ], answer: [ P.c3, shade( P.c3, 0.62 ) ] };
+			const tones3 = { twist: tone( P.c2 ), spin: tone( P.c5 ), answer: tone( P.c3 ) };
 			const s = { roll: 0, rollRate: 0, heading: 0, headingRate: 0, spin: 0, angle: 0, homing: 0 };
 			let slider = null;
 			const fig = new Figure( container, {
@@ -1592,11 +1416,11 @@ export const figures = [
 					const twist = f.params.twist, size = labelSize( 16 );
 
 					// the twist about the green axis, the spin about the axle and the turning about the upright axis
-					turnArrow( ctx, turning, c.set( 420, 0, 0 ), ey, ez, 62, - 0.6, - 0.6 + twist * 2.6, tones3.twist, 6 );
+					turnArrow3( ctx, turning, c.set( 420, 0, 0 ), ey, ez, 62, - 0.6, twist * 2.6, tones3.twist );
 					label( ctx, 'front', clamp( turning.x( 500, 0, 0 ), 30, f.width - 30 ), clamp( turning.y( 500, 0, 0 ), 44, f.height - 16 ), { color: P.muted, size: labelSize( 14 ) } );
-					turnArrow( ctx, body, c.set( 0, 430, 0 ), ez, ex, 62, 0.6, 0.6 + clamp( s.headingRate * 3.2, - 4.4, 4.4 ), tones3.answer, 6 );
+					turnArrow3( ctx, body, c.set( 0, 430, 0 ), ez, ex, 62, 0.6, clamp( s.headingRate * 3.2, - 4.4, 4.4 ), tones3.answer );
 					turning.set( f, roll, camera );
-					turnArrow( ctx, turning, c.set( 0, 0, 345 ), ey, ex, 46, 2.2, 2.2 + s.spin / SPIN * 3.6, tones3.spin, 5 );
+					turnArrow3( ctx, turning, c.set( 0, 0, 345 ), ey, ex, 46, 2.2, s.spin / SPIN * 3.6, tones3.spin, 0.83 );
 					const held = smoothstep( 0.02, 0.3, Math.abs( twist ) );
 					label( ctx, 'hold the slider to one side to twist the wheel', f.width / 2, 12 + size / 2, { color: P.c2, size, alpha: 1 - held } );
 					label( ctx, twist > 0 ? 'twisted so that its top tips to the right' : 'twisted so that its top tips to the left', f.width / 2, 12 + size / 2, { color: P.c2, size, alpha: held } );
