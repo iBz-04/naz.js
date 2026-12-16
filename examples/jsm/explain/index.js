@@ -18,6 +18,9 @@ export { HeadlightMaterial, inkEdges, silhouette, inkedMesh, tint } from './mate
 export { Section } from './section.js';
 export { GasVolume, Spray } from './volume.js';
 export * as parts from './parts.js';
+export * as sculpt from './sculpt.js';
+export { SweptRing, stationsNear } from './SweptRing.js';
+export { createWheel, tyreSpec, tyreOutline, tubeOutline, TUBE_POINTS, SPOKE_THREAD, LOCKNUT, spokeGeometry, nippleGeometry, valveGeometry, hubEndGeometry, axleEndGeometry, ballsGeometry, layAlong, sprocketGeometry, freehubGeometry } from './wheel.js';
 export { EngineModel, ENGINE, STROKES, breathe, pistonMotion, pressureCycle, atCycle, cylinderTorque, engineCycle } from './engine.js';
 export { BicycleModel, BICYCLE, bicycleLayout, trail, wheelGeometry, sweep, twoBone } from './bicycle.js';
 export { EngravingMaterial, engraved } from './engraving.js';
