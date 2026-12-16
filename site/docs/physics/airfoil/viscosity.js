@@ -2,10 +2,10 @@
 // sticks to a surface, and what the thin slowed layer next to a wing does when the pressure rises.
 import {
 	Scene, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Mesh, Group, ShaderMaterial, MeshBasicMaterial, InstancedBufferGeometry,
-	InstancedBufferAttribute, BufferGeometry, BufferAttribute, Float32BufferAttribute, Vector2, Vector3, Vector4, Quaternion, Euler, Color, DoubleSide
+	InstancedBufferAttribute, BufferGeometry, BufferAttribute, Float32BufferAttribute, Vector2, Vector4, Quaternion, Euler, Color, DoubleSide
 } from 'naz.js';
 import {
-	Figure, ArcBall, Handle, HeadlightMaterial, getStage, palette, withAlpha, shade, label, labelSize, font, line, arrow, arrowPath, feather,
+	Figure, ArcBall, Handle, place, faded, HeadlightMaterial, getStage, palette, withAlpha, shade, label, labelSize, font, line, arrow, arrowPath, feather,
 	logLerp, smoothstep, clamp
 } from 'naz.js/explain';
 import { FluidGrid, FlowMarkers, Diffusion1D, BoundaryLayer, AirfoilFlow, ParticleGas, createParticlePoints, lennardJones, ROCKET } from 'naz.js/explain/sim';
@@ -816,7 +816,7 @@ function moleculesFigure( container ) {
 				for ( let i = 1; i < s.count; i ++ ) ctx.lineTo( t[ 2 * i ] * W, t[ 2 * i + 1 ] * W );
 				ctx.lineTo( ( m ? s.x2 : s.x1 ) * W, ( m ? s.y2 : s.y1 ) * W );
 				ctx.lineWidth = 2.2;
-				ctx.strokeStyle = withAlphaCached( m ? P.c1 : P.c3 );
+				ctx.strokeStyle = faded( m ? P.c1 : P.c3, 0.45 );
 				ctx.stroke();
 
 			}
@@ -872,40 +872,8 @@ function moleculesFigure( container ) {
 }
 
 const ARROW = { width: 4, headWidth: 12, headLength: 11 }, RING = [ 3, 4 ], NONE = [];
-const _trailColors = {};
-
-/** A colour at the opacity of a trail, made once per colour. */
-function withAlphaCached( hex ) {
-
-	return _trailColors[ hex ] || ( _trailColors[ hex ] = withAlpha( hex, 0.45 ) );
-
-}
 
 // --- gases of many molecules ---------------------------------------------------------------------
-
-const _p = /*@__PURE__*/ new Vector3();
-
-/**
- * Where a point of a turned model lands in a figure.
- *
- * @param {number} x
- * @param {number} y
- * @param {number} z
- * @param {Quaternion} quaternion - Orientation of the model.
- * @param {Camera} camera
- * @param {number} w - Width of the view, px.
- * @param {number} h
- * @param {{x: number, y: number}} out
- * @return {{x: number, y: number}} out
- */
-function toScreen( x, y, z, quaternion, camera, w, h, out ) {
-
-	_p.set( x, y, z ).applyQuaternion( quaternion ).project( camera );
-	out.x = ( _p.x * 0.5 + 0.5 ) * w;
-	out.y = ( - _p.y * 0.5 + 0.5 ) * h;
-	return out;
-
-}
 
 const _a = { x: 0, y: 0 }, _b = { x: 0, y: 0 };
 const EDGES = [ 0, 1, 2, 3, 4, 5, 6, 7, 0, 2, 1, 3, 4, 6, 5, 7, 0, 4, 1, 5, 2, 6, 3, 7 ]; // pairs of corners, numbered by their bits
@@ -914,21 +882,20 @@ const EDGES = [ 0, 1, 2, 3, 4, 5, 6, 7, 0, 2, 1, 3, 4, 6, 5, 7, 0, 4, 1, 5, 2, 6
  * The twelve edges of a box of a turned model, as dashed lines.
  *
  * @param {CanvasRenderingContext2D} ctx
+ * @param {Figure} view
+ * @param {Object3D} object - The model.
+ * @param {Camera} camera
  * @param {Array<number>} lo - Minimum corner.
  * @param {Array<number>} hi - Maximum corner.
- * @param {Quaternion} quaternion
- * @param {Camera} camera
- * @param {number} w
- * @param {number} h
  * @param {string} color
  */
-function dashedBox( ctx, lo, hi, quaternion, camera, w, h, color ) {
+function dashedBox( ctx, view, object, camera, lo, hi, color ) {
 
 	for ( let e = 0; e < 24; e += 2 ) {
 
 		const a = EDGES[ e ], b = EDGES[ e + 1 ];
-		toScreen( a & 1 ? hi[ 0 ] : lo[ 0 ], a & 2 ? hi[ 1 ] : lo[ 1 ], a & 4 ? hi[ 2 ] : lo[ 2 ], quaternion, camera, w, h, _a );
-		toScreen( b & 1 ? hi[ 0 ] : lo[ 0 ], b & 2 ? hi[ 1 ] : lo[ 1 ], b & 4 ? hi[ 2 ] : lo[ 2 ], quaternion, camera, w, h, _b );
+		place( view, object, camera, a & 1 ? hi[ 0 ] : lo[ 0 ], a & 2 ? hi[ 1 ] : lo[ 1 ], a & 4 ? hi[ 2 ] : lo[ 2 ], _a );
+		place( view, object, camera, b & 1 ? hi[ 0 ] : lo[ 0 ], b & 2 ? hi[ 1 ] : lo[ 1 ], b & 4 ? hi[ 2 ] : lo[ 2 ], _b );
 		line( ctx, _a.x, _a.y, _b.x, _b.y, color, 1.2, DASH );
 
 	}
@@ -1012,10 +979,8 @@ function gasLayersFigure( container ) {
 			for ( let i = 0; i < N; i ++ ) lower[ i ] = gas.position[ 3 * i + 1 ] > 0 ? 0 : 1;
 			points.update( gas.position, lower );
 			f.renderScene( scene, camera );
-
-			const q = control.quaternion;
-			dashedBox( ctx, BOTTOM[ 0 ], BOTTOM[ 1 ], q, camera, W, H, red );
-			dashedBox( ctx, TOP[ 0 ], TOP[ 1 ], q, camera, W, H, blue );
+			dashedBox( ctx, f, group, camera, BOTTOM[ 0 ], BOTTOM[ 1 ], red );
+			dashedBox( ctx, f, group, camera, TOP[ 0 ], TOP[ 1 ], blue );
 
 			const scale = Math.min( 1, W / 560 );
 			shaft.width = 6 * scale;
@@ -1024,8 +989,8 @@ function gasLayersFigure( container ) {
 			for ( let m = 0; m < 2; m ++ ) {
 
 				const y = m ? - 0.5 : 0.5, reach = mean[ m ] * 1.25;
-				toScreen( - reach / 2, y, 0, q, camera, W, H, _a );
-				toScreen( reach / 2, y, 0, q, camera, W, H, _b );
+				place( f, group, camera, - reach / 2, y, 0, _a );
+				place( f, group, camera, reach / 2, y, 0, _b );
 				arrowPath( ctx, _a.x, _a.y, _b.x, _b.y, shaft );
 				ctx.lineWidth = 3;
 				ctx.strokeStyle = P.paper;
@@ -1178,7 +1143,7 @@ function roughSurfaceFigure( container ) {
 			for ( let i = 0; i < N; i ++ ) glow[ i ] = 1 - smoothstep( 0.05, 0.4, struck[ i ] );
 			points.update( gas.position, glow );
 			f.renderScene( scene, camera );
-			dashedBox( ctx, LO, HI, q, camera, W, H, withAlphaCached( P.ink ) );
+			dashedBox( ctx, f, group, camera, LO, HI, faded( P.ink, 0.45 ) );
 
 			// the molecules that struck the surface most recently, each with its velocity
 			const x = gas.position, v = gas.velocity;
@@ -1186,8 +1151,8 @@ function roughSurfaceFigure( container ) {
 
 				const i = recent[ k ];
 				if ( i < 0 || struck[ i ] > 0.4 ) continue;
-				toScreen( x[ 3 * i ], x[ 3 * i + 1 ], x[ 3 * i + 2 ], q, camera, W, H, _a );
-				toScreen( x[ 3 * i ] + v[ 3 * i ] * 0.14, x[ 3 * i + 1 ] + v[ 3 * i + 1 ] * 0.14, x[ 3 * i + 2 ] + v[ 3 * i + 2 ] * 0.14, q, camera, W, H, _b );
+				place( f, group, camera, x[ 3 * i ], x[ 3 * i + 1 ], x[ 3 * i + 2 ], _a );
+				place( f, group, camera, x[ 3 * i ] + v[ 3 * i ] * 0.14, x[ 3 * i + 1 ] + v[ 3 * i + 1 ] * 0.14, x[ 3 * i + 2 ] + v[ 3 * i + 2 ] * 0.14, _b );
 				ctx.globalAlpha = 1 - smoothstep( 0.15, 0.4, struck[ i ] );
 				arrow( ctx, _a.x, _a.y, _b.x, _b.y, P.c5, thin );
 
@@ -1204,8 +1169,8 @@ function roughSurfaceFigure( container ) {
 
 				const y = BASE + ( j + 0.5 ) / SLABS * ( 1 - BASE ), reach = mean[ j ] * 1.1;
 				if ( Math.abs( reach ) < 0.03 ) continue;
-				toScreen( - 1, y, 1, q, camera, W, H, _a );
-				toScreen( - 1 + reach, y, 1, q, camera, W, H, _b );
+				place( f, group, camera, - 1, y, 1, _a );
+				place( f, group, camera, - 1 + reach, y, 1, _b );
 				arrowPath( ctx, _a.x, _a.y, _b.x, _b.y, shaft );
 				ctx.lineWidth = 3;
 				ctx.strokeStyle = P.paper;
@@ -1508,7 +1473,7 @@ function gradientFigure( container, gradientEl ) {
 			for ( let i = 1; i < layer.nx; i ++ ) {
 
 				const p = pressureAt( i * layer.dx ), now = Math.floor( p / stepP );
-				if ( now !== before ) line( ctx, i / layer.nx * W, low0, i / layer.nx * W, low0 + lowH, withAlphaCached( p > 0 || ( p === 0 && gradient > 0 ) ? P.c5 : P.c3 ), 1.2 );
+				if ( now !== before ) line( ctx, i / layer.nx * W, low0, i / layer.nx * W, low0 + lowH, faded( p > 0 || ( p === 0 && gradient > 0 ) ? P.c5 : P.c3, 0.45 ), 1.2 );
 				before = now;
 
 			}
