@@ -37,7 +37,7 @@ import { FluidGrid, NBody, ParticleGas } from 'naz.js/explain/sim';
 | `examples/jsm/` | Add-ons, imported as `naz.js/addons/*`: controls, loaders, post-processing, lines, helpers |
 | `examples/jsm/explain/` | `naz.js/explain`: figures, shared stage, controls, cameras, handles, overlays, illustrative materials |
 | `examples/jsm/explain/sim/` | `naz.js/explain/sim`: GPU fluid and markers, particle gas, N-body, SPH, springs and strings, 1D fields, audio |
-| `demo/` | Demo pages: `index.html` (figures) and `sim.html` (simulations); README animations in `media/` |
+| `demo/` | The figures and simulations that the Examples part of the documentation runs; README animations in `media/` |
 | `site/` | Documentation site: guide and API overview, with live figures (`site/index.html`) |
 | `test/unit/` | QUnit tests run in headless Chrome: 2,118 engine tests, 132 add-on tests |
 | `utils/` | Build configuration and the local development server |

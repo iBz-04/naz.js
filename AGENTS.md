@@ -16,7 +16,7 @@ naz (Narrative, Animation, Z-depth) is a JavaScript 3D engine for interactive te
 | Build | `npm run build` |
 | Test | `npm run test-unit && npm run test-unit-addons` (set `PUPPETEER_EXECUTABLE_PATH` to a local Chrome if the bundled one is missing) |
 | Tree-shaking | `npm run test-treeshake` |
-| Run | `npm start`, then open `/demo/` and `/demo/sim.html` |
+| Run | `npm start`, then open `/site/docs/examples.html` and `/site/docs/engine.html` |
 
 ## Project-specific rules
 
