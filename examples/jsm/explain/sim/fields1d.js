@@ -118,6 +118,11 @@ export function thomas( a, b, c, d, out, n = b.length ) {
  * integrated up from the wall.
  * The outer flow U(x) sets the pressure gradient, so a decelerating outer flow
  * (adverse gradient) thickens the layer and can drive it to separation.
+ *
+ * Where the layer leaves the wall these equations have a spike in the upward velocity that
+ * grows without bound, so that velocity is limited to `maxLift`. Past `separation()` the result
+ * shows a pocket of stalled air and not its true shape, and a figure that goes that far should
+ * also stop the outer flow from slowing down further there, as the real one does.
  */
 export class BoundaryLayer {
 
@@ -129,8 +134,9 @@ export class BoundaryLayer {
 	 * @param {number} [options.height=0.75] - Wall-normal extent.
 	 * @param {number} [options.viscosity=0.002]
 	 * @param {function(number):number} [options.outer] - Outer velocity U(x); default 1.
+	 * @param {number} [options.maxLift=1] - The fastest the air may move away from the wall.
 	 */
-	constructor( { nx = 200, ny = 50, length = 3, height = 0.75, viscosity = 0.002, outer = () => 1 } = {} ) {
+	constructor( { nx = 200, ny = 50, length = 3, height = 0.75, viscosity = 0.002, outer = () => 1, maxLift = 1 } = {} ) {
 
 		this.nx = nx;
 		this.ny = ny;
@@ -138,6 +144,7 @@ export class BoundaryLayer {
 		this.dy = height / ( ny - 1 );
 		this.viscosity = viscosity;
 		this.outer = outer;
+		this.maxLift = maxLift;
 		this.u = new Float64Array( nx * ny );
 		this.v = new Float64Array( nx * ny );
 		this._un = new Float64Array( nx * ny );
@@ -174,11 +181,48 @@ export class BoundaryLayer {
 
 	}
 
-	/** Advances by dt, split into as many stable sub-steps as needed. */
-	step( dt ) {
+	/**
+	 * Advances by dt, split into as many stable sub-steps as needed.
+	 *
+	 * @param {number} dt
+	 * @param {number} [maxSteps=1000] - Gives up the rest of `dt` after this many sub-steps.
+	 */
+	step( dt, maxSteps = 1000 ) {
 
-		const n = Math.ceil( dt / this.maxStep() - 1e-9 );
-		for ( let k = 0; k < n; k ++ ) this._substep( dt / n );
+		let left = dt;
+		for ( let k = 0; left > 1e-12 && k < maxSteps; k ++ ) {
+
+			// the limit moves with the flow, so it is asked for again before every sub-step
+			const h = left / Math.ceil( left / this.maxStep() - 1e-9 );
+			this._substep( h );
+			left -= h;
+
+		}
+
+	}
+
+	/**
+	 * Marches forward until the layer has stopped changing.
+	 *
+	 * @param {number} [time=8] - Time to march through; the outer flow should cross the wall at least twice.
+	 * @return {BoundaryLayer} This layer.
+	 */
+	settle( time = 8 ) {
+
+		for ( let t = 0; t < time; t += 0.1 ) this.step( 0.1 );
+		return this;
+
+	}
+
+	/**
+	 * Where the layer leaves the wall, which is where the air next to it stops moving forwards.
+	 *
+	 * @return {number} Distance along the wall, or its whole length when the layer stays attached.
+	 */
+	separation() {
+
+		for ( let i = Math.min( 6, this.nx - 1 ); i < this.nx; i ++ ) if ( this.wallShear( i ) <= 0 ) return i * this.dx;
+		return this.nx * this.dx;
 
 	}
 
@@ -215,6 +259,7 @@ export class BoundaryLayer {
 		u.set( un );
 
 		// continuity, marching up from the wall where v = 0
+		const limit = this.maxLift;
 		for ( let i = 1; i < nx; i ++ ) {
 
 			v[ i ] = 0;
@@ -222,7 +267,7 @@ export class BoundaryLayer {
 
 				const k = j * nx + i;
 				const dudx = 0.5 * ( ( u[ k ] - u[ k - 1 ] ) + ( u[ k - nx ] - u[ k - nx - 1 ] ) ) / dx;
-				v[ k ] = v[ k - nx ] - dudx * dy;
+				v[ k ] = Math.min( limit, Math.max( - limit, v[ k - nx ] - dudx * dy ) );
 
 			}
 
@@ -261,5 +306,68 @@ export class BoundaryLayer {
 		return ( - 3 * this.u[ i ] + 4 * this.u[ nx + i ] - this.u[ 2 * nx + i ] ) / ( 2 * this.dy );
 
 	}
+
+}
+
+/**
+ * The velocity profile of a laminar boundary layer on a flat plate, from the similarity equation
+ * 2 f''' + f f'' = 0 with f(0) = f'(0) = 0 and f'(∞) = 1.
+ *
+ * @param {number} n - Samples.
+ * @param {number} top - Height of the last sample, in thicknesses of the layer.
+ * @return {Float32Array} Speed as a fraction of the outer speed at evenly spaced heights from the wall.
+ */
+export function laminarProfile( n, top ) {
+
+	const out = new Float32Array( n ), EDGE = 4.91, sub = 40; // the similarity height at which the speed reaches 99 percent
+	let f = 0, g = 0, k = 0.33206;
+	const h = top * EDGE / ( n - 1 ) / sub;
+	for ( let i = 0; i < n; i ++ ) {
+
+		out[ i ] = Math.min( 1, g );
+		for ( let s = 0; s < sub; s ++ ) {
+
+			// midpoint rule on ( f, f', f'' )
+			const f1 = f + 0.5 * h * g, g1 = g + 0.5 * h * k, k1 = k - 0.5 * h * 0.5 * f * k;
+			f += h * g1;
+			g += h * k1;
+			k -= h * 0.5 * f1 * k1;
+
+		}
+
+	}
+
+	return out;
+
+}
+
+/**
+ * The mean speed in a turbulent boundary layer in wall units: the law of the wall, which is linear
+ * in the thin sublayer and logarithmic above it, with the wake that completes it towards the edge.
+ *
+ * @param {number} eta - Height as a fraction of the thickness of the layer.
+ * @param {number} reynolds - Thickness of the layer in wall units.
+ * @return {number} Speed divided by the friction velocity.
+ */
+export function lawOfTheWall( eta, reynolds ) {
+
+	const KAPPA = 0.41, WAKE = 0.45, y = eta * reynolds;
+	return Math.log( 1 + KAPPA * y ) / KAPPA + 7.8 * ( 1 - Math.exp( - y / 11 ) - y / 11 * Math.exp( - y / 3 ) ) + 2 * WAKE / KAPPA * Math.sin( Math.PI / 2 * Math.min( eta, 1 ) ) ** 2;
+
+}
+
+/**
+ * The mean velocity profile of a turbulent boundary layer.
+ *
+ * @param {number} n - Samples.
+ * @param {number} top - Height of the last sample, in thicknesses of the layer.
+ * @param {number} reynolds - Thickness of the layer in wall units.
+ * @return {Float32Array} Speed as a fraction of the outer speed at evenly spaced heights from the wall.
+ */
+export function turbulentProfile( n, top, reynolds ) {
+
+	const out = new Float32Array( n ), outer = lawOfTheWall( 1, reynolds );
+	for ( let i = 0; i < n; i ++ ) out[ i ] = lawOfTheWall( Math.min( 1, i / ( n - 1 ) * top ), reynolds ) / outer;
+	return out;
 
 }
