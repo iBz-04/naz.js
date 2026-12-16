@@ -1,4 +1,5 @@
 import { Color } from 'naz.js';
+import { label, labelSize, palette } from '../overlay.js';
 
 /**
  * Colour maps for scalar fields, as GLSL functions and as JS lookups.
@@ -89,5 +90,96 @@ export function colormap( stops ) {
 		return '#' + out.getHexString();
 
 	};
+
+}
+
+const _bytes = new WeakMap(), _strips = new WeakMap();
+
+/**
+ * A colour map as bytes, for fields that are coloured on the CPU. It is made once for each map.
+ *
+ * @param {Array<string>} stops - CSS colours.
+ * @return {Uint8ClampedArray} 256 triples of red, green and blue.
+ */
+export function colormapBytes( stops ) {
+
+	let bytes = _bytes.get( stops );
+	if ( bytes !== undefined ) return bytes;
+	bytes = new Uint8ClampedArray( 768 );
+	const a = new Color(), b = new Color(), n = stops.length - 1;
+	for ( let i = 0; i < 256; i ++ ) {
+
+		const x = i / 255 * n, k = Math.min( n - 1, Math.floor( x ) ), hex = a.set( stops[ k ] ).lerp( b.set( stops[ k + 1 ] ), x - k ).getHex();
+		bytes[ 3 * i ] = hex >> 16;
+		bytes[ 3 * i + 1 ] = ( hex >> 8 ) & 255;
+		bytes[ 3 * i + 2 ] = hex & 255;
+
+	}
+
+	_bytes.set( stops, bytes );
+	return bytes;
+
+}
+
+/** A colour map as a canvas one pixel high, to stretch into a bar. */
+function strip( stops ) {
+
+	let canvas = _strips.get( stops );
+	if ( canvas !== undefined ) return canvas;
+	canvas = document.createElement( 'canvas' );
+	canvas.width = 256;
+	canvas.height = 1;
+	const ctx = canvas.getContext( '2d' ), image = ctx.createImageData( 256, 1 ), bytes = colormapBytes( stops );
+	for ( let i = 0; i < 256; i ++ ) {
+
+		for ( let c = 0; c < 3; c ++ ) image.data[ 4 * i + c ] = bytes[ 3 * i + c ];
+		image.data[ 4 * i + 3 ] = 255;
+
+	}
+
+	ctx.putImageData( image, 0, 0 );
+	_strips.set( stops, canvas );
+	return canvas;
+
+}
+
+/**
+ * The scale of a colour map as a rounded bar with a word at each end.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Array<string>} stops - CSS colours, such as `ROCKET`.
+ * @param {number} x - Left of the bar, px.
+ * @param {number} y - Top.
+ * @param {number} w
+ * @param {number} h
+ * @param {Object} [o]
+ * @param {string} [o.low] - Written before the bar.
+ * @param {string} [o.high] - Written after it.
+ * @param {string} [o.color] - Of the words; muted text by default.
+ * @param {number} [o.size] - Of the words, px.
+ * @param {?string} [o.border=null] - Outline of the bar.
+ * @param {number} [o.halo=0] - Width of the words' halo, for a bar that lies on a picture.
+ * @param {string} [o.haloColor]
+ */
+export function colorBar( ctx, stops, x, y, w, h, { low, high, color = palette().muted, size = labelSize( 15 ), border = null, halo = 0, haloColor = palette().paper } = {} ) {
+
+	ctx.save();
+	ctx.beginPath();
+	ctx.roundRect( x, y, w, h, 3 );
+	ctx.clip();
+	ctx.drawImage( strip( stops ), x, y, w, h );
+	ctx.restore();
+	if ( border !== null ) {
+
+		ctx.beginPath();
+		ctx.roundRect( x, y, w, h, 3 );
+		ctx.lineWidth = 1;
+		ctx.strokeStyle = border;
+		ctx.stroke();
+
+	}
+
+	if ( low ) label( ctx, low, x - 7, y + h / 2 + 0.5, { color, size, align: 'right', halo, haloColor } );
+	if ( high ) label( ctx, high, x + w + 7, y + h / 2 + 0.5, { color, size, align: 'left', halo, haloColor } );
 
 }
