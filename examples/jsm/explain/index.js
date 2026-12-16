@@ -18,6 +18,7 @@ export { Section } from './section.js';
 export { GasVolume, Spray } from './volume.js';
 export * as parts from './parts.js';
 export { EngineModel, ENGINE, STROKES, breathe, pistonMotion, pressureCycle, atCycle, cylinderTorque, engineCycle } from './engine.js';
+export { BicycleModel, BICYCLE, bicycleLayout, trail, wheelGeometry, sweep, twoBone } from './bicycle.js';
 export { EngravingMaterial, engraved } from './engraving.js';
 export { gearOutline, PRESSURE_ANGLE } from './shapes.js';
 export * from './math.js';
