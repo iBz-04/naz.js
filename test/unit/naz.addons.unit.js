@@ -23,4 +23,5 @@ import './addons/explain/diagram.tests.js';
 import './addons/explain/parts.tests.js';
 import './addons/explain/engine.tests.js';
 import './addons/explain/sim.tests.js';
+import './addons/explain/structures.tests.js';
 import './addons/explain/sky.tests.js';
