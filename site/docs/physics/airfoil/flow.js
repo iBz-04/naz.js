@@ -374,7 +374,7 @@ void main() {
 }
 `;
 
-const _w = [ 0, 0 ], DOTS = [ 1.5, 3 ];
+const _w = [ 0, 0 ], DOTS = [ 1.5, 3 ], SPEED_COLOR = colormap( ROCKET );
 
 /**
  * Leaves carried by the wind over a field from −bx to bx and −by to by. They drift at a
@@ -642,10 +642,13 @@ function drawMarkers( ctx, panel, leaves, color, dot = 3.4 ) {
  */
 function fadeEdges( ctx, cache, x, y, w, h, m ) {
 
-	const key = `${ x },${ y },${ w },${ h },${ m }`;
-	if ( cache.key !== key ) {
+	if ( cache.x !== x || cache.y !== y || cache.w !== w || cache.h !== h || cache.m !== m ) {
 
-		cache.key = key;
+		cache.x = x;
+		cache.y = y;
+		cache.w = w;
+		cache.h = h;
+		cache.m = m;
 		const ramp = ( x0, y0, x1, y1 ) => {
 
 			const g = ctx.createLinearGradient( x0, y0, x1, y1 );
@@ -669,6 +672,40 @@ function fadeEdges( ctx, cache, x, y, w, h, m ) {
 	ctx.fillStyle = cache.g[ 3 ];
 	ctx.fillRect( x - 1, y + h - m, w + 2, m + 1 );
 	ctx.restore();
+
+}
+
+/**
+ * Draws the scale of colours for speed, from slow to fast, as a rounded bar with a word at
+ * each end. Its gradient is kept in `cache` and made again only when the bar moves.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Object} cache - Any object kept between frames.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} w
+ * @param {number} h
+ */
+function speedBar( ctx, cache, x, y, w, h ) {
+
+	if ( cache.x !== x || cache.w !== w ) {
+
+		cache.x = x;
+		cache.w = w;
+		cache.gradient = ctx.createLinearGradient( x, 0, x + w, 0 );
+		for ( let i = 0; i <= 14; i ++ ) cache.gradient.addColorStop( i / 14, SPEED_COLOR( i / 14 ) );
+		cache.slow = { size: 15, align: 'right', color: palette().muted, halo: 0 };
+		cache.fast = { size: 15, align: 'left', color: palette().muted, halo: 0 };
+
+	}
+
+	ctx.fillStyle = cache.gradient;
+	ctx.beginPath();
+	ctx.roundRect( x, y, w, h, 3 );
+	ctx.fill();
+	cache.slow.size = cache.fast.size = labelSize( 15 );
+	label( ctx, 'slow', x - 7, y + h / 2, cache.slow );
+	label( ctx, 'fast', x + w + 7, y + h / 2, cache.fast );
 
 }
 
@@ -1020,7 +1057,7 @@ function plateFigure( container, viscosityEl ) {
 	arrows.renderOrder = 2;
 	scene.add( arrows );
 	const camera = new OrthographicCamera( 0, fluid.width, fluid.height, 0, - 1, 1 );
-	const speedColor = colormap( ROCKET ), edges = {}, bar = { key: '', gradient: null };
+	const edges = {}, bar = {}, unable = { color: P.c5 };
 
 	const fig = new Figure( container, {
 		aspect: 2.6,
@@ -1049,7 +1086,7 @@ function plateFigure( container, viscosityEl ) {
 			const W = f.width, H = f.height;
 			if ( ! fluid.supported ) {
 
-				label( ctx, 'This device cannot run the simulation.', W / 2, H / 2, { color: P.c5 } );
+				label( ctx, 'This device cannot run the simulation.', W / 2, H / 2, unable );
 				return;
 
 			}
@@ -1069,23 +1106,8 @@ function plateFigure( container, viscosityEl ) {
 			ctx.stroke();
 			fadeEdges( ctx, edges, 0, 0, fw, fh, W * 0.035 );
 
-			const bw = Math.min( 240, W * 0.42 ), bh = 9, bx = ( W - bw ) / 2, by = fh + ( H - fh - bh ) / 2;
-			const key = `${ bx },${ by },${ bw }`;
-			if ( bar.key !== key ) {
-
-				bar.key = key;
-				bar.gradient = ctx.createLinearGradient( bx, 0, bx + bw, 0 );
-				for ( let i = 0; i <= 14; i ++ ) bar.gradient.addColorStop( i / 14, speedColor( i / 14 ) );
-
-			}
-
-			ctx.fillStyle = bar.gradient;
-			ctx.beginPath();
-			ctx.roundRect( bx, by, bw, bh, 3 );
-			ctx.fill();
-			const size = labelSize( 15 );
-			label( ctx, 'slow', bx - 8, by + bh / 2, { size, align: 'right', color: P.muted, halo: 0 } );
-			label( ctx, 'fast', bx + bw + 8, by + bh / 2, { size, align: 'left', color: P.muted, halo: 0 } );
+			const bw = Math.min( 240, W * 0.42 ), bh = 9;
+			speedBar( ctx, bar, ( W - bw ) / 2, fh + ( H - fh - bh ) / 2, bw, bh );
 
 		}
 	} );
@@ -1200,7 +1222,7 @@ function fieldFigure( container, timeEl, kind, description ) {
 
 	}
 
-	const speedColor = colormap( ROCKET ), edges = {}, bar = { key: '', gradient: null };
+	const edges = {}, bar = {}, divider = withAlpha( P.ink, 0.28 ), cellColor = withAlpha( P.c4, 0.75 ), arrowColor = kind === 'paths' ? withAlpha( P.c2, 0.3 ) : P.c2;
 	const panel = { x: 0, y: 0, w: 1, h: 1, bx: 1, by: 1 };
 	const LATTICE = kind === 'cells' ? 14 : 20;
 
@@ -1231,7 +1253,7 @@ function fieldFigure( container, timeEl, kind, description ) {
 			f.renderScene( scene, camera, lx, top, s, s );
 			fadeEdges( ctx, edges, lx, top, s, s, s * 0.07 );
 
-			ctx.fillStyle = withAlpha( P.ink, 0.28 );
+			ctx.fillStyle = divider;
 			ctx.fillRect( W / 2 - 0.5, s * 0.08, 1, s * 0.84 );
 
 			// the field's own square inside the right half, on the same scale as the grass
@@ -1243,29 +1265,14 @@ function fieldFigure( container, timeEl, kind, description ) {
 
 				mapUniforms.uTime.value = t;
 				f.renderScene( mapScene, camera, rx, top, s, s );
-				const bw = panel.w * 0.7, bh = Math.max( 6, 9 * fine ), bx = panel.x + ( panel.w - bw ) / 2, by = panel.y + panel.h + ( top + s - panel.y - panel.h - bh ) / 2;
-				const key = `${ bx },${ bw }`;
-				if ( bar.key !== key ) {
-
-					bar.key = key;
-					bar.gradient = ctx.createLinearGradient( bx, 0, bx + bw, 0 );
-					for ( let i = 0; i <= 14; i ++ ) bar.gradient.addColorStop( i / 14, speedColor( i / 14 ) );
-
-				}
-
-				ctx.fillStyle = bar.gradient;
-				ctx.beginPath();
-				ctx.roundRect( bx, by, bw, bh, 3 );
-				ctx.fill();
-				const size = labelSize( 15 );
-				label( ctx, 'slow', bx - 7, by + bh / 2, { size, align: 'right', color: P.muted, halo: 0 } );
-				label( ctx, 'fast', bx + bw + 7, by + bh / 2, { size, align: 'left', color: P.muted, halo: 0 } );
+				const bw = panel.w * 0.7, bh = Math.max( 6, 9 * fine );
+				speedBar( ctx, bar, panel.x + ( panel.w - bw ) / 2, panel.y + panel.h + ( top + s - panel.y - panel.h - bh ) / 2, bw, bh );
 				return;
 
 			}
 
-			if ( kind === 'cells' ) drawCells( ctx, panel, LATTICE, LATTICE, withAlpha( P.c4, 0.75 ) );
-			drawArrows( ctx, panel, LATTICE, LATTICE, t, 0, BASE_TURN, kind === 'paths' ? withAlpha( P.c2, 0.3 ) : P.c2, Math.max( 1.1, 1.7 * fine ), kind === 'cells' ? 0.74 : 1.2 );
+			if ( kind === 'cells' ) drawCells( ctx, panel, LATTICE, LATTICE, cellColor );
+			drawArrows( ctx, panel, LATTICE, LATTICE, t, 0, BASE_TURN, arrowColor, Math.max( 1.1, 1.7 * fine ), kind === 'cells' ? 0.74 : 1.2 );
 			if ( kind === 'paths' ) drawMarkers( ctx, panel, leaves, P.c1, Math.max( 2.2, 3 * fine ) );
 
 		}
@@ -1280,7 +1287,7 @@ function steadyFigure( container, timeEl, turnEl ) {
 
 	const P = palette();
 	const leaves = createLeaves( 16, { bx: 2, by: 1, seed: 11 } );
-	const panel = { x: 0, y: 0, w: 1, h: 1, bx: 2, by: 1 }, edges = {};
+	const panel = { x: 0, y: 0, w: 1, h: 1, bx: 2, by: 1 }, edges = {}, arrowColor = withAlpha( P.c2, 0.6 );
 	const fig = new Figure( container, {
 		aspect: 2,
 		animated: true,
@@ -1304,7 +1311,7 @@ function steadyFigure( container, timeEl, turnEl ) {
 			const W = f.width, H = f.height;
 			panel.w = W;
 			panel.h = H;
-			drawArrows( ctx, panel, 32, 16, f.state.t, 1, f.params.turn, withAlpha( P.c2, 0.6 ), Math.max( 1.1, 1.6 * W / 700 ), 0.9 );
+			drawArrows( ctx, panel, 32, 16, f.state.t, 1, f.params.turn, arrowColor, Math.max( 1.1, 1.6 * W / 700 ), 0.9 );
 			drawMarkers( ctx, panel, leaves, P.c1, Math.max( 2.2, 3 * W / 700 ) );
 			fadeEdges( ctx, edges, 0, 0, W, H, W * 0.05 );
 
