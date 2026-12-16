@@ -18,6 +18,7 @@ import './addons/tsl/RNoise.tests.js';
 import './addons/postprocessing/GTAOPass.tests.js';
 import './addons/pipelines/MeshletDrawingPipeline.tests.js';
 import './addons/explain/explain.tests.js';
+import './addons/explain/overlay.tests.js';
 import './addons/explain/parts.tests.js';
 import './addons/explain/engine.tests.js';
 import './addons/explain/sim.tests.js';

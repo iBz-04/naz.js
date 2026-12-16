@@ -46,25 +46,45 @@ export function palette( refresh = false ) {
 
 }
 
-/** '#RRGGBB' + alpha -> 'rgba(r,g,b,a)'. */
-export function withAlpha( hex, a ) {
+/**
+ * The number a hex colour stands for, 0xRRGGBB.
+ *
+ * @param {string} hex - '#RGB' or '#RRGGBB'.
+ * @return {number}
+ */
+function hexNumber( hex ) {
 
 	const n = parseInt( hex.slice( 1 ), 16 );
+	if ( hex.length !== 4 ) return n;
+	return ( ( n >> 8 ) & 15 ) * 0x110000 + ( ( n >> 4 ) & 15 ) * 0x1100 + ( n & 15 ) * 0x11;
+
+}
+
+/**
+ * A hex colour with an opacity.
+ *
+ * @param {string} hex - '#RGB' or '#RRGGBB'.
+ * @param {number} a
+ * @return {string} 'rgba(r,g,b,a)'.
+ */
+export function withAlpha( hex, a ) {
+
+	const n = hexNumber( hex );
 	return `rgba(${ ( n >> 16 ) & 255 },${ ( n >> 8 ) & 255 },${ n & 255 },${ a })`;
 
 }
 
 /**
- * A darker or lighter '#RRGGBB', scaled in display space: the 2D counterpart of the tint
+ * A darker or lighter version of a hex colour, scaled in display space: the 2D counterpart of the tint
  * used for the outlines of 3D parts, so strokes around a fill can match them.
  *
- * @param {string} hex
+ * @param {string} hex - '#RGB' or '#RRGGBB'.
  * @param {number} [k=0.6]
- * @return {string}
+ * @return {string} '#RRGGBB'.
  */
 export function shade( hex, k = 0.6 ) {
 
-	const n = parseInt( hex.slice( 1 ), 16 );
+	const n = hexNumber( hex );
 	const c = ( v ) => Math.max( 0, Math.min( 255, Math.round( v * k ) ) ).toString( 16 ).padStart( 2, '0' );
 	return '#' + c( ( n >> 16 ) & 255 ) + c( ( n >> 8 ) & 255 ) + c( n & 255 );
 
