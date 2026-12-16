@@ -58,6 +58,8 @@ export class Atmosphere {
 	/**
 	 * Sets the Sun's elevation above the horizon (radians) and recomputes the sky.
 	 * Elevation alone sets the sky's colours; azimuth only turns it, which the sky mesh does.
+	 *
+	 * @param {number} elevation
 	 */
 	setSunElevation( elevation ) {
 

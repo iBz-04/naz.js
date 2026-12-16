@@ -122,7 +122,11 @@ export class MoonMaterial extends ShaderMaterial {
 
 	}
 
-	/** Switches between 'hapke' and 'lambert'. */
+	/**
+	 * Switches between 'hapke' and 'lambert'.
+	 *
+	 * @param {string} model
+	 */
 	setModel( model ) {
 
 		this.uniforms.model.value = model === 'lambert' ? 1 : 0;

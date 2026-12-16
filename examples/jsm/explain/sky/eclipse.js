@@ -4,7 +4,12 @@
  * @module explain/sky/eclipse
  */
 
-/** Angular radius (radians) of a sphere of `radius` seen from `distance`. */
+/**
+ * Angular radius (radians) of a sphere of `radius` seen from `distance`.
+ *
+ * @param {number} radius
+ * @param {number} distance
+ */
 export function angularRadius( radius, distance ) {
 
 	return Math.asin( Math.min( 1, radius / distance ) );
@@ -14,6 +19,9 @@ export function angularRadius( radius, distance ) {
 /**
  * Area of the overlap of two discs of radii r1 and r2 whose centres are d apart.
  *
+ * @param {number} r1
+ * @param {number} r2
+ * @param {number} d
  * @return {number}
  */
 export function discOverlapArea( r1, r2, d ) {
@@ -31,6 +39,9 @@ export function discOverlapArea( r1, r2, d ) {
  * How much of the Sun's disc a Moon of apparent radius `moonRadius` covers when the
  * centres are `separation` apart (all in the same angular unit).
  *
+ * @param {number} sunRadius
+ * @param {number} moonRadius
+ * @param {number} separation
  * @return {{obscuration: number, magnitude: number, type: string}} Obscuration is the covered fraction of the
  *     Sun's area; magnitude is the covered fraction of its diameter; type is 'none', 'partial', 'annular' or 'total'.
  */
@@ -49,6 +60,9 @@ export function solarEclipse( sunRadius, moonRadius, separation ) {
  * Shadow cones behind a body of radius r lit by a source of radius R at distance d
  * (all in the same length unit).
  *
+ * @param {number} R
+ * @param {number} r
+ * @param {number} d
  * @return {{umbraLength: number, penumbraApex: number, umbraRadiusAt: function(number): number, penumbraRadiusAt: function(number): number}}
  *     `umbraLength` is how far behind the body the umbra ends; `penumbraApex` is how far in front of the body (towards
  *     the source) the penumbra's cone meets; the two functions give the shadow radii at a distance x behind the body.

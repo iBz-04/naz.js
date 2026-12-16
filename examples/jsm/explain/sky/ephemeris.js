@@ -16,21 +16,33 @@ const sind = ( x ) => Math.sin( x * D2R );
 const cosd = ( x ) => Math.cos( x * D2R );
 const wrap360 = ( x ) => ( ( x % 360 ) + 360 ) % 360;
 
-/** Julian date of a JavaScript Date (UTC). */
+/**
+ * Julian date of a JavaScript Date (UTC).
+ *
+ * @param {Date} date
+ */
 export function julianDate( date ) {
 
 	return date.getTime() / 86400000 + 2440587.5;
 
 }
 
-/** JavaScript Date of a Julian date. */
+/**
+ * JavaScript Date of a Julian date.
+ *
+ * @param {number} jd
+ */
 export function dateFromJulian( jd ) {
 
 	return new Date( ( jd - 2440587.5 ) * 86400000 );
 
 }
 
-/** Mean obliquity of the ecliptic in degrees. */
+/**
+ * Mean obliquity of the ecliptic in degrees.
+ *
+ * @param {number} jd
+ */
 export function obliquity( jd ) {
 
 	return 23.439291 - 0.0130042 * ( jd - J2000 ) / 36525;
@@ -79,6 +91,9 @@ export function moonPosition( jd ) {
 /**
  * Ecliptic to equatorial coordinates.
  *
+ * @param {number} longitude
+ * @param {number} latitude
+ * @param {number} jd
  * @return {{rightAscension: number, declination: number}} Degrees, right ascension in [0, 360).
  */
 export function eclipticToEquatorial( longitude, latitude, jd ) {
@@ -90,7 +105,11 @@ export function eclipticToEquatorial( longitude, latitude, jd ) {
 
 }
 
-/** Greenwich mean sidereal time in degrees. */
+/**
+ * Greenwich mean sidereal time in degrees.
+ *
+ * @param {number} jd
+ */
 export function siderealTime( jd ) {
 
 	const T = ( jd - J2000 ) / 36525;
