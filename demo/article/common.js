@@ -1,7 +1,7 @@
 // Shared set-up for the article's figures: an orthographic stage that a figure can be turned on,
 // with or without a whole engine on it.
 import { Group, OrthographicCamera, Quaternion, Euler, Scene, Vector3 } from 'naz.js';
-import { ArcBall, EngineModel, inkedMesh } from 'naz.js/explain';
+import { ArcBall, EngineModel, inkedMesh, project, palette, withAlpha, label, labelSize, line, circle } from 'naz.js/explain';
 
 /** A part in the standard look: flat shading, tinted outline, no cut face of its own. */
 export const part = ( geometry, color, options ) => inkedMesh( geometry, Object.assign( { color, cap: 'none' }, options ) );
@@ -93,5 +93,49 @@ export function turn( f, dt, speed = 2 ) {
 
 	f.params.angle = ( f.params.angle + dt * speed ) % ( Math.PI * 4 );
 	if ( f.angleSlider ) f.angleSlider.set( f.params.angle / ( Math.PI * 4 ), true );
+
+}
+
+const _v = /*@__PURE__*/ new Vector3();
+
+/**
+ * Where a point given in an object's own coordinates lands on the figure, in CSS pixels.
+ *
+ * @param {{width: number, height: number}} f - The figure, or the part of it the scene is drawn in.
+ * @param {Object3D} object
+ * @param {Camera} camera
+ * @param {number} x
+ * @param {number} y
+ * @param {number} [z=0]
+ * @return {{x: number, y: number}}
+ */
+export function place( f, object, camera, x, y, z = 0 ) {
+
+	return project( object.localToWorld( _v.set( x, y, z ) ), camera, f.width, f.height );
+
+}
+
+/**
+ * A label joined to the point it names by a thin leader with a dot on the point.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {string} text
+ * @param {number} x - The point named.
+ * @param {number} y
+ * @param {number} lx - Where the leader ends and the text starts.
+ * @param {number} ly
+ * @param {string} color
+ * @param {number} [alpha=1]
+ */
+export function callout( ctx, text, x, y, lx, ly, color, alpha = 1 ) {
+
+	if ( alpha <= 0 ) return;
+	const P = palette(), left = lx < x;
+	ctx.save();
+	ctx.globalAlpha *= alpha;
+	line( ctx, x, y, lx, ly, withAlpha( P.ink, 0.5 ), 1 );
+	circle( ctx, x, y, 2.4, P.ink );
+	ctx.restore();
+	label( ctx, text, lx + ( left ? - 6 : 6 ), ly, { color, size: labelSize( 16 ), align: left ? 'right' : 'left', alpha } );
 
 }

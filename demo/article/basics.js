@@ -3,24 +3,11 @@
 import { Color, Group, Shape, Vector3 } from 'naz.js';
 import { ENGINE, Figure, GasVolume, Section, palette, parts, smoothstep } from 'naz.js/explain';
 import { stage, part, cycleSlider, turn, STEEL, DARK, IRON } from './common.js';
-import { boltGeometry } from './crank.js';
 
 const TAU = Math.PI * 2;
 const POWDER = /*@__PURE__*/ new Color( '#3A3A3A' ), EMBER = /*@__PURE__*/ new Color( '#E0701F' ), SMOKE = /*@__PURE__*/ new Color( '#5A5A5A' ), MIXTURE = /*@__PURE__*/ new Color( '#C9A227' );
 
 // --- parts built here ----------------------------------------------------------
-
-/** Appends a circle of ink in the plane z = `z` to `out`. */
-function inkCircle( out, r, z, n = 64 ) {
-
-	for ( let i = 0; i < n; i ++ ) {
-
-		const a = i / n * TAU, b = ( i + 1 ) / n * TAU;
-		out.push( r * Math.cos( a ), r * Math.sin( a ), z, r * Math.cos( b ), r * Math.sin( b ), z );
-
-	}
-
-}
 
 /**
  * A rectangle with rounded corners, centred on the origin.
@@ -47,138 +34,6 @@ function roundedRect( w, h, r ) {
 }
 
 /**
- * A bearing pedestal in the XY plane: a round housing for a shaft along Z through the origin, on a
- * column that spreads into a foot held down by two bolts.
- *
- * @param {Object} [o]
- * @param {number} [o.bore=9.2] - Radius of the hole for the shaft.
- * @param {number} [o.housing=20] - Outer radius of the housing.
- * @param {number} [o.height=70] - From the shaft's axis down to the sole of the foot.
- * @param {number} [o.neck=14] - Half width of the column.
- * @param {number} [o.foot=84] - Width of the foot.
- * @param {number} [o.sole=10] - Thickness of the foot.
- * @param {number} [o.thickness=18]
- * @return {BufferGeometry}
- */
-export function pedestalGeometry( { bore = 9.2, housing = 20, height = 70, neck = 14, foot = 84, sole = 10, thickness = 18 } = {} ) {
-
-	const y0 = - height, y1 = y0 + sole, r = Math.min( 14, ( foot / 2 - neck ) * 0.45 ), a0 = Math.atan2( - Math.sqrt( housing * housing - neck * neck ), neck );
-	const s = new Shape();
-	s.moveTo( - foot / 2, y0 );
-	s.lineTo( foot / 2, y0 );
-	s.lineTo( foot / 2, y1 );
-	s.lineTo( neck + r, y1 );
-	s.quadraticCurveTo( neck, y1, neck, y1 + r );
-	s.absarc( 0, 0, housing, a0, Math.PI - a0, false );
-	s.lineTo( - neck, y1 + r );
-	s.quadraticCurveTo( - neck, y1, - neck - r, y1 );
-	s.lineTo( - foot / 2, y1 );
-	s.closePath();
-	s.holes.push( parts.circlePath( 0, 0, bore ) );
-	const pieces = [ parts.extrude( s, thickness, { chamfer: 1.2, curveSegments: 40 } ) ];
-	const bx = ( neck + r + foot / 2 ) / 2, size = Math.min( 3.4, thickness * 0.17 );
-	for ( const side of [ 1, - 1 ] ) pieces.push( boltGeometry( { radius: size, length: sole + 4 } ).translate( side * bx, y1, 0 ) );
-	return parts.assemble( pieces );
-
-}
-
-/**
- * A spoked wheel in the XY plane, its straight spokes making any turn of the shaft plain to see.
- *
- * @param {Object} [o]
- * @param {number} [o.radius=62]
- * @param {number} [o.bore=9]
- * @param {number} [o.spokes=5]
- * @param {number} [o.thickness=12]
- * @return {BufferGeometry}
- */
-export function spokedWheelGeometry( { radius = 62, bore = 9, spokes = 5, thickness = 12 } = {} ) {
-
-	const hub = bore * 2.1, rim = radius - 11, r0 = hub + 3, r1 = rim - 3, w = 9, web = thickness * 0.5;
-	const plate = new Shape();
-	plate.absarc( 0, 0, rim + 1, 0, TAU, false );
-	plate.holes.push( parts.circlePath( 0, 0, bore ) );
-	for ( let i = 0; i < spokes; i ++ ) {
-
-		// a window between two spokes: its sides run parallel to the spokes, so they keep their width
-		const a = ( i + 0.5 ) * TAU / spokes, h0 = Math.PI / spokes - Math.asin( w / 2 / r0 ), h1 = Math.PI / spokes - Math.asin( w / 2 / r1 );
-		const window = new Shape();
-		window.absarc( 0, 0, r1, a - h1, a + h1, false );
-		window.absarc( 0, 0, r0, a + h0, a - h0, true );
-		window.closePath();
-		plate.holes.push( window );
-
-	}
-
-	const band = new Shape();
-	band.absarc( 0, 0, radius, 0, TAU, false );
-	band.holes.push( parts.circlePath( 0, 0, rim ) );
-	const boss = new Shape();
-	boss.absarc( 0, 0, hub, 0, TAU, false );
-	boss.holes.push( parts.circlePath( 0, 0, bore ) );
-	const ink = [];
-	for ( const z of [ web / 2, - web / 2 ] ) {
-
-		inkCircle( ink, hub, z );
-		inkCircle( ink, rim, z, 96 );
-
-	}
-
-	return parts.assemble( [
-		parts.extrude( plate, web, { curveSegments: 48 } ),
-		parts.extrude( band, thickness, { chamfer: 1.2, curveSegments: 96 } ),
-		parts.extrude( boss, thickness * 1.7, { chamfer: 1, curveSegments: 48 } )
-	], ink );
-
-}
-
-/**
- * A crank arm in the XY plane: a boss for the shaft on the origin, tapering to a smaller boss for
- * the handle's pin at ( 0, length ).
- *
- * @param {Object} [o]
- * @param {number} [o.length=58]
- * @param {number} [o.bore=9] - Radius of the hole for the shaft.
- * @param {number} [o.pin=4.5] - Radius of the hole for the handle's pin.
- * @param {number} [o.thickness=10]
- * @return {BufferGeometry}
- */
-export function crankArmGeometry( { length = 58, bore = 9, pin = 4.5, thickness = 10 } = {} ) {
-
-	const ra = bore + 8, rb = pin + 6.5, a = Math.asin( ( ra - rb ) / length );
-	const s = new Shape();
-	s.absarc( 0, 0, ra, Math.PI - a, TAU + a, false );
-	s.absarc( 0, length, rb, a, Math.PI - a, false );
-	s.closePath();
-	s.holes.push( parts.circlePath( 0, 0, bore ), parts.circlePath( 0, length, pin ) );
-	return parts.extrude( s, thickness, { chamfer: 1.2, curveSegments: 40 } );
-
-}
-
-/**
- * A turned handle along +Z, its pin standing on the origin: a collar, a waist and a swelling grip.
- *
- * @param {Object} [o]
- * @param {number} [o.length=66]
- * @param {number} [o.radius=11] - Radius of the grip at its thickest.
- * @return {BufferGeometry}
- */
-export function handleGeometry( { length = 66, radius = 11 } = {} ) {
-
-	const profile = [[ 0, 0 ], [ radius * 0.75, 0 ], [ radius * 0.75, 3 ], [ radius * 0.5, 5 ], [ radius * 0.5, 8 ]];
-	for ( let i = 0; i <= 14; i ++ ) {
-
-		// the grip swells from the waist and closes in a rounded end
-		const t = i / 14, y = 8 + ( length - 8 ) * t;
-		profile.push( [ radius * ( 0.5 + 0.5 * Math.sin( Math.PI * Math.pow( t, 0.7 ) ) * ( 1 - 0.5 * t * t * t ) ) * ( i === 14 ? 0 : 1 ), y ] );
-
-	}
-
-	return parts.revolve( profile, 40 ).rotateX( Math.PI / 2 );
-
-}
-
-/**
  * A hand crank on its stand: a shaft along Z through the origin in two pedestals on a base, with a
  * spoked wheel at the back and a crank arm and handle at the front.
  *
@@ -197,7 +52,7 @@ function handCrank( P, height = 70 ) {
 
 	};
 
-	const pedestalG = pedestalGeometry( { height } );
+	const pedestalG = parts.pedestalGeometry( { height } );
 	stand.add( at( part( pedestalG, STEEL ), 0, 0, 50 ), at( part( pedestalG, STEEL ), 0, 0, - 50 ) );
 	stand.add( at( part( parts.extrude( roundedRect( 112, 150, 10 ), 10, { chamfer: 1.5 } ).rotateX( - Math.PI / 2 ), IRON ), 0, - height - 5, 0 ) );
 
@@ -205,9 +60,9 @@ function handCrank( P, height = 70 ) {
 	turning.add(
 		part( along( parts.revolve( [[ 0, - 108 ], [ 8, - 108 ], [ 9, - 107 ], [ 9, 95 ], [ 8, 96 ], [ 0, 96 ]], 40 ) ), P.c3 ),
 		part( parts.assemble( [ collar().translate( 0, 0, 36 ), collar().translate( 0, 0, - 36 ) ] ), DARK ),
-		at( part( spokedWheelGeometry(), P.c2 ), 0, 0, - 88 ),
-		at( part( crankArmGeometry(), P.c5 ), 0, 0, 84 ),
-		at( part( handleGeometry(), P.c0 ), 0, 58, 89 )
+		at( part( parts.spokedWheelGeometry(), P.c2 ), 0, 0, - 88 ),
+		at( part( parts.crankArmGeometry(), P.c5 ), 0, 0, 84 ),
+		at( part( parts.handleGeometry(), P.c0 ), 0, 58, 89 )
 	);
 	return { stand, turning };
 
@@ -492,7 +347,7 @@ export const figures = [
 				[ 43, 80 ], [ 70, 80 ], [ 70, 90 ], [ 57, 95 ], [ 57, top + 9 ], [ 52, top + 14 ], [ 0, top + 14 ], [ 0, top ], [ 43, top ], [ 43, 80 ]
 			], 96 ), IRON );
 			section.add( cylinder, { angle: 45, spacing: 8 } );
-			const pedestalG = pedestalGeometry( { bore: 27.3, housing: 40, height: 112, neck: 30, foot: 156, sole: 12, thickness: 24 } );
+			const pedestalG = parts.pedestalGeometry( { bore: 27.3, housing: 40, height: 112, neck: 30, foot: 156, sole: 12, thickness: 24 } );
 			for ( const z of [ 52, - 52 ] ) {
 
 				const pedestal = part( pedestalG, STEEL );

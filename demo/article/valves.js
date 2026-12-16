@@ -1,10 +1,10 @@
 // Valves, springs, cams and the timing drive: how the engine opens and closes its cylinders.
-import { BufferGeometry, CylinderGeometry, Float32BufferAttribute, Group, Shape, ShapeUtils, Vector2, Vector3 } from 'naz.js';
+import { Group, Vector3 } from 'naz.js';
 import {
-	Figure, Section, ENGINE, parts, palette, withAlpha, shade, label, labelSize, line, circle, arrow, coil, plot, project, feather,
+	Figure, Section, ENGINE, parts, palette, withAlpha, shade, label, labelSize, line, circle, arrow, coil, plot, feather,
 	smoothstep, logLerp
 } from 'naz.js/explain';
-import { stage, engineStage, part, cycleSlider, turn, STEEL, DARK, IRON } from './common.js';
+import { place, callout, stage, engineStage, part, cycleSlider, turn, STEEL, DARK, IRON } from './common.js';
 
 const DEG = Math.PI / 180, TAU = Math.PI * 2, SIDES = [ 1, - 1 ];
 
@@ -12,50 +12,6 @@ const DEG = Math.PI / 180, TAU = Math.PI * 2, SIDES = [ 1, - 1 ];
 const TRAIN = { seat: 48, spring: 44, retainer: 92, tappet: 107, cam: 122, base: 15, lift: 9 };
 
 // --- helpers ---------------------------------------------------------------------
-
-const _v = /*@__PURE__*/ new Vector3();
-
-/**
- * Where a point given in an object's own coordinates lands on the figure, in CSS pixels.
- *
- * @param {Figure} f
- * @param {Object3D} object
- * @param {Camera} camera
- * @param {number} x
- * @param {number} y
- * @param {number} [z=0]
- * @return {{x: number, y: number}}
- */
-function place( f, object, camera, x, y, z = 0 ) {
-
-	return project( object.localToWorld( _v.set( x, y, z ) ), camera, f.width, f.height );
-
-}
-
-/**
- * A label joined to the point it names by a thin leader with a dot on the point.
- *
- * @param {CanvasRenderingContext2D} ctx
- * @param {string} text
- * @param {number} x - The point named.
- * @param {number} y
- * @param {number} lx - Where the leader ends and the text starts.
- * @param {number} ly
- * @param {string} color
- * @param {number} [alpha=1]
- */
-function callout( ctx, text, x, y, lx, ly, color, alpha = 1 ) {
-
-	if ( alpha <= 0 ) return;
-	const P = palette(), left = lx < x;
-	ctx.save();
-	ctx.globalAlpha *= alpha;
-	line( ctx, x, y, lx, ly, withAlpha( P.ink, 0.5 ), 1 );
-	circle( ctx, x, y, 2.4, P.ink );
-	ctx.restore();
-	label( ctx, text, lx + ( left ? - 6 : 6 ), ly, { color, size: labelSize( 16 ), align: left ? 'right' : 'left', alpha } );
-
-}
 
 /**
  * Points of a quadratic curve from `a` through control `c` to `b`, without the start point.
@@ -112,111 +68,7 @@ function followerContact( angle, base, lift, half, out ) {
 
 }
 
-// --- parts the library does not have yet --------------------------------------------
-
-/**
- * Part of a solid of revolution about the Y axis, closed by a flat face at each end: a split
- * ring, a half bush or one of a pair of collets.
- *
- * @param {Array<Array<number>>} profile - Closed outline of [ radius, y ] pairs, counter-clockwise.
- * @param {number} from - Start angle about Y in radians, measured from +X towards -Z.
- * @param {number} to - End angle.
- * @param {number} [segments=24]
- * @return {BufferGeometry}
- */
-function revolveArc( profile, from, to, segments = 24 ) {
-
-	const n = profile.length, pos = [];
-	const at = ( j, a ) => [ profile[ j ][ 0 ] * Math.cos( a ), profile[ j ][ 1 ], - profile[ j ][ 0 ] * Math.sin( a ) ];
-	// lays a triangle so that it faces along ( nx, ny, nz )
-	const face = ( a, b, c, nx, ny, nz ) => {
-
-		const ux = b[ 0 ] - a[ 0 ], uy = b[ 1 ] - a[ 1 ], uz = b[ 2 ] - a[ 2 ], vx = c[ 0 ] - a[ 0 ], vy = c[ 1 ] - a[ 1 ], vz = c[ 2 ] - a[ 2 ];
-		const d = ( uy * vz - uz * vy ) * nx + ( uz * vx - ux * vz ) * ny + ( ux * vy - uy * vx ) * nz;
-		if ( d >= 0 ) pos.push( ...a, ...b, ...c );
-		else pos.push( ...a, ...c, ...b );
-
-	};
-
-	for ( let i = 0; i < segments; i ++ ) {
-
-		const a0 = from + ( to - from ) * i / segments, a1 = from + ( to - from ) * ( i + 1 ) / segments, am = ( a0 + a1 ) / 2;
-		for ( let j = 0; j < n; j ++ ) {
-
-			const k = ( j + 1 ) % n, dr = profile[ k ][ 0 ] - profile[ j ][ 0 ], dy = profile[ k ][ 1 ] - profile[ j ][ 1 ];
-			// outside a counter-clockwise outline is on the right of the direction of travel
-			const nx = dy * Math.cos( am ), ny = - dr, nz = - dy * Math.sin( am );
-			face( at( j, a0 ), at( k, a0 ), at( k, a1 ), nx, ny, nz );
-			face( at( j, a0 ), at( k, a1 ), at( j, a1 ), nx, ny, nz );
-
-		}
-
-	}
-
-	const faces = ShapeUtils.triangulateShape( profile.map( ( [ r, y ] ) => new Vector2( r, y ) ), [] );
-	for ( const [ a, sign ] of [[ from, - 1 ], [ to, 1 ]] ) {
-
-		const nx = - sign * Math.sin( a ), nz = - sign * Math.cos( a ); // along the direction of sweep at the far end, against it at the near one
-		for ( const [ i, j, k ] of faces ) face( at( i, a ), at( j, a ), at( k, a ), nx, 0, nz );
-
-	}
-
-	const g = new BufferGeometry();
-	g.setAttribute( 'position', new Float32BufferAttribute( pos, 3 ) );
-	return parts.finish( g );
-
-}
-
-/**
- * One of the two split collets (keepers) that lock a spring retainer to a valve stem: half of
- * a cone, wide end up, with a rib inside that sits in the stem's groove. It is drawn where it
- * sits on a valve made by `parts.valveGeometry`, whose head face is the origin, on the +X side.
- *
- * @param {Object} [o]
- * @param {number} [o.stem=3] - Stem radius.
- * @param {number} [o.length=104] - Length of the valve, which places the groove.
- * @param {number} [o.gap=8] - Angle left open between the two halves, degrees.
- * @return {BufferGeometry}
- */
-function colletGeometry( { stem = 3, length = 104, gap = 8 } = {} ) {
-
-	const r = stem + 0.04, y = length, half = ( 90 - gap / 2 ) * DEG;
-	return revolveArc( [
-		[ r, y - 8.5 ], [ 4.27, y - 8.5 ], [ 5.67, y - 2 ], [ r, y - 2 ],
-		[ r, y - 3.05 ], [ r - 0.68, y - 3.65 ], [ r - 0.68, y - 5.35 ], [ r, y - 5.95 ]
-	], - half, half, 20 );
-
-}
-
-/**
- * A spring retainer for split collets, the underside of its flange (where the spring pushes)
- * on the origin: a pilot that centres the spring, the flange, and a hub whose bore is a cone
- * that rides up the collets and squeezes them onto the stem.
- *
- * @param {Object} [o]
- * @param {number} [o.radius=12.5] - Flange radius.
- * @return {BufferGeometry}
- */
-function colletRetainerGeometry( { radius = 12.5 } = {} ) {
-
-	return parts.revolve( [
-		[ 3.5, - 2.5 ], [ 7.8, - 2.5 ], [ 8.3, - 1.8 ], [ 8.3, 0 ], [ radius, 0 ], [ radius, 1.4 ], [ radius - 0.6, 2 ], [ 8.5, 2 ], [ 7.9, 2.6 ],
-		[ 7.9, 9 ], [ 7.3, 9.6 ], [ 5.614, 9.6 ], [ 3.5, - 0.2 ], [ 3.5, - 2.5 ]
-	], 48 );
-
-}
-
-/**
- * The valve guide: a sleeve pressed into the head that the stem slides in, drawn on the
- * valve's axis with the origin at the face of the closed valve's head.
- *
- * @return {BufferGeometry}
- */
-function valveGuideGeometry() {
-
-	return parts.revolve( [[ 3.1, 24 ], [ 4.9, 24 ], [ 5.6, 25.4 ], [ 5.6, 52.6 ], [ 5, 53.4 ], [ 3.1, 53.4 ], [ 3.1, 24 ]], 40 );
-
-}
+// --- the slice of head the valve figures cut open --------------------------------------------
 
 /**
  * A slice of cylinder head around one valve, in the valve's own coordinates: the valve axis is
@@ -258,104 +110,6 @@ function headSliceGeometry( { tower = false } = {} ) {
 
 }
 
-/**
- * The ring pressed into the head that a valve closes against, turned about Y, with the
- * origin at the face of the closed valve's head: a 45 degree sealing face between two
- * shallower relief cuts that set its width.
- *
- * @return {BufferGeometry}
- */
-function valveSeatGeometry() {
-
-	return parts.revolve( [[ 17.4, 2.2 ], [ 19.5, 2.2 ], [ 19.5, 9 ], [ 13.3, 9 ], [ 13.3, 5.4 ], [ 13.9, 4.4 ], [ 15.6, 2.7 ], [ 17.4, 2.2 ]], 96 );
-
-}
-
-/**
- * The head casting around a valve seat ring made by `valveSeatGeometry`, turned about Y: the
- * roof of the combustion chamber, the recess for the ring and the port widening above it.
- *
- * @return {BufferGeometry}
- */
-function seatPocketGeometry() {
-
-	return parts.revolve( [[ 19.5, 2.2 ], [ 36, 2.2 ], [ 36, 32 ], [ 17, 32 ], ...bend( [ 17, 32 ], [ 13.3, 20 ], [ 13.3, 9 ], 12 ), [ 19.5, 9 ], [ 19.5, 2.2 ]], 96 );
-
-}
-
-/**
- * A head gasket for an inline block made by `parts.cylinderBlockGeometry`: a thin sheet lying
- * on the origin with a hole for each bore, for each head bolt and for the coolant that passes
- * between block and head, and a raised bead inked around every bore.
- *
- * @param {Object} [o]
- * @param {number} [o.cylinders=4]
- * @param {number} [o.pitch=104]
- * @param {number} [o.bore=86]
- * @param {number} [o.thickness=1.6]
- * @param {Array<Array<number>>} [o.bolts] - [ x, z ] of each bolt.
- * @return {BufferGeometry}
- */
-function headGasketGeometry( { cylinders = 4, pitch = 104, bore = 86, thickness = 1.6, bolts = [] } = {} ) {
-
-	const r = bore / 2, centres = [];
-	for ( let i = 0; i < cylinders; i ++ ) centres.push( ( i - ( cylinders - 1 ) / 2 ) * pitch );
-	const L = centres[ cylinders - 1 ] + r + 27, W = r + 27, c = 18, s = new Shape();
-	// plan view with the cylinders along the shape's X, the outline of the block's deck
-	s.moveTo( - L + c, - W );
-	s.lineTo( L - c, - W );
-	s.absarc( L - c, - W + c, c, - Math.PI / 2, 0, false );
-	s.lineTo( L, W - c );
-	s.absarc( L - c, W - c, c, 0, Math.PI / 2, false );
-	s.lineTo( - L + c, W );
-	s.absarc( - L + c, W - c, c, Math.PI / 2, Math.PI, false );
-	s.lineTo( - L, - W + c );
-	s.absarc( - L + c, - W + c, c, Math.PI, Math.PI * 1.5, false );
-	const ink = [];
-	for ( const x of centres ) {
-
-		s.holes.push( parts.circlePath( x, 0, r + 1 ) );
-		// coolant passages over the water jacket, clear of the bolts
-		for ( const a of [ 62, 90, 118, 242, 270, 298 ] ) s.holes.push( parts.circlePath( x + ( r + 10.5 ) * Math.cos( a * DEG ), ( r + 10.5 ) * Math.sin( a * DEG ), a % 180 === 90 ? 4 : 3 ) );
-		for ( const y of [ thickness / 2, - thickness / 2 ] ) for ( let i = 0; i < 64; i ++ ) {
-
-			const a0 = i / 64 * TAU, a1 = ( i + 1 ) / 64 * TAU, b = r + 4.5;
-			ink.push( b * Math.sin( a0 ), y, x + b * Math.cos( a0 ), b * Math.sin( a1 ), y, x + b * Math.cos( a1 ) ); // as the sheet lies once it is turned flat
-
-		}
-
-	}
-
-	for ( const [ x, z ] of bolts ) s.holes.push( parts.circlePath( z, x, 5.6 ) );
-	return parts.assemble( [ parts.extrude( s, thickness, { curveSegments: 48 } ).rotateX( - Math.PI / 2 ).rotateY( - Math.PI / 2 ) ], ink );
-
-}
-
-/**
- * A flanged hexagon bolt standing on the origin: the seating face of its flange is at y = 0,
- * the head rises above it and the shank hangs below, threaded at its end.
- *
- * @param {Object} [o]
- * @param {number} [o.length=135] - Under the flange.
- * @param {number} [o.shank=4.6] - Shank radius.
- * @param {number} [o.thread=38] - Threaded length.
- * @param {number} [o.pitch=1.5]
- * @return {BufferGeometry}
- */
-function flangedBoltGeometry( { length = 135, shank = 4.6, thread = 38, pitch = 1.5 } = {} ) {
-
-	const r = shank, flange = r * 1.9, profile = [[ 0, - length ], [ r - 1.2, - length ], [ r - 0.55, - length + 1 ]];
-	for ( let y = - length + 1; y < - length + thread - 1e-6; y += pitch ) profile.push( [ r, y + pitch / 2 ], [ r - 0.55, y + pitch ] );
-	profile.push( [ r, - length + thread + 1 ], [ r, - 1.2 ], [ r + 1.2, 0 ], [ flange, 0 ], [ flange, 1.3 ], [ flange - 2.2, 2.6 ], [ 0, 2.6 ] );
-	const hex = r * 1.52, head = r * 1.35;
-	return parts.assemble( [
-		parts.revolve( profile, 24 ),
-		parts.finish( new CylinderGeometry( hex, hex, head, 6 ).translate( 0, 2.6 + head / 2, 0 ) ),
-		parts.revolve( [[ 0, 2.6 + head ], [ hex * 0.78, 2.6 + head ], [ hex * 0.7, 2.6 + head + 0.7 ], [ 0, 2.6 + head + 0.7 ]], 24 )
-	] );
-
-}
-
 // --- one valve in its slice of head ---------------------------------------------------
 
 /**
@@ -372,14 +126,14 @@ function flangedBoltGeometry( { length = 135, shank = 4.6, thread = 38, pitch = 
 function valveTrain( root, { tower = false, open = false, colors = {} } = {} ) {
 
 	const P = palette(), T = TRAIN, C = Object.assign( { valve: P.c3, spring: STEEL, retainer: P.c3, collets: DARK, tappet: STEEL }, colors );
-	const colletG = colletGeometry();
+	const colletG = parts.colletGeometry();
 	const train = {
 		section: new Section( root ),
 		slice: part( headSliceGeometry( { tower } ), IRON ),
-		guide: part( valveGuideGeometry(), '#B9B3A6' ),
+		guide: part( parts.valveGuideGeometry(), '#B9B3A6' ),
 		valve: part( parts.valveGeometry( { head: 16.5, length: 104 } ), C.valve ),
 		spring: part( parts.springGeometry( { length: T.spring } ), C.spring, { threshold: 80 } ),
-		retainer: part( colletRetainerGeometry(), C.retainer ),
+		retainer: part( parts.colletRetainerGeometry(), C.retainer ),
 		collets: [ part( colletG, C.collets ), part( colletG, C.collets ) ],
 		tappet: part( parts.tappetGeometry(), C.tappet )
 	};
@@ -480,7 +234,7 @@ export const figures = [
 
 			const P = palette(), { scene, root, camera, frame } = stage( { euler: [ 0.1, 0, 0 ], drag: false } );
 			const centre = new Vector3( 0, 6.5, 0 ), section = new Section( root );
-			const pocket = part( seatPocketGeometry(), IRON ), seat = part( valveSeatGeometry(), P.c0 ), valve = part( parts.valveGeometry( { head: 16.5, length: 104 } ), P.c3 );
+			const pocket = part( parts.valveSeatPocketGeometry(), IRON ), seat = part( parts.valveSeatGeometry(), P.c0 ), valve = part( parts.valveGeometry( { head: 16.5, length: 104 } ), P.c3 );
 			root.add( pocket, seat, valve );
 			section.add( pocket, { angle: 45, spacing: 2.2 } ).add( seat, { angle: - 45, spacing: 1.3 } ).add( valve, { angle: 45, spacing: 1.3 } );
 			const fig = new Figure( container, {
@@ -937,9 +691,9 @@ export const figures = [
 			const P = palette(), E = ENGINE, { scene, root, camera, control, frame } = stage( { euler: [ 0.5, 0.62, 0 ] } );
 			const spots = BOLT_ORDER.map( ( [ station, side ] ) => [ side * 27, station * E.pitch ] ), THICK = 1.6, TALL = 100;
 			const block = part( parts.cylinderBlockGeometry( { cylinders: 4, bore: E.bore, deck: E.deck } ), IRON );
-			const gasket = part( headGasketGeometry( { bore: E.bore, thickness: THICK, bolts: spots } ), P.c1 );
+			const gasket = part( parts.headGasketGeometry( { bore: E.bore, thickness: THICK, bolts: spots } ), P.c1 );
 			const head = part( parts.cylinderHeadGeometry( { cylinders: 4, valves: 4, bore: E.bore } ), IRON );
-			const boltG = flangedBoltGeometry( { length: 135 } );
+			const boltG = parts.headBoltGeometry( { length: 135 } );
 			const bolts = spots.map( ( [ x, z ] ) => {
 
 				const bolt = part( boltG, P.c5 );

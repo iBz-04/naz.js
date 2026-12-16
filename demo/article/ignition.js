@@ -1,59 +1,15 @@
 // Spark plugs and injectors: what lights the mixture, what meters the fuel and when each cylinder fires.
-import { Color, Group, Mesh, MeshBasicMaterial, TorusGeometry, Vector3 } from 'naz.js';
+import { Color, Group, Mesh, MeshBasicMaterial, Vector3 } from 'naz.js';
 import {
-	Figure, Section, Spray, ENGINE, STROKES, parts, palette, withAlpha, shade, label, labelSize, line, circle, project,
+	Figure, Section, Spray, ENGINE, STROKES, parts, palette, withAlpha, shade, label, labelSize, line, circle,
 	smoothstep, fadeWindow, hash
 } from 'naz.js/explain';
-import { stage, engineStage, part, cycleSlider, turn, STEEL, DARK, IRON } from './common.js';
+import { place, callout, stage, engineStage, part, cycleSlider, turn, STEEL, DARK, IRON } from './common.js';
 
 const DEG = Math.PI / 180, TAU = Math.PI * 2, CYCLE = Math.PI * 4;
 const PLASTIC = '#3B4048', RUBBER = '#3A3A3A';
 
 // --- helpers ---------------------------------------------------------------------
-
-const _v = /*@__PURE__*/ new Vector3();
-
-/**
- * Where a point given in an object's own coordinates lands on the figure, in CSS pixels.
- *
- * @param {{width: number, height: number}} f - The figure, or the part of it the scene is drawn in.
- * @param {Object3D} object
- * @param {Camera} camera
- * @param {number} x
- * @param {number} y
- * @param {number} [z=0]
- * @return {{x: number, y: number}}
- */
-function place( f, object, camera, x, y, z = 0 ) {
-
-	return project( object.localToWorld( _v.set( x, y, z ) ), camera, f.width, f.height );
-
-}
-
-/**
- * A label joined to the point it names by a thin leader with a dot on the point.
- *
- * @param {CanvasRenderingContext2D} ctx
- * @param {string} text
- * @param {number} x - The point named.
- * @param {number} y
- * @param {number} lx - Where the leader ends and the text starts.
- * @param {number} ly
- * @param {string} color
- * @param {number} [alpha=1]
- */
-function callout( ctx, text, x, y, lx, ly, color, alpha = 1 ) {
-
-	if ( alpha <= 0 ) return;
-	const P = palette(), left = lx < x;
-	ctx.save();
-	ctx.globalAlpha *= alpha;
-	line( ctx, x, y, lx, ly, withAlpha( P.ink, 0.5 ), 1 );
-	circle( ctx, x, y, 2.4, P.ink );
-	ctx.restore();
-	label( ctx, text, lx + ( left ? - 6 : 6 ), ly, { color, size: labelSize( 16 ), align: left ? 'right' : 'left', alpha } );
-
-}
 
 /**
  * Draws a spark as a small jagged star, its points reshuffled by `seed`.
@@ -89,56 +45,6 @@ function sparkle( ctx, x, y, r, seed, alpha = 1 ) {
 
 }
 
-// --- parts the library does not have yet --------------------------------------------
-
-/**
- * The conductor that runs down the middle of a spark plug made by `parts.sparkPlugGeometry`,
- * from the terminal at the top to the tip of the centre electrode, and the resistor that
- * sits half way down it.
- *
- * @return {{core: BufferGeometry, resistor: BufferGeometry}}
- */
-function sparkPlugCoreGeometry() {
-
-	return {
-		core: parts.revolve( [[ 0, 0.9 ], [ 1.1, 0.9 ], [ 1.1, 8.5 ], [ 1.7, 10 ], [ 1.7, 53.5 ], [ 0, 53.5 ]], 24 ),
-		resistor: parts.revolve( [[ 0, 31 ], [ 2.3, 31 ], [ 2.3, 42 ], [ 0, 42 ]], 24 )
-	};
-
-}
-
-/**
- * A solenoid fuel injector with its working parts, nozzle tip on the origin, spraying along -Y,
- * in the proportions of `parts.injectorGeometry`. The needle is drawn shut; lift it along +Y to
- * open the nozzle, and shorten the spring by the same amount.
- *
- * @return {Object<string, BufferGeometry>} `body` (nozzle, valve body and fuel tube in one piece of steel), `housing`
- *     (the plastic around the coil, with its plug socket), `coil`, `needle` (with its armature), `spring`, `stop`
- *     (the sleeve the spring pushes against) and `seals` (two O-rings). `userData.lift` on the needle is its travel.
- */
-function injectorPartsGeometry() {
-
-	const body = parts.revolve( [
-		[ 0.5, 0 ], [ 1.6, 0 ], [ 2.6, 1.2 ], [ 2.6, 9 ], [ 4.4, 10 ], [ 4.4, 16 ], [ 3.5, 16.3 ], [ 3.5, 18.7 ], [ 4.4, 19 ], [ 4.4, 24 ], [ 6.2, 25 ], [ 6.2, 27 ], [ 4.4, 27 ],
-		[ 4.4, 45.5 ], [ 5, 46 ], [ 5, 50.8 ], [ 4.1, 51.1 ], [ 4.1, 53.9 ], [ 5, 54.2 ], [ 5, 58 ], [ 4, 59 ], [ 2.2, 59 ],
-		[ 2.2, 40.2 ], [ 3.7, 40.2 ], [ 3.7, 30.4 ], [ 1.5, 29.4 ], [ 1.5, 2.2 ], [ 0.5, 1 ], [ 0.5, 0 ]
-	], 40 );
-	// the socket for the plug that brings the current, leaning away from the body
-	const socket = parts.extrude( parts.polygon( [[ - 7, 30 ], [ - 17.5, 35.5 ], [ - 21, 44 ], [ - 15, 46.6 ], [ - 12.6, 41 ], [ - 7, 44 ]] ), 9, { chamfer: 0.8 } );
-	const housing = parts.assemble( [ parts.revolve( [[ 4.4, 27 ], [ 7.6, 27 ], [ 8.4, 28 ], [ 8.4, 44 ], [ 7.4, 45.5 ], [ 4.4, 45.5 ], [ 4.4, 27 ]], 40 ), socket ] );
-	const needle = parts.revolve( [[ 0, 0.75 ], [ 0.4, 0.95 ], [ 1, 1.7 ], [ 1, 31.2 ], [ 3.5, 31.2 ], [ 3.5, 38.6 ], [ 3.1, 39 ], [ 2, 39 ], [ 2, 36.6 ], [ 0, 36.6 ]], 32 );
-	needle.userData.lift = 0.9;
-	const ring = ( r, y ) => parts.finish( new TorusGeometry( r, 1.25, 10, 40 ).rotateX( Math.PI / 2 ).translate( 0, y, 0 ), 60 );
-	return {
-		body, housing, needle,
-		coil: parts.revolve( [[ 4.9, 30.6 ], [ 7.3, 30.6 ], [ 7.3, 43 ], [ 4.9, 43 ], [ 4.9, 30.6 ]], 40 ),
-		spring: parts.springGeometry( { radius: 1.35, wire: 0.42, length: 12.4, turns: 7 } ),
-		stop: parts.revolve( [[ 1.1, 49 ], [ 2.2, 49 ], [ 2.2, 54 ], [ 1.1, 54 ], [ 1.1, 49 ]], 24 ),
-		seals: parts.assemble( [ ring( 4.7, 17.5 ), ring( 5.3, 52.5 ) ] )
-	};
-
-}
-
 export const figures = [
 	{
 		id: 'spark-plug',
@@ -148,7 +54,7 @@ export const figures = [
 		build( container ) {
 
 			const P = palette(), { scene, root, camera, control, frame } = stage( { euler: [ 0.14, - 0.6, 0 ] } );
-			const g = parts.sparkPlugGeometry(), inner = sparkPlugCoreGeometry(), section = new Section( root ), centre = new Vector3( 0, 30, 0 );
+			const g = parts.sparkPlugGeometry(), inner = parts.sparkPlugCoreGeometry(), section = new Section( root ), centre = new Vector3( 0, 30, 0 );
 			const shell = part( g.shell, P.c2 ), insulator = part( g.insulator, P.c0 ), electrode = part( g.electrode, P.c5 ), core = part( inner.core, P.c5 ), resistor = part( inner.resistor, DARK );
 			root.add( shell, insulator, electrode, core, resistor );
 			// the later a part is added, the more of the cut it claims where two overlap
@@ -201,7 +107,7 @@ export const figures = [
 		build( container ) {
 
 			const P = palette(), { scene, root, camera, control, frame } = stage( { euler: [ 0.1, - 0.42, 0 ] } );
-			const g = injectorPartsGeometry(), injector = new Group(), section = new Section( injector ), centre = new Vector3( - 9, 11, 0 ), LIFT = g.needle.userData.lift;
+			const g = parts.injectorPartsGeometry(), injector = new Group(), section = new Section( injector ), centre = new Vector3( - 9, 11, 0 ), LIFT = g.needle.userData.lift;
 			const resting = new Color( P.c2 ).lerp( new Color( '#8C8C8C' ), 0.7 ), live = new Color( P.c2 );
 			const body = part( g.body, STEEL ), housing = part( g.housing, PLASTIC ), coil = part( g.coil, resting ), needle = part( g.needle, P.c0 );
 			const spring = part( g.spring, P.c3, { threshold: 80 } ), stop = part( g.stop, DARK ), seals = part( g.seals, RUBBER ), spray = new Spray( { reach: 36, spread: 9 } );

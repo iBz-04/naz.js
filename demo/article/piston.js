@@ -8,28 +8,6 @@ const TAU = Math.PI * 2;
 // --- parts built here ----------------------------------------------------------
 
 /**
- * A piston ring as a closed hoop turned from its cross-section, for views that cut through it.
- * The section is given about the ring's own mid-height, with the cylinder wall at `bore / 2`.
- *
- * @param {'top'|'second'|'oil'} kind - A barrel-faced top ring, a taper-faced second ring that
- *     scrapes on its lower edge, or an oil control ring with two narrow rails and a channel between them.
- * @param {Object} [o]
- * @param {number} [o.bore=86]
- * @param {number} [o.height=1.1]
- * @param {number} [o.radial=3.1] - Wall thickness of the ring.
- * @return {BufferGeometry}
- */
-export function ringSectionGeometry( kind, { bore = 86, height = 1.1, radial = 3.1 } = {} ) {
-
-	const R = bore / 2, r = R - radial, h = height / 2;
-	const profile = kind === 'top' ? [[ r, - h ], [ R - 0.25, - h ], [ R, - h * 0.5 ], [ R, h * 0.5 ], [ R - 0.25, h ], [ r + 0.3, h ], [ r, h - 0.3 ], [ r, - h ]] :
-		kind === 'second' ? [[ r, - h ], [ R, - h ], [ R - 0.3, h ], [ r, h ], [ r, - h ]] :
-			[[ r, - h ], [ R - 0.2, - h ], [ R, - h + 0.15 ], [ R, - h + 0.5 ], [ R - 1.1, - h + 0.95 ], [ R - 1.1, h - 0.95 ], [ R, h - 0.5 ], [ R, h - 0.15 ], [ R - 0.2, h ], [ r, h ], [ r, - h ]];
-	return parts.revolve( profile, 96 );
-
-}
-
-/**
  * A split ring that can be sprung open: the ring is modelled closed to its working gap in the bore,
  * and `open` bends it about its back to any wider gap while keeping its length, the way a real ring
  * relaxes when it is taken out of the cylinder.
@@ -277,7 +255,7 @@ export const figures = [
 			// oil ring, second ring, top ring: the order of the piston's grooves, from the lowest up
 			const rings = [[ 'oil', P.c3, 'oil control ring' ], [ 'second', P.c1, 'second compression ring' ], [ 'top', P.c5, 'top compression ring' ]].map( ( [ kind, color, text ], i ) => {
 
-				const groove = pistonG.userData.rings[ i ], mesh = part( ringSectionGeometry( kind, { height: groove.height - PLAY } ), color );
+				const groove = pistonG.userData.rings[ i ], mesh = part( parts.ringSectionGeometry( kind, { height: groove.height - PLAY } ), color );
 				section.add( mesh, { angle: - 45, spacing: 0.45, contrast: 0.22 } );
 				s.root.add( mesh );
 				return { mesh, seat: groove.y, color, text, row: groove.y + ( i - 1 ) * 1.3 };

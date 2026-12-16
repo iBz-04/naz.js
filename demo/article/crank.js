@@ -1,203 +1,11 @@
 // The crankshaft and what carries it: journals, bearings, the block, the stroke and the flywheel.
-import { CylinderGeometry, ExtrudeGeometry, Group, Mesh, Shape, Vector3 } from 'naz.js';
+import { Group, Mesh, Vector3 } from 'naz.js';
 import {
 	ENGINE, Figure, HeadlightMaterial, inkEdges, tint, palette, parts, withAlpha, shade, label, labelSize, line, arrow, circle, smoothstep
 } from 'naz.js/explain';
 import { stage, engineStage, part, turn, STEEL, DARK, IRON } from './common.js';
 
 const TAU = Math.PI * 2, DEG = Math.PI / 180;
-
-// --- parts built here ----------------------------------------------------------
-
-/**
- * A flanged hexagon bolt along Y: the underside of its flange sits on the origin and the shank
- * runs down -Y, with a thread drawn on its lower part.
- *
- * @param {Object} [o]
- * @param {number} [o.radius=4] - Shank radius.
- * @param {number} [o.length=30] - Length under the head.
- * @param {number} [o.thread=0.6] - Fraction of the shank that carries the thread.
- * @return {BufferGeometry}
- */
-export function boltGeometry( { radius = 4, length = 30, thread = 0.6 } = {} ) {
-
-	const r = radius, c = r * 0.18, flange = r * 2.1, lip = r * 0.35, across = r * 1.75, head = r * 1.35, n = 24;
-	const shank = parts.revolve( [[ 0, - length ], [ r - c, - length ], [ r, - length + c ], [ r, 0 ], [ 0, 0 ]], n );
-	const washer = parts.revolve( [[ 0, 0 ], [ flange, 0 ], [ flange, lip * 0.5 ], [ across * 0.95, lip ], [ 0, lip ]], 32 );
-	const hex = parts.finish( new CylinderGeometry( across, across, head, 6 ).translate( 0, lip + head / 2, 0 ) );
-	// the thread is one helix inked on the shank, stepping round the same facets as the shank itself
-	const ink = [], pitch = r * 0.42, turns = Math.floor( length * thread / pitch );
-	for ( let i = 0; i < turns * n; i ++ ) {
-
-		const a0 = i / n * TAU, a1 = ( i + 1 ) / n * TAU, y0 = - length + c + i / n * pitch, y1 = y0 + pitch / n;
-		ink.push( r * Math.sin( a0 ), y0, r * Math.cos( a0 ), r * Math.sin( a1 ), y1, r * Math.cos( a1 ) );
-
-	}
-
-	return parts.assemble( [ shank, washer, hex ], ink );
-
-}
-
-/**
- * One half of a plain bearing, as an arc from 0 to 180 degrees about Z with its crown up: a steel
- * back with a locating tab at one parting face, lined with bearing metal. A grooved shell has an
- * oil groove round the middle of its lining and a hole through the back at the crown to feed it.
- *
- * @param {Object} [o]
- * @param {number} [o.radius=27] - Radius of the journal it runs on.
- * @param {number} [o.thickness=2.6] - Back and lining together.
- * @param {number} [o.lining=1]
- * @param {number} [o.width=24]
- * @param {boolean} [o.grooved=true]
- * @param {number} [o.groove=5] - Width of the oil groove.
- * @param {number} [o.hole=1.8] - Radius of the oil hole.
- * @return {{back: BufferGeometry, lining: BufferGeometry}}
- */
-export function bearingShellGeometry( { radius = 27, thickness = 2.6, lining = 1, width = 24, grooved = true, groove = 5, hole = 1.8 } = {} ) {
-
-	const r0 = radius, r1 = radius + lining, r2 = radius + thickness, steel = r2 - r1, back = [], lined = [];
-	if ( grooved ) {
-
-		// the back around the oil hole is a small flat plate with the hole through it, bent to the shell's curve
-		const half = ( hole + 0.8 ) / r1, R = r1 + steel / 2, L = 2 * half * R;
-		const plate = parts.polygon( [[ - L / 2, - width / 2 ], [ L / 2, - width / 2 ], [ L / 2, width / 2 ], [ - L / 2, width / 2 ]] );
-		plate.holes.push( parts.circlePath( 0, 0, hole ) );
-		const patch = new ExtrudeGeometry( plate, { depth: steel, bevelEnabled: false, curveSegments: 20 } ), p = patch.attributes.position;
-		for ( let i = 0; i < p.count; i ++ ) {
-
-			const a = Math.PI / 2 + p.getX( i ) / R, r = r1 + p.getZ( i );
-			p.setXYZ( i, r * Math.cos( a ), r * Math.sin( a ), p.getY( i ) );
-
-		}
-
-		back.push( parts.extrude( parts.sector( r1, r2, 0, Math.PI / 2 - half ), width ), parts.finish( patch ), parts.extrude( parts.sector( r1, r2, Math.PI / 2 + half, Math.PI ), width ) );
-		for ( const side of [ 1, - 1 ] ) lined.push( parts.extrude( parts.sector( r0, r1, 0, Math.PI ), ( width - groove ) / 2, { curveSegments: 64 } ).translate( 0, 0, side * ( width + groove ) / 4 ) );
-
-	} else {
-
-		back.push( parts.extrude( parts.sector( r1, r2, 0, Math.PI ), width, { curveSegments: 64 } ) );
-		lined.push( parts.extrude( parts.sector( r0, r1, 0, Math.PI ), width, { curveSegments: 64 } ) );
-
-	}
-
-	// the tab is pressed out of the back beside one parting face, and keeps the shell from turning or sliding
-	back.push( parts.extrude( parts.sector( r2 - 0.3, r2 + 1.3, 0, 0.16 ), 5, { curveSegments: 6 } ).translate( 0, 0, width / 2 - 2.5 ) );
-	return { back: parts.assemble( back, [], true ), lining: parts.assemble( lined ) };
-
-}
-
-// Slices that touch must share every corner for their joint to vanish, but a corner lying on a straight edge is dropped
-// when the face is triangulated: set a hair off the line, it survives and still counts as the same corner.
-const HAIR = 4e-4;
-
-/**
- * One half of a main bearing housing in the XY plane, split along y = 0. It is laid up from slices
- * along Z, so that one of them can carry the pocket for a shell's tab, and each slice has a middle
- * drawn from the front and a lug on either side drawn from above, one of them with the bolt hole.
- *
- * @param {function(boolean): Shape} outline - The middle's outline between x = -42 and 42, with the tab pocket when asked.
- * @param {Array<number>} slot - Z range of the slice that has the pocket.
- * @param {number} y0 - The lugs reach from this height...
- * @param {number} y1 - ...to this one.
- * @param {number} [width=30]
- * @return {BufferGeometry}
- */
-function housingHalf( outline, slot, y0, y1, width = 30 ) {
-
-	const pieces = [], cuts = [ - width / 2, slot[ 0 ], slot[ 1 ], width / 2 ];
-	for ( let i = 0; i < 3; i ++ ) {
-
-		const z0 = cuts[ i ], z1 = cuts[ i + 1 ];
-		pieces.push( parts.extrude( outline( i === 1 ), z1 - z0, { curveSegments: 48 } ).translate( 0, 0, ( z0 + z1 ) / 2 ) );
-		for ( const side of [ 1, - 1 ] ) {
-
-			// seen from above, where the shape's y runs along -Z
-			const lug = parts.polygon( [[ side * 42, - z1 ], [ side * 75, - z1 ], [ side * 75, - z0 ], [ side * 42, - z0 ]] );
-			if ( z0 < - 6 && z1 > 6 ) lug.holes.push( parts.circlePath( side * 58.5, 0, 5.4 ) );
-			pieces.push( parts.extrude( lug, y1 - y0 ).rotateX( - Math.PI / 2 ).translate( 0, ( y0 + y1 ) / 2, 0 ) );
-
-		}
-
-	}
-
-	return parts.assemble( pieces, [], true );
-
-}
-
-/**
- * The saddle of a main bearing: the slice of the block's bulkhead that holds the grooved shell,
- * drawn the way the block lies on the bench, with the bearing opening upwards.
- *
- * @param {number} [bore=29.65] - Radius of the housing the shells are pressed into.
- * @return {BufferGeometry}
- */
-export function mainSaddleGeometry( bore = 29.65 ) {
-
-	return housingHalf( ( pocket ) => {
-
-		const s = new Shape();
-		s.moveTo( 42, 0 );
-		s.lineTo( bore + 1.6, pocket ? 0 : - HAIR );
-		s.absarc( 0, 0, pocket ? bore + 1.6 : bore, 0, - 0.19, true );
-		s.absarc( 0, 0, bore, - 0.19, - Math.PI, true );
-		s.lineTo( - 42, 0 );
-		s.lineTo( - 42, - 40 );
-		s.lineTo( - 30, - 70 );
-		s.lineTo( 30, - 70 );
-		s.lineTo( 42, - 40 );
-		s.closePath();
-		return s;
-
-	}, [ - 12, - 7 ], - 40, 0 );
-
-}
-
-/**
- * The cap of a main bearing, which holds the plain shell and is bolted down onto the saddle.
- *
- * @param {number} [bore=29.65]
- * @return {BufferGeometry}
- */
-export function mainCapGeometry( bore = 29.65 ) {
-
-	return housingHalf( ( pocket ) => {
-
-		const s = new Shape();
-		s.moveTo( 42, 0 );
-		s.lineTo( 42, 18 );
-		s.bezierCurveTo( 40, 36, 24, 50, 0, 50 );
-		s.bezierCurveTo( - 24, 50, - 40, 36, - 42, 18 );
-		s.lineTo( - 42, 0 );
-		s.lineTo( - bore, 0 );
-		s.absarc( 0, 0, bore, Math.PI, 0.19, true );
-		s.absarc( 0, 0, pocket ? bore + 1.6 : bore, 0.19, 0, true );
-		s.lineTo( bore + 1.6, pocket ? 0 : HAIR );
-		s.closePath();
-		return s;
-
-	}, [ 7, 12 ], 0, 18 );
-
-}
-
-/**
- * A starter motor along Z, its drive end at the origin and the motor reaching towards +Z, with the
- * solenoid that throws the pinion riding on top.
- *
- * @return {{body: BufferGeometry, solenoid: BufferGeometry}}
- */
-export function starterMotorGeometry() {
-
-	const along = ( g ) => g.rotateX( Math.PI / 2 );
-	const body = along( parts.revolve( [
-		[ 0, 0 ], [ 13, 0 ], [ 15, 2 ], [ 15, 12 ], [ 30, 16 ], [ 33, 19 ], [ 33, 30 ], [ 36, 30 ], [ 36, 36 ], [ 33, 36 ], [ 33, 118 ], [ 36, 118 ], [ 36, 124 ], [ 33, 124 ],
-		[ 33, 132 ], [ 29, 138 ], [ 12, 138 ], [ 12, 143 ], [ 0, 143 ]
-	], 56 ) );
-	const solenoid = along( parts.revolve( [[ 0, 22 ], [ 15, 22 ], [ 17, 24 ], [ 17, 96 ], [ 15, 98 ], [ 7, 98 ], [ 7, 104 ], [ 4, 104 ], [ 4, 110 ], [ 0, 110 ]], 40 ) ).translate( 0, 52, 0 );
-	// the saddle that joins the solenoid to the motor
-	const saddle = parts.extrude( parts.polygon( [[ - 12, 28 ], [ 12, 28 ], [ 12, 40 ], [ - 12, 40 ]] ), 60 ).translate( 0, 0, 60 );
-	return { body, solenoid: parts.assemble( [ solenoid, saddle ] ) };
-
-}
 
 // --- helpers -------------------------------------------------------------------
 
@@ -325,13 +133,13 @@ export const figures = [
 			const P = palette(), s = stage( { euler: [ 0.5, - 0.6, 0 ] } ), centre = new Vector3( 0, 55, 0 );
 			const shell = ( grooved ) => {
 
-				const g = bearingShellGeometry( { grooved } ), group = new Group();
+				const g = parts.bearingShellGeometry( { grooved } ), group = new Group();
 				group.add( part( g.back, STEEL ), part( g.lining, P.c1 ) );
 				return group;
 
 			};
 
-			const lower = shell( true ), upper = shell( false ), cap = part( mainCapGeometry(), STEEL ), boltG = boltGeometry( { radius: 5, length: 58 } );
+			const lower = shell( true ), upper = shell( false ), cap = part( parts.mainCapGeometry(), STEEL ), boltG = parts.boltGeometry( { radius: 5, length: 58 } );
 			const bolts = [ 1, - 1 ].map( ( side ) => {
 
 				const bolt = part( boltG, DARK );
@@ -340,7 +148,7 @@ export const figures = [
 
 			} );
 			lower.rotation.x = Math.PI; // crown down, to lie in the saddle
-			s.root.add( part( mainSaddleGeometry(), IRON ), lower, upper, cap, ...bolts );
+			s.root.add( part( parts.mainSaddleGeometry(), IRON ), lower, upper, cap, ...bolts );
 
 			const fig = new Figure( container, {
 				aspect: 1,
@@ -688,7 +496,7 @@ export const figures = [
 			const seat = engine.flywheel.position.z, rear = seat - 11; // where the flywheel sits, and its rear face
 
 			// six bolts through the flywheel into the flange, heads to the rear
-			const boltG = boltGeometry( { radius: 4, length: 31 } );
+			const boltG = parts.boltGeometry( { radius: 4, length: 31 } );
 			const bolts = [ 0, 1, 2, 3, 4, 5 ].map( ( i ) => {
 
 				const bolt = new Group(), body = part( boltG, DARK );
@@ -702,7 +510,7 @@ export const figures = [
 
 			// the starter lies beside the crank, low on the side that faces us, and its pinion slides along a keyed shaft
 			const module = 2 * PITCH / TEETH, pinionG = parts.spurGearGeometry( { teeth: PINION, module, thickness: 13, bore: 5 } ), reach = PITCH + pinionG.userData.gear.rp, bearing = 205 * DEG;
-			const motorG = starterMotorGeometry(), starter = new Group(), motor = new Group(), drive = new Group(), pinion = part( pinionG, P.c2 );
+			const motorG = parts.starterMotorGeometry(), starter = new Group(), motor = new Group(), drive = new Group(), pinion = part( pinionG, P.c2 );
 			motor.add( part( motorG.body, DARK ), part( motorG.solenoid, STEEL ) );
 			motor.position.z = 36;
 			motor.rotation.z = bearing - Math.PI / 2; // the solenoid rides on the side away from the crank
