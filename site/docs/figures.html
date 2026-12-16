@@ -98,7 +98,32 @@ fig.addHandle( tip );</code></pre>
       <h2>Cameras</h2>
       <p><code>ArcBall</code> turns an object freely in any direction, <code>Orbit</code> turns it like a turntable with limits on how far it tilts, and both carry on spinning briefly after a drag in a way that feels the same at every frame rate.</p>
       <h2>Labels and overlays</h2>
-      <p>The overlay functions draw on the 2D context above the 3D image, so <code>label</code> writes text with a halo that keeps it readable over lines, <code>arrow</code> and <code>line</code> draw annotations, and <code>project( point, camera, width, height )</code> tells you where a 3D point lands on screen so that a label can follow a moving part.</p>
+      <p>The overlay functions draw on the 2D context above the 3D image, so <code>label</code> writes text with a halo that keeps it readable over lines, <code>arrow</code> and <code>line</code> draw annotations, and <code>project( point, camera, width, height )</code> tells you where a 3D point lands on screen so that a label can follow a moving part, with <code>place</code> doing the same for a point given in the coordinates of any object.</p>
+      <h2>Forces, moments and readings</h2>
+      <p>A figure that shows forces at work draws the same few things in every frame, so these helpers give them one look across an article and create no objects while the figure plays, which keeps an animation free of pauses for garbage collection.</p>
+      <pre><code>import { tone, forceArrow, turnArrow, massMark, reading, write } from 'naz.js/explain';
+
+const red = tone( '#CC3F55' ), newtons = reading( '{0} N' ), moment = reading( '{0} N × {1} m', 0, 2 );
+
+// in draw
+forceArrow( ctx, x, y, x, y + force * scale, red );
+write( ctx, newtons( force ), x + 14, y + 20, red.ink );
+write( ctx, moment( force, arm ), fig.width / 2, 20, red.ink );
+massMark( ctx, x, y, 8 );</code></pre>
+      <dl>
+        <dt>forceArrow, vectorArrow, turnArrow, turnArrow3</dt>
+        <dd>These draw a force with an inked outline, a plain velocity or direction, a moment bent round a point of the figure and a moment round an axis in space, and each of them shrinks smoothly as its value fades to nothing.</dd>
+        <dt>tone, faded</dt>
+        <dd>These turn one colour into the fill, outline and wash that the arrows expect, or into a translucent version of itself, and remember the result so that it can be asked for in every frame.</dd>
+        <dt>write, reading, numeral, tablet</dt>
+        <dd>These write text with a halo, build a sentence around numbers only when a rounded number changes, format a number with a true minus sign and set a caption on a rounded tablet.</dd>
+        <dt>massMark, dimension</dt>
+        <dd>These draw the quartered disc that marks a centre of mass and a dimension line with a tick across each end.</dd>
+        <dt>Projection</dt>
+        <dd>This works out the mapping from an object's coordinates to the figure once a frame, after which hundreds of points can be placed with a few multiplications each, under an orthographic camera.</dd>
+        <dt>sprite, feather</dt>
+        <dd>The first paints an expensive picture once and copies it afterwards, and the second dissolves the edges of the figure, or of a rectangle of it, into the page.</dd>
+      </dl>
       <h2>Materials</h2>
       <dl>
         <dt>engraved( geometry, options )</dt>
