@@ -143,17 +143,17 @@ body {
 
 .docs article code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.86em;
+  font-size: 0.8em;
 }
 
 .docs article pre {
   box-sizing: border-box;
   margin: 1.2em 0 1.4em;
-  padding: 0.8em 1em;
+  padding: 0.9em 1.1em;
   border-left: 2px solid currentColor;
   background: rgba(17, 17, 17, 0.035);
-  font-size: 0.86em;
-  line-height: 1.6;
+  font-size: 0.7em;
+  line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
