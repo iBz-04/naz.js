@@ -1,13 +1,10 @@
 // The frame: why bars joined into triangles are stiff, why a tube resists bending far better than
 // a rod of the same weight, and what stresses the tubes of a bicycle frame carry under a rider.
-import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, Matrix4, Mesh, Quaternion, ShaderMaterial, Shape, Vector3 } from 'naz.js';
-import { LineSegments2 } from 'naz.js/addons/lines/LineSegments2.js';
-import { LineSegmentsGeometry } from 'naz.js/addons/lines/LineSegmentsGeometry.js';
-import { LineMaterial } from 'naz.js/addons/lines/LineMaterial.js';
+import { CylinderGeometry, Group, Matrix4, Mesh, Quaternion, Shape, Vector3 } from 'naz.js';
 import { mergeGeometries } from 'naz.js/addons/utils/BufferGeometryUtils.js';
 import {
-	Figure, Handle, HeadlightMaterial, place, tone, forceArrow, turnArrow, numeral, getStage, parts, palette, withAlpha, shade, label, labelSize, font, line, circle, drawHandle,
-	silhouette, tint, smoothstep, clamp, lerp
+	Figure, Handle, HeadlightMaterial, place, tone, forceArrow, turnArrow, numeral, parts, palette, withAlpha, shade, label, labelSize, font, line, circle, drawHandle,
+	smoothstep, clamp, lerp, mix, recolor, sculpt, SweptMember, roundSection, boxSection, divergingScale, linearColor
 } from 'naz.js/explain';
 import { FrameSolver } from 'naz.js/explain/sim';
 import { stage, part } from '../../common.js';
@@ -15,496 +12,16 @@ import { stage, part } from '../../common.js';
 const DEG = Math.PI / 180, TAU = Math.PI * 2;
 const STEEL_E = 200e9, STEEL_G = 80e9, STEEL_DENSITY = 7850; // Pa, Pa, kg/m³
 const GRAVITY = 9.81;
-const GHOST = '#D4D4D4', GHOST_DARK = '#B4B4B4', INK = '#5A5A5A', NEUTRAL = '#D8D8D8';
+const GHOST = '#D4D4D4', GHOST_DARK = '#B4B4B4', NEUTRAL = '#D8D8D8';
 
-// --- colour for stress ----------------------------------------------------------------------
-
-const LUT_SIZE = 255; // odd, so that zero stress has an entry of its own
-
-/** One channel of a display colour as the linear value a shader works in. */
-const toLinear = ( v ) => v <= 0.04045 ? v / 12.92 : Math.pow( ( v + 0.055 ) / 1.055, 2.4 );
-
-/**
- * A display colour as linear red, green and blue.
- *
- * @param {string} hex - '#RRGGBB'.
- * @param {Array<number>|Float32Array} [out]
- * @param {number} [offset=0]
- * @return {Array<number>|Float32Array} `out`.
- */
-function linear( hex, out = [ 0, 0, 0 ], offset = 0 ) {
-
-	const n = parseInt( hex.slice( 1 ), 16 );
-	out[ offset ] = toLinear( ( ( n >> 16 ) & 255 ) / 255 );
-	out[ offset + 1 ] = toLinear( ( ( n >> 8 ) & 255 ) / 255 );
-	out[ offset + 2 ] = toLinear( ( n & 255 ) / 255 );
-	return out;
-
-}
-
-/** Mixes two '#RRGGBB' colours in display space. */
-function mix( a, b, t ) {
-
-	const p = parseInt( a.slice( 1 ), 16 ), q = parseInt( b.slice( 1 ), 16 );
-	const c = ( s ) => Math.round( lerp( ( p >> s ) & 255, ( q >> s ) & 255, t ) ).toString( 16 ).padStart( 2, '0' );
-	return '#' + c( 16 ) + c( 8 ) + c( 0 );
-
-}
-
-/**
- * The colour that stands for a stress: grey where there is none, towards one colour as the
- * metal is squeezed and towards another as it is stretched.
- *
- * @param {number} v - Stress as a fraction of the scale, - 1 (compression) to 1 (tension).
- * @return {string} '#RRGGBB'.
- */
-function stressColor( v ) {
-
-	const P = palette(), t = Math.pow( Math.min( 1, Math.abs( v ) ), 0.75 );
-	return mix( NEUTRAL, v < 0 ? P.c3 : P.c1, t );
-
-}
-
-let _lut = null;
-
-/** The stress colours as a table of linear values for the tubes' vertex colours. */
-function stressLut() {
-
-	if ( _lut ) return _lut;
-	_lut = new Float32Array( LUT_SIZE * 3 );
-	for ( let i = 0; i < LUT_SIZE; i ++ ) linear( stressColor( i / ( LUT_SIZE - 1 ) * 2 - 1 ), _lut, i * 3 );
-	return _lut;
-
-}
-
-// --- members drawn as solids that can bend ------------------------------------------------------
-
-let _tubeMaterial = null;
-
-/** Flat shading lit from the viewer, like the rest of the parts, with a colour of its own at every vertex. */
-function tubeMaterial() {
-
-	if ( _tubeMaterial ) return _tubeMaterial;
-	_tubeMaterial = new ShaderMaterial( {
-		uniforms: { strength: { value: 0.3 } },
-		vertexShader: /* glsl */`
-			attribute vec3 tint;
-			varying vec3 vTint;
-			varying vec3 vNormalV;
-			void main() {
-				vTint = tint;
-				vNormalV = normalize( normalMatrix * normal );
-				gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
-			}`,
-		fragmentShader: /* glsl */`
-			uniform float strength;
-			varying vec3 vTint;
-			varying vec3 vNormalV;
-			void main() {
-				float nz = abs( normalize( vNormalV ).z );
-				float shade = 1.0 - strength * ( 1.0 - nz );
-				gl_FragColor = vec4( vTint * pow( shade, 2.2 ), 1.0 );
-				#include <colorspace_fragment>
-			}`
-	} );
-	return _tubeMaterial;
-
-}
-
-/**
- * The outline of a cross-section as points on a closed loop, with the direction the wall faces at each.
- *
- * @typedef {Object} Section
- * @property {number} count
- * @property {Float32Array} u - Across the bending axis, - 1 to 1.
- * @property {Float32Array} v - Along the bending axis, - 1 to 1.
- * @property {Float32Array} nu - Normal.
- * @property {Float32Array} nv
- * @property {Array<number>} corners - Points where the wall turns a hard corner.
- */
-
-/**
- * @param {number} [count=24]
- * @return {Section} A circle.
- */
-function roundSection( count = 24 ) {
-
-	const u = new Float32Array( count ), v = new Float32Array( count );
-	for ( let k = 0; k < count; k ++ ) {
-
-		u[ k ] = Math.cos( k / count * TAU );
-		v[ k ] = Math.sin( k / count * TAU );
-
-	}
-
-	return { count, u, v, nu: u, nv: v, corners: [] };
-
-}
-
-/** @return {Section} A rectangle, with two points at each corner so that its faces shade flat. */
-function boxSection() {
-
-	return {
-		count: 8,
-		u: new Float32Array( [ 1, 1, 1, - 1, - 1, - 1, - 1, 1 ] ),
-		v: new Float32Array( [ - 1, 1, 1, 1, 1, - 1, - 1, - 1 ] ),
-		nu: new Float32Array( [ 1, 1, 0, 0, - 1, - 1, 0, 0 ] ),
-		nv: new Float32Array( [ 0, 0, 1, 1, 0, 0, - 1, - 1 ] ),
-		corners: [ 0, 2, 4, 6 ]
-	};
-
-}
+const _v = /*@__PURE__*/ new Vector3();
 
 const ROUND = /*@__PURE__*/ roundSection( 24 ), ROUND_FINE = /*@__PURE__*/ roundSection( 40 ), BOX = /*@__PURE__*/ boxSection();
 
-/**
- * A solid or hollow member swept along a line of rings, rebuilt in place whenever the line
- * bends: a tube of a frame, a rod, a slab. Fill the per-ring arrays (centre `px py pz`, the two
- * axes of the section `nx ny nz` and `bx by bz`, its half sizes `a` and `b` along them, and the
- * stress `s0 + s1 u` across it as a fraction of the colour scale), then call `update`.
- */
-class Sweep {
+let _scale = null;
 
-	/**
-	 * @param {number} rings
-	 * @param {Section} section
-	 * @param {Object} [o]
-	 * @param {boolean} [o.hollow=false] - Give it a bore, sized by `bore` as a fraction of the outside.
-	 * @param {boolean} [o.ink=true] - Draw the rims of its ends and its hard corners.
-	 * @param {string} [o.line] - Outline colour.
-	 */
-	constructor( rings, section, { hollow = false, ink = true, line: lineColor = INK } = {} ) {
-
-		const K = section.count, wall = rings * K, cap = hollow ? 2 * K : K + 1, count = wall * ( hollow ? 2 : 1 ) + 2 * cap;
-		this.rings = rings;
-		this.section = section;
-		this.hollow = hollow;
-		this.bore = 0.8;
-		this.stripe = 0; // paint a line along the member every so many points round its section, to show twist
-		this.stripeColor = [ 0, 0, 0 ];
-		for ( const key of [ 'px', 'py', 'pz', 'nx', 'ny', 'nz', 'bx', 'by', 'bz', 'a', 'b', 's0', 's1' ] ) this[ key ] = new Float32Array( rings );
-		this.nx.fill( 1 );
-		this.bz.fill( 1 );
-
-		const index = [];
-		for ( let i = 0; i < rings - 1; i ++ ) for ( let k = 0; k < K; k ++ ) {
-
-			const k1 = ( k + 1 ) % K, p = i * K + k, q = i * K + k1, r = p + K, s = q + K;
-			index.push( p, q, r, q, s, r );
-			if ( hollow ) index.push( wall + p, wall + r, wall + q, wall + q, wall + r, wall + s );
-
-		}
-
-		this._cap0 = wall * ( hollow ? 2 : 1 );
-		this._cap1 = this._cap0 + cap;
-		for ( let k = 0; k < K; k ++ ) {
-
-			const k1 = ( k + 1 ) % K, c0 = this._cap0, c1 = this._cap1;
-			if ( hollow ) index.push( c0 + k, c0 + K + k, c0 + k1, c0 + k1, c0 + K + k, c0 + K + k1, c1 + k, c1 + k1, c1 + K + k, c1 + k1, c1 + K + k1, c1 + K + k );
-			else index.push( c0 + K, c0 + k1, c0 + k, c1 + K, c1 + k, c1 + k1 );
-
-		}
-
-		const g = this.geometry = new BufferGeometry();
-		this.position = new Float32Array( count * 3 );
-		this.normal = new Float32Array( count * 3 );
-		this.tint = new Float32Array( count * 3 );
-		g.setAttribute( 'position', new BufferAttribute( this.position, 3 ) );
-		g.setAttribute( 'normal', new BufferAttribute( this.normal, 3 ) );
-		g.setAttribute( 'tint', new BufferAttribute( this.tint, 3 ) );
-		g.setIndex( index );
-		g.userData.creased = true; // the outline is pushed out along these normals as they are
-
-		this.mesh = new Mesh( g, tubeMaterial() );
-		this.mesh.frustumCulled = false;
-		const hull = silhouette( g, { color: tint( lineColor, 1 ) } );
-		hull.frustumCulled = false;
-		this.mesh.add( hull );
-
-		this._ink = null;
-		if ( ink ) {
-
-			const segments = 2 * K * ( hollow ? 2 : 1 ) + section.corners.length * ( rings - 1 );
-			this._ink = new Float32Array( segments * 6 );
-			const lg = new LineSegmentsGeometry();
-			lg.setPositions( this._ink );
-			const lines = new LineSegments2( lg, new LineMaterial( {
-				color: tint( lineColor, 1 ), linewidth: 1.2 * getStage().pixelRatio, worldUnits: false, polygonOffset: true, polygonOffsetFactor: - 1, polygonOffsetUnits: - 2
-			} ) );
-			lines.frustumCulled = false;
-			lines.renderOrder = 1;
-			this._inkBuffer = lg.attributes.instanceStart.data;
-			this.mesh.add( lines );
-
-		}
-
-	}
-
-	/**
-	 * Rebuilds the solid from the per-ring arrays.
-	 *
-	 * @param {Float32Array|Array<number>} color - A stress table from `stressLut`, or one linear colour for the whole member.
-	 */
-	update( color ) {
-
-		const { rings, section, hollow, position: P, normal: N, tint: C, bore } = this, K = section.count, plain = color.length === 3;
-		const wall = rings * K;
-		for ( let i = 0; i < rings; i ++ ) {
-
-			const px = this.px[ i ], py = this.py[ i ], pz = this.pz[ i ], nx = this.nx[ i ], ny = this.ny[ i ], nz = this.nz[ i ];
-			const bx = this.bx[ i ], by = this.by[ i ], bz = this.bz[ i ], a = this.a[ i ], b = this.b[ i ], s0 = this.s0[ i ], s1 = this.s1[ i ];
-			const end = i === 0 ? this._cap0 : i === rings - 1 ? this._cap1 : - 1, sign = i === 0 ? - 1 : 1;
-			const tx = ( ny * bz - nz * by ) * sign, ty = ( nz * bx - nx * bz ) * sign, tz = ( nx * by - ny * bx ) * sign; // out of the end
-			for ( let k = 0; k < K; k ++ ) {
-
-				const u = section.u[ k ], v = section.v[ k ], nu = section.nu[ k ], nv = section.nv[ k ];
-				const ox = a * u * nx + b * v * bx, oy = a * u * ny + b * v * by, oz = a * u * nz + b * v * bz;
-				const mx = nu * nx + nv * bx, my = nu * ny + nv * by, mz = nu * nz + nv * bz;
-				const striped = this.stripe > 0 && k % this.stripe < this.stripe * 0.3, dark = 1;
-				let o = ( i * K + k ) * 3;
-				P[ o ] = px + ox;
-				P[ o + 1 ] = py + oy;
-				P[ o + 2 ] = pz + oz;
-				N[ o ] = mx;
-				N[ o + 1 ] = my;
-				N[ o + 2 ] = mz;
-				paint( C, o, striped ? this.stripeColor : color, plain, s0 + s1 * u, dark );
-				if ( hollow ) {
-
-					o += wall * 3;
-					P[ o ] = px + ox * bore;
-					P[ o + 1 ] = py + oy * bore;
-					P[ o + 2 ] = pz + oz * bore;
-					N[ o ] = - mx;
-					N[ o + 1 ] = - my;
-					N[ o + 2 ] = - mz;
-					paint( C, o, color, plain, s0 + s1 * u * bore, 0.8 );
-
-				}
-
-				if ( end < 0 ) continue;
-				o = ( end + k ) * 3;
-				P[ o ] = px + ox;
-				P[ o + 1 ] = py + oy;
-				P[ o + 2 ] = pz + oz;
-				N[ o ] = tx;
-				N[ o + 1 ] = ty;
-				N[ o + 2 ] = tz;
-				paint( C, o, color, plain, s0 + s1 * u, 1 );
-				if ( hollow ) {
-
-					o += K * 3;
-					P[ o ] = px + ox * bore;
-					P[ o + 1 ] = py + oy * bore;
-					P[ o + 2 ] = pz + oz * bore;
-					N[ o ] = tx;
-					N[ o + 1 ] = ty;
-					N[ o + 2 ] = tz;
-					paint( C, o, color, plain, s0 + s1 * u * bore, 1 );
-
-				}
-
-			}
-
-			if ( end >= 0 && ! hollow ) {
-
-				const o = ( end + K ) * 3;
-				P[ o ] = px;
-				P[ o + 1 ] = py;
-				P[ o + 2 ] = pz;
-				N[ o ] = tx;
-				N[ o + 1 ] = ty;
-				N[ o + 2 ] = tz;
-				paint( C, o, color, plain, s0, 1 );
-
-			}
-
-		}
-
-		const g = this.geometry;
-		g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = g.attributes.tint.needsUpdate = true;
-		if ( this._ink ) this._drawInk();
-
-	}
-
-	/** Lines round the rims of both ends and along the hard corners, taken from the wall just built. */
-	_drawInk() {
-
-		const { rings, section, hollow, position: P, _ink: L } = this, K = section.count, wall = rings * K;
-		let n = 0;
-		const segment = ( p, q ) => {
-
-			L[ n ++ ] = P[ p * 3 ];
-			L[ n ++ ] = P[ p * 3 + 1 ];
-			L[ n ++ ] = P[ p * 3 + 2 ];
-			L[ n ++ ] = P[ q * 3 ];
-			L[ n ++ ] = P[ q * 3 + 1 ];
-			L[ n ++ ] = P[ q * 3 + 2 ];
-
-		};
-
-		for ( let side = 0; side < ( hollow ? 2 : 1 ); side ++ ) for ( let k = 0; k < K; k ++ ) {
-
-			const k1 = ( k + 1 ) % K, base = side * wall;
-			segment( base + k, base + k1 );
-			segment( base + ( rings - 1 ) * K + k, base + ( rings - 1 ) * K + k1 );
-
-		}
-
-		for ( const c of section.corners ) for ( let i = 0; i < rings - 1; i ++ ) segment( i * K + c, ( i + 1 ) * K + c );
-		this._inkBuffer.needsUpdate = true;
-
-	}
-
-}
-
-/** Writes the colour of one vertex: the member's own, or the one its stress looks up. */
-function paint( C, o, color, plain, stress, dark ) {
-
-	const i = plain ? 0 : Math.round( ( clamp( stress, - 1, 1 ) + 1 ) * 0.5 * ( LUT_SIZE - 1 ) ) * 3;
-	C[ o ] = color[ i ] * dark;
-	C[ o + 1 ] = color[ i + 1 ] * dark;
-	C[ o + 2 ] = color[ i + 2 ] * dark;
-
-}
-
-/**
- * Lays the rings of a sweep along a straight or gently curved line from the centres already in
- * `px py pz`: each ring is squared to the line, with its first axis in the plane of the drawing.
- *
- * @param {Sweep} sweep
- */
-function squareRings( sweep ) {
-
-	const n = sweep.rings;
-	for ( let i = 0; i < n; i ++ ) {
-
-		const p = Math.max( 0, i - 1 ), q = Math.min( n - 1, i + 1 );
-		let tx = sweep.px[ q ] - sweep.px[ p ], ty = sweep.py[ q ] - sweep.py[ p ], tz = sweep.pz[ q ] - sweep.pz[ p ];
-		const l = Math.hypot( tx, ty, tz ) || 1;
-		tx /= l;
-		ty /= l;
-		tz /= l;
-		const h = Math.hypot( tx, ty ) || 1;
-		sweep.nx[ i ] = - ty / h;
-		sweep.ny[ i ] = tx / h;
-		sweep.nz[ i ] = 0;
-		sweep.bx[ i ] = - tz * tx / h;
-		sweep.by[ i ] = - tz * ty / h;
-		sweep.bz[ i ] = h;
-
-	}
-
-}
-
-// --- shapes for the parts that do not bend ---------------------------------------------------------
-
-/**
- * The outline of two discs and the straight sides that join them: a link, a crank arm, a tab.
- *
- * @param {number} x0
- * @param {number} y0
- * @param {number} r0
- * @param {number} x1
- * @param {number} y1
- * @param {number} r1
- * @return {Shape}
- */
-function linkShape( x0, y0, r0, x1, y1, r1 ) {
-
-	const d = Math.hypot( x1 - x0, y1 - y0 ), phi = Math.atan2( y1 - y0, x1 - x0 ), beta = Math.asin( clamp( ( r0 - r1 ) / d, - 1, 1 ) );
-	const s = new Shape();
-	s.absarc( x0, y0, r0, phi + Math.PI / 2 - beta, phi + Math.PI * 1.5 + beta, false );
-	s.absarc( x1, y1, r1, phi - Math.PI / 2 + beta, phi + Math.PI / 2 - beta, false );
-	s.closePath();
-	return s;
-
-}
-
-/**
- * A round tube or rod along a fixed curve in space, as a solid for `part`.
- *
- * @param {function(number, Vector3):Vector3} at - The centre line, for 0 to 1.
- * @param {number} radius
- * @param {number} [rings=48]
- * @param {number} [sides=16]
- * @return {BufferGeometry}
- */
-function curveTube( at, radius, rings = 48, sides = 16 ) {
-
-	const p = new Vector3(), q = new Vector3(), t = new Vector3(), n = new Vector3( 0, 1, 0 ), b = new Vector3();
-	const position = [], index = [];
-	for ( let i = 0; i < rings; i ++ ) {
-
-		const s = i / ( rings - 1 );
-		at( Math.max( 0, s - 1e-3 ), p );
-		at( Math.min( 1, s + 1e-3 ), q );
-		t.subVectors( q, p ).normalize();
-		at( s, p );
-		// carry the last ring's axis along, so that the tube does not twist on its way
-		n.addScaledVector( t, - n.dot( t ) );
-		if ( n.lengthSq() < 1e-6 ) n.set( 1, 0, 0 ).addScaledVector( t, - t.x );
-		n.normalize();
-		b.crossVectors( t, n );
-		for ( let k = 0; k < sides; k ++ ) {
-
-			const c = Math.cos( k / sides * TAU ) * radius, d = Math.sin( k / sides * TAU ) * radius;
-			position.push( p.x + n.x * c + b.x * d, p.y + n.y * c + b.y * d, p.z + n.z * c + b.z * d );
-
-		}
-
-		if ( i > 0 ) for ( let k = 0; k < sides; k ++ ) {
-
-			const k1 = ( k + 1 ) % sides, a0 = ( i - 1 ) * sides + k, a1 = ( i - 1 ) * sides + k1, b0 = a0 + sides, b1 = a1 + sides;
-			index.push( a0, a1, b0, a1, b1, b0 );
-
-		}
-
-	}
-
-	// closed with a flat disc at each end
-	const first = position.length / 3;
-	at( 0, p );
-	position.push( p.x, p.y, p.z );
-	at( 1, p );
-	position.push( p.x, p.y, p.z );
-	for ( let k = 0; k < sides; k ++ ) {
-
-		const k1 = ( k + 1 ) % sides, o = ( rings - 1 ) * sides;
-		index.push( first, k1, k, first + 1, o + k, o + k1 );
-
-	}
-
-	const g = new BufferGeometry();
-	g.setAttribute( 'position', new BufferAttribute( new Float32Array( position ), 3 ) );
-	g.setIndex( index );
-	return parts.finish( g );
-
-}
-
-/**
- * Sets the colour of a part made with `part`, and of its outline.
- *
- * @param {Mesh} mesh
- * @param {string} color - '#RRGGBB'.
- */
-function recolor( mesh, color ) {
-
-	if ( mesh.userData.shown === color ) return;
-	mesh.userData.shown = color;
-	mesh.material.color.set( color );
-	_ink.set( color ).convertLinearToSRGB().multiplyScalar( 0.6 ).convertSRGBToLinear();
-	for ( const child of mesh.children ) {
-
-		if ( child.material.isLineMaterial ) child.material.color.copy( _ink );
-		else if ( child.material.uniforms && child.material.uniforms.color ) child.material.uniforms.color.value.copy( _ink );
-
-	}
-
-}
-
-const _ink = /*@__PURE__*/ new Color();
-const _v = /*@__PURE__*/ new Vector3();
+/** The colours that stand for stress: grey where there is none, towards one colour as the metal is squeezed and towards another as it is stretched. */
+const stressScale = () => _scale || ( _scale = divergingScale( palette().c3, NEUTRAL, palette().c1 ) );
 
 // --- the bicycle, in millimetres: x forwards, y up, with the bottom bracket at the origin ---------------
 
@@ -708,9 +225,9 @@ const BAR_POINTS = /*@__PURE__*/ ( () => {
 function handlebars() {
 
 	const reach = 95, rise = 18;
-	const bar = once( 'bar', () => curveTube( ( s, out ) => spline( BAR_POINTS, s, out ), 12, 140, 14 ).translate( reach, rise, 0 ) );
+	const bar = once( 'bar', () => sculpt.sweep( Array.from( { length: 140 }, ( _, i ) => spline( BAR_POINTS, i / 139, new Vector3() ).toArray() ), 12, { around: 14 } ).translate( reach, rise, 0 ) );
 	const stem = once( 'stem', () => mergeGeometries( [
-		curveTube( ( s, out ) => out.set( reach * s, rise * s, 0 ), 13, 2, 20 ),
+		sculpt.sweep( [[ 0, 0, 0 ], [ reach, rise, 0 ]], 13, { around: 20 } ),
 		turned( [[ 0, - 21 ], [ 17, - 21 ], [ 17, 21 ], [ 0, 21 ]], 28 ).translate( reach, rise, 0 ),
 		parts.revolve( [[ 0, - 22 ], [ 17.5, - 22 ], [ 17.5, 22 ], [ 0, 22 ]], 28 ).rotateZ( Math.atan2( AY, AX ) + Math.PI / 2 )
 	] ) );
@@ -736,13 +253,13 @@ function cranks() {
 		s.closePath();
 		s.holes.push( parts.circlePath( 0, 0, 72 ) );
 		const pieces = [ parts.extrude( s, 2.4 ).translate( 0, 0, 46 ) ];
-		for ( let i = 0; i < 5; i ++ ) pieces.push( parts.extrude( linkShape( 0, 0, 19, 76, 0, 8 ), 5, { chamfer: 1 } ).rotateZ( ( i + 0.5 ) / 5 * TAU ).translate( 0, 0, 49.5 ) );
+		for ( let i = 0; i < 5; i ++ ) pieces.push( parts.extrude( sculpt.hullShape( [[ 0, 0, 19 ], [ 76, 0, 8 ]], 64 ), 5, { chamfer: 1 } ).rotateZ( ( i + 0.5 ) / 5 * TAU ).translate( 0, 0, 49.5 ) );
 		return mergeGeometries( pieces );
 
 	} );
 	const arms = once( 'crankArms', () => mergeGeometries( [
-		parts.extrude( linkShape( 0, 0, 18, 170, 0, 12 ), 13, { chamfer: 2.5 } ).translate( 0, 0, 59 ),
-		parts.extrude( linkShape( 0, 0, 18, - 170, 0, 12 ), 13, { chamfer: 2.5 } ).translate( 0, 0, - 59 ),
+		parts.extrude( sculpt.hullShape( [[ 0, 0, 18 ], [ 170, 0, 12 ]], 64 ), 13, { chamfer: 2.5 } ).translate( 0, 0, 59 ),
+		parts.extrude( sculpt.hullShape( [[ 0, 0, 18 ], [ - 170, 0, 12 ]], 64 ), 13, { chamfer: 2.5 } ).translate( 0, 0, - 59 ),
 		turned( [[ 0, - 62 ], [ 9, - 62 ], [ 9, 62 ], [ 0, 62 ]], 24 )
 	] ) );
 	const pedals = once( 'pedals', () => {
@@ -777,7 +294,7 @@ function cranks() {
  */
 function dropout( length, r ) {
 
-	const s = linkShape( 0, 0, 13, length, 0, r );
+	const s = sculpt.hullShape( [[ 0, 0, 13 ], [ length, 0, r ]], 64 );
 	s.holes.push( parts.circlePath( 0, 0, 5 ) );
 	return parts.extrude( s, 5, { chamfer: 0.8 } );
 
@@ -806,7 +323,7 @@ class Bike {
 		this.names = Object.keys( nodes );
 		this.tubes = tubes;
 		this.stress = stress;
-		this.color = linear( color );
+		this.color = linearColor( color );
 		this.group = new Group();
 		this.peak = 0; // largest stress in the frame at the last pose, MPa
 		this.solved = false;
@@ -814,14 +331,14 @@ class Bike {
 		for ( const tube of tubes ) members += tube.path.length - 1;
 		this.solver = new FrameSolver( this.names.length, members );
 
-		const ghost = linear( GHOST );
+		const ghost = linearColor( GHOST );
 		for ( const tube of tubes ) {
 
 			tube.members = [];
 			tube.color = tube.ghost ? ghost : this.color;
 			tube.sweeps = ( tube.pair ? [ 1, - 1 ] : [ 0 ] ).map( ( side ) => {
 
-				const sweep = new Sweep( ( tube.path.length - 1 ) * 9 + 4 + ( tube.dome ? 8 : 0 ), ROUND, { ink: false } );
+				const sweep = new SweptMember( ( tube.path.length - 1 ) * 9 + 4 + ( tube.dome ? 8 : 0 ), ROUND, { ink: false } );
 				sweep.side = side;
 				this.group.add( sweep.mesh );
 				return sweep;
@@ -834,7 +351,7 @@ class Bike {
 		this.riders = [];
 		const body = stress ? NEUTRAL : color;
 		this._ride( 'B', part( once( 'shell', () => turned( [[ 20, - 34 ], [ 20, 34 ], [ 16.5, 34 ], [ 16.5, - 34 ], [ 20, - 34 ]], 40 ) ), body ) );
-		const crown = part( once( 'crown', () => parts.extrude( linkShape( - FRONT_HALF, 0, 16, FRONT_HALF, 0, 16 ), 22, { chamfer: 3 } ).rotateY( Math.PI / 2 ).rotateZ( Math.atan2( AY, AX ) ) ), body );
+		const crown = part( once( 'crown', () => parts.extrude( sculpt.hullShape( [[ - FRONT_HALF, 0, 16 ], [ FRONT_HALF, 0, 16 ]], 64 ), 22, { chamfer: 3 } ).rotateY( Math.PI / 2 ).rotateZ( Math.atan2( AY, AX ) ) ), body );
 		this._ride( 'C', crown, 8 * AX, 8 * AY );
 		for ( const side of [ 1, - 1 ] ) {
 
@@ -985,7 +502,7 @@ class Bike {
 	 */
 	pose( scale, range = 100 ) {
 
-		const s = this.solver, k = this.solved ? scale * 1000 : 0, lut = stressLut();
+		const s = this.solver, k = this.solved ? scale * 1000 : 0, lut = stressScale().linear;
 		this.peak = 0;
 		for ( const tube of this.tubes ) {
 
@@ -1073,7 +590,7 @@ class Bike {
 
 				}
 
-				squareRings( sweep );
+				sweep.square();
 				sweep.update( this.stress && ! tube.ghost ? lut : tube.color );
 
 			}
@@ -1161,7 +678,7 @@ function sectionGlyph( ctx, x, y, r, bore, color ) {
 function stressKey( ctx, x, y, w, range ) {
 
 	const P = palette(), size = labelSize( 13 ), h = 9, g = ctx.createLinearGradient( x, 0, x + w, 0 );
-	for ( let i = 0; i <= 10; i ++ ) g.addColorStop( i / 10, STRESS_HEX[ Math.round( i / 10 * ( LUT_SIZE - 1 ) ) ] );
+	for ( let i = 0; i <= 10; i ++ ) g.addColorStop( i / 10, stressScale().at( i / 5 - 1 ) );
 	ctx.beginPath();
 	ctx.roundRect( x, y, w, h, 3 );
 	ctx.fillStyle = g;
@@ -1174,16 +691,6 @@ function stressKey( ctx, x, y, w, range ) {
 	label( ctx, `−${ range }`, x, y + h + size * 0.8, { color: P.muted, size, weight: 400, align: 'left', halo: 0 } );
 	label( ctx, 'MPa', x + w / 2, y + h + size * 0.8, { color: P.muted, size, weight: 400, halo: 0 } );
 	label( ctx, `+${ range }`, x + w, y + h + size * 0.8, { color: P.muted, size, weight: 400, align: 'right', halo: 0 } );
-
-}
-
-let STRESS_HEX = null;
-
-/** The stress colours as text, one for each entry of the table. */
-function stressHex() {
-
-	if ( ! STRESS_HEX ) STRESS_HEX = Array.from( { length: LUT_SIZE }, ( _, i ) => stressColor( i / ( LUT_SIZE - 1 ) * 2 - 1 ) );
-	return STRESS_HEX;
 
 }
 
@@ -1217,8 +724,6 @@ function bikeFigure( container, o ) {
 	const P = palette(), s = stage( { euler: o.euler || [ 0.1, - 0.42, 0 ] } ), centre = new Vector3( 88, 190, 0 );
 	const bike = new Bike( o.nodes, o.tubes, { color: P.c3, stress: o.stress, rear: o.rear } );
 	s.root.add( bike.group );
-	stressLut();
-	stressHex();
 	const kit = {
 		bike, scale: 0, fig: null, root: s.root, camera: s.camera,
 		point( name, dx, dy, dz, out ) {
@@ -1459,7 +964,7 @@ const BAR_Z = 9.5; // bars that share a pin lie in layers this far apart
 /** A flat bar with an eye at each end, lying along +x from its first pin. */
 const eyebar = ( length ) => once( 'bar' + Math.round( length ), () => {
 
-	const s = linkShape( 0, 0, 17, length, 0, 17 );
+	const s = sculpt.hullShape( [[ 0, 0, 17 ], [ length, 0, 17 ]], 64 );
 	s.holes.push( parts.circlePath( 0, 0, 6.5 ), parts.circlePath( length, 0, 6.5 ) );
 	return parts.extrude( s, 8, { chamfer: 1.4 } );
 
@@ -1588,8 +1093,8 @@ function layBar( mesh, ax, ay, bx, by, layer ) {
 /** Colours a bar by the tension it carries and writes the force beside it, on the side given by `side`. */
 function barForce( ctx, s, mesh, tension, ax, ay, bx, by, side, show ) {
 
-	const P = palette(), hex = stressHex(), v = clamp( tension / BAR_RANGE, - 1, 1 );
-	recolor( mesh, hex[ Math.round( ( v + 1 ) / 2 * ( LUT_SIZE - 1 ) ) ] );
+	const P = palette(), v = tension / BAR_RANGE;
+	recolor( mesh, stressScale().at( v ) );
 	if ( ! show ) return;
 	const l = Math.hypot( bx - ax, by - ay ), nx = - ( by - ay ) / l * side, ny = ( bx - ax ) / l * side;
 	s.toFigure( ( ax + bx ) / 2 + nx * 44, ( ay + by ) / 2 + ny * 44, _s0 );
@@ -1651,7 +1156,6 @@ function squareFigure( container, modeEl ) {
 	fixed.position.set( - L / 2, 0, 0 );
 	rolling.position.set( L / 2, 0, 0 );
 	s.root.add( ...bars, ...pins, fixed, rolling, part( groundPlate( 560 ), GHOST ) );
-	stressHex();
 
 	const handle = new Handle( {
 		x: 0.5, y: 0.2,
@@ -1856,7 +1360,6 @@ function triangleFigure( container ) {
 	layBar( bars[ 1 ], - W, 0, 0, H, 1 );
 	layBar( bars[ 2 ], W, 0, 0, H, - 1 );
 	s.root.add( ...bars, ...pins, fixed, rolling, part( groundPlate( 620 ), GHOST ) );
-	stressHex();
 
 	const handle = new Handle( {
 		x: 0.5, y: 0.3,
@@ -1933,8 +1436,7 @@ function triangleFigure( container ) {
 /** Colours every bar by its tension before the scene is rendered. */
 function recolorAll( bars, solver ) {
 
-	const hex = stressHex();
-	for ( let i = 0; i < bars.length; i ++ ) recolor( bars[ i ], hex[ Math.round( ( clamp( solver.tension( i ) / BAR_RANGE, - 1, 1 ) + 1 ) / 2 * ( LUT_SIZE - 1 ) ) ] );
+	for ( let i = 0; i < bars.length; i ++ ) recolor( bars[ i ], stressScale().at( solver.tension( i ) / BAR_RANGE ) );
 
 }
 
@@ -2020,14 +1522,12 @@ function beamFigure( container, o ) {
 
 	const P = palette(), s = stage( { euler: [ 0.2, - 0.46, 0 ] } ), centre = new Vector3( 0, - 5, 0 );
 	const solver = new FrameSolver( 5, 4 ), X = [ - BEAM / 2, - SPAN / 2, 0, SPAN / 2, BEAM / 2 ];
-	const hollow = new Sweep( 81, o.section, { hollow: !! o.hollow } ), solid = o.hollow ? new Sweep( 81, o.section ) : hollow, plain = [ 0, 0, 0 ];
+	const hollow = new SweptMember( 81, o.section, { hollow: !! o.hollow } ), solid = o.hollow ? new SweptMember( 81, o.section ) : hollow, plain = [ 0, 0, 0 ];
 	let sweep = hollow;
 	const sec = { a: 5, b: 5, bore: 0, area: 1, inertia: 1, modulus: STEEL_E, load: 100, at: 0, color: '#C9CDD2' };
 	const info = { sag: 0, stress: 0, mass: 0, sec, tipX: 0, tipY: 0 };
 	s.root.add( hollow.mesh, trestles() );
 	if ( solid !== hollow ) s.root.add( solid.mesh );
-	stressLut();
-	stressHex();
 
 	function bend( p ) {
 
@@ -2061,9 +1561,9 @@ function beamFigure( container, o ) {
 
 		}
 
-		squareRings( sweep );
+		sweep.square();
 		sweep.bore = sec.bore;
-		sweep.update( o.range ? stressLut() : linear( sec.color, plain ) );
+		sweep.update( o.range ? stressScale().linear : linearColor( sec.color, plain ) );
 		info.sag = - solver.u[ 7 ] * 1000;
 		info.mass = sec.area * 1e-6 * BEAM / 1000 * STEEL_DENSITY * ( sec.density || 1 );
 		info.tipX = sec.at + solver.u[ 6 ] * 1000;
@@ -2138,14 +1638,13 @@ const METALS = [
 function fibreFigure( container, bendEl ) {
 
 	const P = palette(), FIBRES = 9;
-	stressHex();
 	const fig = new Figure( container, {
 		aspect: 1.7,
 		label: 'A length of beam bent by a moment at each end: lines along its top get shorter and lines along its underside get longer',
 		params: { bend: 0.5 },
 		draw( f, ctx ) {
 
-			const hex = stressHex(), w = f.width, h = f.height, size = labelSize( 15 ), wide = w >= 520;
+			const w = f.width, h = f.height, size = labelSize( 15 ), wide = w >= 520;
 			const L = w * 0.5, depth = L * 0.26, cx = w * 0.5, cy = h * 0.3, angle = f.params.bend * 0.9; // the angle the piece is bent through
 			const R = angle > 1e-4 ? L / angle : 1e9, strain = depth / 2 / R; // of the outermost lines
 			// a point of the piece: `along` from - 0.5 to 0.5, `up` from - 0.5 (underside) to 0.5 (top)
@@ -2182,7 +1681,7 @@ function fibreFigure( container, bendEl ) {
 				ctx.beginPath();
 				trace( up, - 0.5, 0.5, true );
 				ctx.lineWidth = 2;
-				ctx.strokeStyle = mix( '#A8A8A8', hex[ Math.round( ( clamp( v * 1.25, - 1, 1 ) + 1 ) / 2 * ( LUT_SIZE - 1 ) ) ], smoothstep( 0, 0.15, f.params.bend ) );
+				ctx.strokeStyle = mix( '#A8A8A8', stressScale().at( v * 1.25 ), smoothstep( 0, 0.15, f.params.bend ) );
 				ctx.stroke();
 
 			}
@@ -2335,9 +1834,9 @@ function cutFigure( container, cutEl, loadEl ) {
 function twistFigure( container, torqueEl, kindEl ) {
 
 	const P = palette(), s = stage( { euler: [ 0.3, - 0.62, 0 ] } ), centre = new Vector3( - 70, 5, 40 ), LENGTH = 420, ARM = 150, AREA = Math.PI * 16;
-	const solid = new Sweep( 61, ROUND_FINE ), tube = new Sweep( 61, ROUND_FINE, { hollow: true } ), steel = linear( '#CBCFD4' );
+	const solid = new SweptMember( 61, ROUND_FINE ), tube = new SweptMember( 61, ROUND_FINE, { hollow: true } ), steel = linearColor( '#CBCFD4' );
 	solid.stripe = tube.stripe = 10;
-	solid.stripeColor = tube.stripeColor = linear( P.c3 );
+	solid.stripeColor = tube.stripeColor = linearColor( P.c3 );
 	const block = part( once( 'twistBlock', () => {
 
 		const shape = new Shape();
@@ -2352,7 +1851,7 @@ function twistFigure( container, torqueEl, kindEl ) {
 	block.position.x = - LENGTH / 2 - 35;
 	const lever = part( once( 'twistLever', () => {
 
-		const shape = linkShape( 0, 0, 20, ARM, 0, 10 );
+		const shape = sculpt.hullShape( [[ 0, 0, 20 ], [ ARM, 0, 10 ]], 64 );
 		return parts.extrude( shape, 16, { chamfer: 2 } ).rotateY( - Math.PI / 2 );
 
 	} ), GHOST );
