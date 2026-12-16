@@ -3,6 +3,7 @@
 // brakes do to the load on each wheel.
 import { Vector3 } from 'naz.js';
 import { BICYCLE, BicycleModel, Figure, Projection, palette, shade, withAlpha, font, labelSize, line, place, tone, write, reading, forceArrow, turnArrow3, massMark, clamp, smoothstep, hash } from 'naz.js/explain';
+import { Ride, tyreGrip } from 'naz.js/explain/sim';
 import { stage } from '../../common.js';
 
 const TAU = Math.PI * 2, DEG = Math.PI / 180;
@@ -521,189 +522,7 @@ function chainRun( layout, out ) {
 
 // --- riding in a straight line -------------------------------------------------------------
 
-const TYRE = { B: 12, C: 1.6, D: 0.9, E: 0.6 };
-
-/**
- * How hard a tyre grips for a given slip, as a fraction of the load that presses it on the
- * road: nearly straight through nothing, a peak at about one part in eight, then a slow fall
- * as more and more of the patch slides.
- *
- * @param {number} slip - ( wheel's rim speed - road speed ) / road speed.
- * @return {number} Positive when the road pushes the tyre forwards.
- */
-function gripOf( slip ) {
-
-	const b = TYRE.B * slip;
-	return TYRE.D * Math.sin( TYRE.C * Math.atan( b - TYRE.E * ( b - Math.atan( b ) ) ) );
-
-}
-
-const STIFF = TYRE_STIFFNESS * 1000, DAMP = 2600; // N/m and N s/m of a tyre under its axle
-const WHEEL_INERTIA = 0.12, PITCH_INERTIA = 12; // kg m²: one wheel about its axle; bicycle and rider about their centre of mass
-const RELAX = 0.12; // m a tyre rolls before its slip catches up with its speeds
-const BRAKE = 260; // N m, the most a brake can hold its wheel with
-const LEG = 712, SPIN = 13.6; // N a leg pushes with at full effort on a still pedal, and the cadence in rad/s at which it can push no more
 const AIR = 0.25; // drag of the air on a rider, N per (m/s)²
-
-/**
- * A bicycle and rider riding in a straight line: one rigid body free to move along the
- * road, bounce on its tyres and pitch, two wheels that spin on their own, and tyres whose
- * grip follows their slip. The loads on the wheels come out of the motion, so braking hard
- * shifts them forwards and at last lifts the rear wheel.
- *
- * Set `effort`, `brakeFront`, `brakeRear`, `slope`, `air` and `rolling`, then call `step`.
- */
-class Ride {
-
-	/**
-	 * @param {number} xc - The centre of mass ahead of the rear axle, m.
-	 * @param {number} hc - And above the road, m.
-	 * @param {number} mass - kg.
-	 */
-	constructor( xc, hc, mass ) {
-
-		this.xc = xc;
-		this.hc = hc;
-		this.mass = mass;
-		/** Slope of the road, radians, positive uphill. */
-		this.slope = 0;
-		/** How hard the rider pedals, 0 to 1. */
-		this.effort = 0;
-		/** How hard each brake is pulled, 0 to 1. */
-		this.brakeFront = 0;
-		this.brakeRear = 0;
-		/** Drag of the air, N per (m/s)², and rolling resistance as a fraction of the weight. */
-		this.air = 0;
-		this.rolling = 0;
-		/** When set, a rider who can no longer climb stops and holds the bicycle. */
-		this.stall = false;
-		this.reset( 0 );
-
-	}
-
-	/**
-	 * Puts the bicycle on the road at rest on its tyres, rolling at `speed`.
-	 *
-	 * @param {number} speed - m/s.
-	 * @param {number} [crank=0.6] - Crank angle, radians.
-	 */
-	reset( speed, crank = 0.6 ) {
-
-		const w = this.mass * GRAVITY, c = Math.cos( this.slope ), s = Math.sin( this.slope ), up = RADIUS - this.hc;
-		this.nf = w * ( c * this.xc - s * this.hc ) / WHEELBASE;
-		this.nr = w * c - this.nf;
-		/** Angle of the frame, radians anticlockwise seen from the right: negative with the nose down. */
-		this.a = ( this.nr - this.nf ) / STIFF / WHEELBASE;
-		this.x = 0;
-		this.y = RADIUS - this.nr / STIFF - ( - this.xc * Math.sin( this.a ) + up * Math.cos( this.a ) );
-		this.vx = speed;
-		this.vy = this.va = 0;
-		/** Each wheel's rate of turning and the angle it has turned through, forwards positive. */
-		this.wr = this.wf = speed / RADIUS;
-		this.ar = this.af = 0;
-		/** Each tyre's slip. */
-		this.kr = this.kf = 0;
-		/** What the road does to each tyre, N: `n` out of the road, `f` along it. */
-		this.fr = this.ff = 0;
-		this.crank = crank;
-		this.crankRate = 0;
-		this.engage = 0;
-		/** Push of the leg on the pedal going down, N. */
-		this.pedal = 0;
-		/** Acceleration along the road, m/s², smoothed. */
-		this.accel = 0;
-		this.lockedRear = this.lockedFront = this.stopped = this.over = false;
-		this.time = 0;
-
-	}
-
-	/** Advances by `h` seconds in sixteen short steps. */
-	step( h ) {
-
-		for ( let i = 0; i < 16; i ++ ) this.advance( h / 16 );
-
-	}
-
-	/** One short step of `dt` seconds. */
-	advance( dt ) {
-
-		if ( this.over ) return;
-		const R = RADIUS, xc = this.xc, up = R - this.hc, ca = Math.cos( this.a ), sa = Math.sin( this.a );
-		// the axles as seen from the centre of mass
-		const rxr = - xc * ca - up * sa, ryr = - xc * sa + up * ca, rxf = ( WHEELBASE - xc ) * ca - up * sa, ryf = ( WHEELBASE - xc ) * sa + up * ca;
-
-		// each tyre is a spring under its axle
-		const dr = R - ( this.y + ryr ), df = R - ( this.y + ryf );
-		const nr = dr > 0 ? Math.max( 0, STIFF * dr - DAMP * ( this.vy + this.va * rxr ) ) : 0, nf = df > 0 ? Math.max( 0, STIFF * df - DAMP * ( this.vy + this.va * rxf ) ) : 0;
-		const vr = this.vx - this.va * ryr, vf = this.vx - this.va * ryf;
-
-		// the legs turn the crank through a freewheel, pushing hardest half way down each stroke
-		this.engage += ( ( this.effort > 0.001 ? 1 : 0 ) - this.engage ) * Math.min( 1, dt * 14 );
-		const rate = Math.max( 0, this.wr ) / BICYCLE.gear * this.engage, stroke = Math.abs( Math.sin( this.crank ) ), strength = LEG * this.effort * Math.max( 0, 1 - rate / SPIN ) * this.engage;
-		this.pedal = strength * ( 0.3 + 0.7 * stroke );
-		this.crankRate = rate;
-		const drive = ( this.pedal * stroke + 0.12 * strength ) * CRANK / BICYCLE.gear;
-
-		// slip follows the two speeds over a short length of road, and grip follows slip
-		this.kr = clamp( this.kr + ( ( R * this.wr - vr ) - Math.abs( vr ) * this.kr ) / RELAX * dt, - 2, 2 );
-		this.kf = clamp( this.kf + ( ( R * this.wf - vf ) - Math.abs( vf ) * this.kf ) / RELAX * dt, - 2, 2 );
-		const fr = nr * gripOf( this.kr + 0.3 * ( 1 - smoothstep( 0.4, 1.5, Math.abs( vr ) ) ) * ( R * this.wr - vr ) );
-		const ff = nf * gripOf( this.kf + 0.3 * ( 1 - smoothstep( 0.4, 1.5, Math.abs( vf ) ) ) * ( R * this.wf - vf ) );
-
-		// each wheel: the brake is dry friction between the wheel and the frame, so it can hold them together
-		const wr0 = this.wr, wf0 = this.wf;
-		for ( let i = 0; i < 2; i ++ ) {
-
-			const hold = BRAKE * ( i === 0 ? this.brakeRear : this.brakeFront ) * dt / WHEEL_INERTIA;
-			let w = ( i === 0 ? this.wr + ( drive - fr * R ) * dt / WHEEL_INERTIA : this.wf - ff * R * dt / WHEEL_INERTIA );
-			const locked = Math.abs( w + this.va ) <= hold;
-			if ( locked ) w = - this.va;
-			else w -= Math.sign( w + this.va ) * hold;
-			if ( i === 0 ) {
-
-				this.wr = w;
-				this.lockedRear = locked && hold > 0 && Math.abs( vr ) > 0.3;
-
-			} else {
-
-				this.wf = w;
-				this.lockedFront = locked && hold > 0 && Math.abs( vf ) > 0.3;
-
-			}
-
-		}
-
-		// the body
-		const m = this.mass, weight = m * GRAVITY;
-		const resist = - this.air * this.vx * Math.abs( this.vx ) - this.rolling * weight * Math.tanh( this.vx * 20 );
-		const ax = ( fr + ff + resist ) / m - GRAVITY * Math.sin( this.slope ), ay = ( nr + nf ) / m - GRAVITY * Math.cos( this.slope );
-		const torque = rxr * nr - ( ryr - R ) * fr + rxf * nf - ( ryf - R ) * ff + WHEEL_INERTIA * ( this.wr - wr0 + this.wf - wf0 ) / dt;
-		this.vx += ax * dt;
-		this.vy += ay * dt;
-		this.va += torque / PITCH_INERTIA * dt;
-		this.x += this.vx * dt;
-		this.y += this.vy * dt;
-		this.a += this.va * dt;
-		this.crank += rate * dt;
-		this.ar += this.wr * dt;
-		this.af += this.wf * dt;
-		this.time += dt;
-
-		const held = this.brakeFront > 0.02 || this.brakeRear > 0.02 || ( this.stall && ax < 0 );
-		this.stopped = held && Math.abs( this.vx ) < 0.03 && nr > 0 && nf > 0;
-		if ( this.stopped ) this.vx = this.wr = this.wf = this.kr = this.kf = 0;
-		if ( - this.a > 1.3 ) this.over = true;
-
-		const blend = Math.min( 1, dt * 50 );
-		this.nr += ( nr - this.nr ) * blend;
-		this.nf += ( nf - this.nf ) * blend;
-		this.fr += ( ( this.stopped ? 0 : fr ) - this.fr ) * blend;
-		this.ff += ( ( this.stopped ? 0 : ff ) - this.ff ) * blend;
-		this.accel += ( ( this.stopped ? 0 : ax ) - this.accel ) * Math.min( 1, dt * 25 );
-
-	}
-
-}
 
 /**
  * A rig whose bicycle follows a `Ride`: `R.ride` is the simulation and `R.follow()` poses the
@@ -716,7 +535,7 @@ function rideRig( o ) {
 
 	const R = rig( o ), bike = R.bike, state = R.state;
 	bike.pose( state );
-	const ride = R.ride = new Ride( bike.com.x / 1000, bike.com.y / 1000, bike.mass );
+	const ride = R.ride = new Ride( { ahead: bike.com.x / 1000, height: bike.com.y / 1000, mass: bike.mass, wheelbase: WHEELBASE, radius: RADIUS, crank: CRANK, gear: BICYCLE.gear, stiffness: TYRE_STIFFNESS * 1000 } );
 	R.follow = () => {
 
 		const pitch = Math.max( 0, - ride.a - 0.004 );
@@ -787,7 +606,7 @@ function wheelOnly( R ) {
 const GRIP_CURVE = /*@__PURE__*/ ( () => {
 
 	const out = new Float32Array( 201 );
-	for ( let i = 0; i < out.length; i ++ ) out[ i ] = gripOf( ( i / ( out.length - 1 ) - 0.5 ) );
+	for ( let i = 0; i < out.length; i ++ ) out[ i ] = tyreGrip( ( i / ( out.length - 1 ) - 0.5 ) );
 	return out;
 
 } )();
@@ -1719,7 +1538,7 @@ export const figures = [
 				params: { slip: 0.12 },
 				draw( f, ctx ) {
 
-					const W = f.width, H = f.height, u = W / 700, size = labelSize( 16 ), small = labelSize( 14 ), slip = f.params.slip, grip = gripOf( slip );
+					const W = f.width, H = f.height, u = W / 700, size = labelSize( 16 ), small = labelSize( 14 ), slip = f.params.slip, grip = tyreGrip( slip );
 					const x0 = W * 0.07, x1 = W * 0.97, y0 = H * 0.1, y1 = H * 0.8, mx = ( x0 + x1 ) / 2, my = ( y0 + y1 ) / 2;
 					box.mx = mx;
 					box.my = my;
