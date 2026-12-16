@@ -275,23 +275,57 @@ export function feather( ctx, width, height, { left = 0, right = 0, top = 0, bot
 
 // --- projection --------------------------------------------------------------
 
-const _v = new Vector3();
+const _v = /*@__PURE__*/ new Vector3();
+
+function toPixels( camera, width, height, out ) {
+
+	_v.project( camera );
+	out.x = ( _v.x * 0.5 + 0.5 ) * width;
+	out.y = ( - _v.y * 0.5 + 0.5 ) * height;
+	out.z = _v.z;
+	out.visible = _v.z >= - 1 && _v.z <= 1;
+	return out;
+
+}
 
 /**
  * Projects a world-space point to figure CSS pixels with the same camera used for
  * the GL render, so 2D labels and arrows line up with 3D geometry exactly.
  *
+ * @param {Vector3} point
+ * @param {Camera} camera
+ * @param {number} width
+ * @param {number} height
+ * @param {Object} [out] - Receives the result; give one to create nothing per call.
  * @return {{x: number, y: number, z: number, visible: boolean}} z is NDC depth.
  */
-export function project( point, camera, width, height ) {
+export function project( point, camera, width, height, out = { x: 0, y: 0, z: 0, visible: false } ) {
 
-	_v.copy( point ).project( camera );
-	return {
-		x: ( _v.x * 0.5 + 0.5 ) * width,
-		y: ( - _v.y * 0.5 + 0.5 ) * height,
-		z: _v.z,
-		visible: _v.z >= - 1 && _v.z <= 1
-	};
+	_v.copy( point );
+	return toPixels( camera, width, height, out );
+
+}
+
+/**
+ * Where a point given in an object's own coordinates lands on the figure, in CSS pixels.
+ *
+ * @param {{width: number, height: number}} view - The figure, or the part of it the scene is drawn in. A part may also
+ *     give its `left` and `top`, in which case the result is relative to the whole figure.
+ * @param {Object3D} object
+ * @param {Camera} camera
+ * @param {number} x
+ * @param {number} y
+ * @param {number} [z=0]
+ * @param {Object} [out] - Receives the result; give one to create nothing per call.
+ * @return {{x: number, y: number, z: number, visible: boolean}} z is NDC depth.
+ */
+export function place( view, object, camera, x, y, z = 0, out = { x: 0, y: 0, z: 0, visible: false } ) {
+
+	object.localToWorld( _v.set( x, y, z ) );
+	toPixels( camera, view.width, view.height, out );
+	out.x += view.left || 0;
+	out.y += view.top || 0;
+	return out;
 
 }
 

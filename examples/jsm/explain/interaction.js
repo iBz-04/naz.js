@@ -271,18 +271,25 @@ export class Handle {
 
 	}
 
-	/** Position in figure CSS pixels. */
-	px( figure ) {
+	/**
+	 * Position in figure CSS pixels.
+	 *
+	 * @param {{width: number}} figure
+	 * @param {{x: number, y: number}} [out] - Receives the result; give one to create nothing per call.
+	 * @return {{x: number, y: number}}
+	 */
+	px( figure, out = { x: 0, y: 0 } ) {
 
-		return { x: this.x * figure.width, y: this.y * figure.width };
+		out.x = this.x * figure.width;
+		out.y = this.y * figure.width;
+		return out;
 
 	}
 
 	hit( x, y, figure ) {
 
 		if ( ! this.enabled ) return false;
-		const p = this.px( figure );
-		const dx = x - p.x, dy = y - p.y;
+		const dx = x - this.x * figure.width, dy = y - this.y * figure.width;
 		return dx * dx + dy * dy <= this.radius * this.radius;
 
 	}
