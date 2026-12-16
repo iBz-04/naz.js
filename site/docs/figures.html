@@ -161,10 +161,18 @@ fig.renderScene( scene, camera );</code></pre>
         <dd>These make the castings of an engine with any number of cylinders and two or four valves each, with coolant jackets, ports, pent-roof chambers and cam towers, ready to be cut open with a <code>Section</code>.</dd>
         <dt>injectorGeometry</dt>
         <dd>This makes a fuel injector whose nozzle sits on the origin, so that a <code>Spray</code> added to it comes out of its tip.</dd>
+        <dt>boltGeometry, headBoltGeometry, bearingShellGeometry, mainSaddleGeometry, mainCapGeometry, headGasketGeometry</dt>
+        <dd>These make the fasteners and joints of an engine: flanged bolts with inked threads, the lined half shells of a plain bearing with the saddle and cap that hold them, and a head gasket with a hole for every bore, bolt and coolant passage.</dd>
+        <dt>colletGeometry, colletRetainerGeometry, valveGuideGeometry, valveSeatGeometry, valveSeatPocketGeometry, ringSectionGeometry</dt>
+        <dd>These make the small parts that a cut through the head or the ring belt shows, which are the split collets and the retainer that rides on them, the guide and seat ring of a valve, and each of the three piston rings as a hoop turned from its true cross-section.</dd>
+        <dt>sparkPlugCoreGeometry, injectorPartsGeometry, starterMotorGeometry</dt>
+        <dd>These make the conductor and resistor inside a spark plug, a solenoid injector as separate body, coil, needle, spring and seals so that it can be cut open and worked, and a starter motor with its solenoid.</dd>
+        <dt>pedestalGeometry, spokedWheelGeometry, crankArmGeometry, handleGeometry</dt>
+        <dd>These make a simple hand crank, with bearing pedestals, a spoked wheel, a crank arm and a turned handle.</dd>
         <dt>spurGearGeometry, keyedShaftGeometry</dt>
         <dd>These make machined involute gears with a rim, web and keyed hub, and the shafts that carry them.</dd>
-        <dt>crankSlider, revolve, extrude, finish, assemble, sector, polygon, circlePath</dt>
-        <dd>The first gives exact crank and piston positions for an angle, and the others are the lathe, the extruder, the normal smoothing, the merging of pieces into one part and the outline helpers that every part is built with, which you can use to model parts of your own.</dd>
+        <dt>crankSlider, revolve, revolveArc, extrude, finish, assemble, sector, polygon, circlePath</dt>
+        <dd>The first gives exact crank and piston positions for an angle, and the others are the lathe, the partial lathe for split rings, the extruder, the normal smoothing, the merging of pieces into one part and the outline helpers that every part is built with, which you can use to model parts of your own.</dd>
       </dl>
       <p class="next"><a href="simulations.html">Continue with Simulations</a></p>
     </article>
