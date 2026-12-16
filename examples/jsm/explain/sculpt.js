@@ -15,11 +15,40 @@ const TAU = Math.PI * 2;
 
 // --- vectors as arrays ------------------------------------------------------------------
 
+/**
+ * @param {Array<number>} a
+ * @param {Array<number>} b
+ * @param {number} [k=1]
+ * @return {Array<number>}
+ */
 export const add = ( a, b, k = 1 ) => [ a[ 0 ] + b[ 0 ] * k, a[ 1 ] + b[ 1 ] * k, a[ 2 ] + b[ 2 ] * k ];
+/**
+ * @param {Array<number>} a
+ * @param {Array<number>} b
+ * @return {Array<number>}
+ */
 export const sub = ( a, b ) => [ a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ];
+/**
+ * @param {Array<number>} a
+ * @param {Array<number>} b
+ * @return {number}
+ */
 export const dot = ( a, b ) => a[ 0 ] * b[ 0 ] + a[ 1 ] * b[ 1 ] + a[ 2 ] * b[ 2 ];
+/**
+ * @param {Array<number>} a
+ * @param {Array<number>} b
+ * @return {Array<number>}
+ */
 export const cross = ( a, b ) => [ a[ 1 ] * b[ 2 ] - a[ 2 ] * b[ 1 ], a[ 2 ] * b[ 0 ] - a[ 0 ] * b[ 2 ], a[ 0 ] * b[ 1 ] - a[ 1 ] * b[ 0 ] ];
+/**
+ * @param {Array<number>} a
+ * @return {number}
+ */
 export const len = ( a ) => Math.hypot( a[ 0 ], a[ 1 ], a[ 2 ] );
+/**
+ * @param {Array<number>} a
+ * @return {Array<number>}
+ */
 export const unit = ( a ) => {
 
 	const l = len( a ) || 1;
@@ -50,7 +79,15 @@ export function orient( g, origin, y, hint = [ 0, 0, 1 ] ) {
 
 }
 
-/** A solid round bar from `a` to `b`. */
+/**
+ * A solid round bar from `a` to `b`.
+ *
+ * @param {Array<number>} a
+ * @param {Array<number>} b
+ * @param {number} r
+ * @param {number} [segments=12]
+ * @param {Array<number>} [hint]
+ */
 export function rod( a, b, r, segments = 12, hint ) {
 
 	const l = len( sub( b, a ) );
@@ -58,7 +95,13 @@ export function rod( a, b, r, segments = 12, hint ) {
 
 }
 
-/** A smooth curve through points, `per` samples to each span. */
+/**
+ * A smooth curve through points, `per` samples to each span.
+ *
+ * @param {Array<Array<number>>} pts
+ * @param {number} [per=8]
+ * @return {Array<Array<number>>}
+ */
 export function smoothPath( pts, per = 8 ) {
 
 	const out = [], n = pts.length;
@@ -79,7 +122,16 @@ export function smoothPath( pts, per = 8 ) {
 
 }
 
-/** Samples of a cubic Bézier curve. */
+/**
+ * Samples of a cubic Bézier curve.
+ *
+ * @param {Array<number>} p0
+ * @param {Array<number>} p1
+ * @param {Array<number>} p2
+ * @param {Array<number>} p3
+ * @param {number} [n=20]
+ * @return {Array<Array<number>>}
+ */
 export function bezierPath( p0, p1, p2, p3, n = 20 ) {
 
 	const out = [];
@@ -132,7 +184,12 @@ export function filletPath( pts, radius, step = 0.2 ) {
 
 }
 
-/** A frame at every point of a path that turns as little as the path allows: tangent `t` and normals `n1`, `n2`. */
+/**
+ * A frame at every point of a path that turns as little as the path allows: tangent `t` and normals `n1`, `n2`.
+ *
+ * @param {Array<Array<number>>} pts
+ * @param {Array<number>} [up]
+ */
 export function pathFrames( pts, up = [ 0, 0, 1 ] ) {
 
 	const out = [], n = pts.length;
@@ -334,7 +391,12 @@ export function sleeve( joint, dir, r, length, cut = null, { amp = 0, inner = r 
 
 }
 
-/** The outline that wraps a set of circles [ x, y, r ], as a shape. */
+/**
+ * The outline that wraps a set of circles [ x, y, r ], as a shape.
+ *
+ * @param {Array<Array<number>>} circles
+ * @param {number} [n=24]
+ */
 export function hullShape( circles, n = 24 ) {
 
 	const pts = [];
@@ -359,7 +421,11 @@ export function hullShape( circles, n = 24 ) {
 
 }
 
-/** A closed outline through points [ x, y ], as a shape. */
+/**
+ * A closed outline through points [ x, y ], as a shape.
+ *
+ * @param {Array<Array<number>>} pts
+ */
 export function polygonShape( pts ) {
 
 	const s = new Shape();
@@ -369,7 +435,13 @@ export function polygonShape( pts ) {
 
 }
 
-/** A band of changing width along a flat centre line, with round ends, as a shape. */
+/**
+ * A band of changing width along a flat centre line, with round ends, as a shape.
+ *
+ * @param {Array<Array<number>>} pts
+ * @param {number} w0
+ * @param {number} [w1=w0]
+ */
 export function stripShape( pts, w0, w1 = w0 ) {
 
 	const n = pts.length, left = [], right = [], cap = ( p, tx, ty, w, flip ) => {
@@ -402,7 +474,16 @@ export function stripShape( pts, w0, w1 = w0 ) {
 
 }
 
-/** A rectangle with rounded corners between two corners, as a shape or a hole. */
+/**
+ * A rectangle with rounded corners between two corners, as a shape or a hole.
+ *
+ * @param {number} x0
+ * @param {number} y0
+ * @param {number} x1
+ * @param {number} y1
+ * @param {number} r
+ * @param {boolean} [hole=false]
+ */
 export function roundedRectShape( x0, y0, x1, y1, r, hole = false ) {
 
 	const s = hole ? new Path() : new Shape();
@@ -419,7 +500,14 @@ export function roundedRectShape( x0, y0, x1, y1, r, hole = false ) {
 
 }
 
-/** A regular polygon as a hole, for small bores that do not need a smooth circle. */
+/**
+ * A regular polygon as a hole, for small bores that do not need a smooth circle.
+ *
+ * @param {number} x
+ * @param {number} y
+ * @param {number} r
+ * @param {number} [n=8]
+ */
 export function holePath( x, y, r, n = 8 ) {
 
 	const p = new Path();

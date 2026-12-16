@@ -189,6 +189,11 @@ export class GasVolume extends Mesh {
 
 	}
 
+	/**
+	 * @param {WebGLRenderer} renderer
+	 * @param {Scene} scene
+	 * @param {Camera} camera
+	 */
 	onBeforeRender( renderer, scene, camera ) {
 
 		const u = this.material.uniforms;

@@ -4,16 +4,64 @@
  * @module explain/math
  */
 
+/**
+ * @param {number} x
+ * @param {number} a
+ * @param {number} b
+ * @return {number}
+ */
 export const clamp = ( x, a, b ) => x < a ? a : ( x > b ? b : x );
+
+/**
+ * @param {number} x
+ * @return {number}
+ */
 export const saturate = ( x ) => clamp( x, 0, 1 );
+
+/**
+ * @param {number} a
+ * @param {number} b
+ * @param {number} t
+ * @return {number}
+ */
 export const lerp = ( a, b, t ) => a + ( b - a ) * t;
+
+/**
+ * @param {number} a
+ * @param {number} b
+ * @param {number} x
+ * @return {number}
+ */
 export const invLerp = ( a, b, x ) => ( x - a ) / ( b - a );
+
+/**
+ * @param {number} x
+ * @param {number} a0
+ * @param {number} a1
+ * @param {number} b0
+ * @param {number} b1
+ * @return {number}
+ */
 export const remap = ( x, a0, a1, b0, b1 ) => lerp( b0, b1, invLerp( a0, a1, x ) );
 
-/** Linear ramp from 0 at `e0` to 1 at `e1`, clamped. */
+/**
+ * Linear ramp from 0 at `e0` to 1 at `e1`, clamped.
+ *
+ * @param {number} e0
+ * @param {number} e1
+ * @param {number} x
+ * @return {number}
+ */
 export const sharpstep = ( e0, e1, x ) => saturate( ( x - e0 ) / ( e1 - e0 ) );
 
-/** Hermite step, C1 continuous. */
+/**
+ * Hermite step, C1 continuous.
+ *
+ * @param {number} e0
+ * @param {number} e1
+ * @param {number} x
+ * @return {number}
+ */
 export const smoothstep = ( e0, e1, x ) => {
 
 	const t = sharpstep( e0, e1, x );
@@ -21,7 +69,14 @@ export const smoothstep = ( e0, e1, x ) => {
 
 };
 
-/** Quintic step, C2 continuous. */
+/**
+ * Quintic step, C2 continuous.
+ *
+ * @param {number} e0
+ * @param {number} e1
+ * @param {number} x
+ * @return {number}
+ */
 export const smootherstep = ( e0, e1, x ) => {
 
 	const t = sharpstep( e0, e1, x );
@@ -29,16 +84,34 @@ export const smootherstep = ( e0, e1, x ) => {
 
 };
 
-/** Interpolates in log space, for zooms and scales that span orders of magnitude. */
+/**
+ * Interpolates in log space, for zooms and scales that span orders of magnitude.
+ *
+ * @param {number} a
+ * @param {number} b
+ * @param {number} t
+ * @return {number}
+ */
 export const logLerp = ( a, b, t ) => Math.exp( lerp( Math.log( a ), Math.log( b ), t ) );
 
 /**
  * Opacity window: 0 outside [a, b], 1 inside, with smooth ramps of width `w` at both ends.
  * Use it to fade labels in and out as a parameter sweeps, so nothing ever pops.
+ *
+ * @param {number} x
+ * @param {number} a
+ * @param {number} b
+ * @param {number} w
+ * @return {number}
  */
 export const fadeWindow = ( x, a, b, w ) => smoothstep( a, a + w, x ) - smoothstep( b - w, b, x );
 
-/** Deterministic hash in [0, 1). */
+/**
+ * Deterministic hash in [0, 1).
+ *
+ * @param {number} x
+ * @return {number}
+ */
 export const hash = ( x ) => {
 
 	const s = Math.sin( x * 12.9898 ) * 43758.5453;
@@ -69,6 +142,10 @@ export function seededRandom( seed ) {
 /**
  * Exponential decay factor for elapsed time `dt` (ms) and time constant `tau` (ms).
  * Frame-rate independent replacement for "multiply velocity by k every frame".
+ *
+ * @param {number} dt
+ * @param {number} tau
+ * @return {number}
  */
 export const decay = ( dt, tau ) => Math.exp( - dt / tau );
 

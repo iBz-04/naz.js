@@ -143,6 +143,12 @@ export function tint( color, k = 0.6 ) {
  * Constant-width ink lines along a geometry's hard edges (creases above `threshold` degrees).
  * Width is in CSS px and stays exact at any zoom or pixel ratio.
  *
+ * @param {BufferGeometry} geometry
+ * @param {Object} [o]
+ * @param {number} [o.threshold=30] - Crease angle in degrees above which an edge is inked.
+ * @param {number} [o.width=1.2] - CSS px.
+ * @param {Color|number|string} [o.color=0x333333]
+ * @param {number} [o.opacity=1]
  * @return {LineSegments2} Add it as a child of the mesh it outlines.
  */
 export function inkEdges( geometry, { threshold = 30, width = 1.2, color = 0x333333, opacity = 1 } = {} ) {
@@ -310,6 +316,12 @@ void main() {
  * drawn as an inverted hull extruded by a constant pixel width. Complements `inkEdges`,
  * which only catches hard creases.
  *
+ * @param {BufferGeometry} geometry
+ * @param {Object} [o]
+ * @param {number} [o.width=1.2] - CSS px.
+ * @param {Color|number|string} [o.color=0x333333]
+ * @param {number} [o.opacity=1]
+ * @param {?Array<Plane>} [o.clippingPlanes=null]
  * @return {Mesh} Add it as a child of the mesh it outlines.
  */
 export function silhouette( geometry, { width = 1.2, color = 0x333333, opacity = 1, clippingPlanes = null } = {} ) {
@@ -372,7 +384,7 @@ export function silhouette( geometry, { width = 1.2, color = 0x333333, opacity =
  * @param {boolean} [o.silhouettes=true]
  * @param {number} [o.ghost] - Opacity of a part drawn as a ghost, through which whatever is inside it can be seen; its
  *     nearest surfaces alone are drawn, as a thin wash, with the edges on them, and it has no silhouette.
- * @return {Mesh}
+ * @return {Mesh & {material: HeadlightMaterial}}
  */
 export function inkedMesh( geometry, { color = 0xcccccc, line, lineTint = 0.6, width = 1.2, threshold = 30, strength, cap, clippingPlanes = null, silhouettes = true, ghost } = {} ) {
 
@@ -448,7 +460,7 @@ export function recolor( mesh, color, lineTint = 0.6 ) {
  * @param {number} [o.threshold=30] - Crease angle in degrees above which an edge is inked.
  * @param {BufferGeometry} [o.hull] - Geometry for the silhouette, if not the part's own.
  * @param {number} [o.minSize=0] - Creases fade away when a copy is drawn smaller than about this many CSS px, where they would only fill it with ink.
- * @return {InstancedMesh} With `updateInk()`.
+ * @return {InstancedMesh & {updateInk: function():void}} With `updateInk()`.
  */
 export function inkedInstances( geometry, count, { color = 0xcccccc, line, lineTint = 0.6, width = 1.2, threshold = 30, hull = geometry, minSize = 0 } = {} ) {
 

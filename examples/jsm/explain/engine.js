@@ -541,7 +541,13 @@ export function pressureCycle( { compression = 10, heat = 22, burn = 55, spark =
 
 }
 
-/** Linear lookup in a per-degree table such as `pressureCycle` returns. */
+/**
+ * Linear lookup in a per-degree table such as `pressureCycle` returns.
+ *
+ * @param {ArrayLike<number>} table
+ * @param {number} cycle
+ * @return {number}
+ */
 export function atCycle( table, cycle ) {
 
 	const d = ( ( cycle / DEG ) % 720 + 720 ) % 720, i = Math.floor( d );

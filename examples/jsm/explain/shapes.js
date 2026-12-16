@@ -12,6 +12,10 @@ const inv = ( a ) => Math.tan( a ) - a;
 /**
  * Outline of an involute spur gear centred at the origin, as a flat [x, y, ...] array.
  * Standard proportions: addendum = m, dedendum = 1.25 m, tooth thickness = πm/2 at the pitch circle.
+ *
+ * @param {number} teeth
+ * @param {number} module
+ * @param {number} [samples=10]
  */
 export function gearOutline( teeth, module, samples = 10 ) {
 

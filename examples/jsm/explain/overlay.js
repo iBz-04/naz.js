@@ -24,6 +24,7 @@ let _palette = null;
  * Colours for figures, read from CSS custom properties (--naz-c0 … --naz-c5,
  * --naz-ink, --naz-text, --naz-muted, --naz-paper) so the same tokens colour
  * prose spans and canvas strokes. Falls back to the defaults above.
+ * @return {{c0: string, c1: string, c2: string, c3: string, c4: string, c5: string, ink: string, text: string, muted: string, paper: string}}
  */
 export function palette( refresh = false ) {
 
@@ -119,6 +120,10 @@ export function labelSize( base = 20 ) {
 
 }
 
+/**
+ * @param {number} [size]
+ * @param {number} [weight=500]
+ */
 export function font( size = labelSize(), weight = 500, family = FONT_FAMILY, style = 'normal' ) {
 
 	return `${ style } ${ weight } ${ size }px ${ family }`;
@@ -163,6 +168,16 @@ export function label( ctx, text, x, y, { color = palette().text, size = labelSi
 /**
  * Builds a filled arrow path (shaft and head as one closed polygon, so it fills without seams).
  * Call ctx.fill() afterwards.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} x0
+ * @param {number} y0
+ * @param {number} x1
+ * @param {number} y1
+ * @param {Object} [o]
+ * @param {number} [o.width=3] - Of the shaft, px.
+ * @param {number} [o.headWidth=12]
+ * @param {number} [o.headLength=12]
  */
 export function arrowPath( ctx, x0, y0, x1, y1, { width = 3, headWidth = 12, headLength = 12 } = {} ) {
 
@@ -187,6 +202,15 @@ export function arrowPath( ctx, x0, y0, x1, y1, { width = 3, headWidth = 12, hea
 
 }
 
+/**
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} x0
+ * @param {number} y0
+ * @param {number} x1
+ * @param {number} y1
+ * @param {string} color
+ * @param {Object} [opts]
+ */
 export function arrow( ctx, x0, y0, x1, y1, color, opts ) {
 
 	arrowPath( ctx, x0, y0, x1, y1, opts );
@@ -195,6 +219,15 @@ export function arrow( ctx, x0, y0, x1, y1, color, opts ) {
 
 }
 
+/**
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} x
+ * @param {number} y
+ * @param {number} r
+ * @param {?string} [fill=null]
+ * @param {?string} [stroke=null]
+ * @param {number} [lineWidth=1.5]
+ */
 export function circle( ctx, x, y, r, fill = null, stroke = null, lineWidth = 1.5 ) {
 
 	ctx.beginPath();
@@ -243,7 +276,15 @@ export function line( ctx, x0, y0, x1, y1, color, width = 1.5, dash = null ) {
 
 }
 
-/** Strokes a polyline given as a flat [x0, y0, x1, y1, ...] array. */
+/**
+ * Strokes a polyline given as a flat [x0, y0, x1, y1, ...] array.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {ArrayLike<number>} pts
+ * @param {string} color
+ * @param {number} [width=1.5]
+ * @param {boolean} [closed=false]
+ */
 export function polyline( ctx, pts, color, width = 1.5, closed = false ) {
 
 	if ( pts.length < 4 ) return;
@@ -259,6 +300,11 @@ export function polyline( ctx, pts, color, width = 1.5, closed = false ) {
 
 /**
  * Draws a draggable handle: a soft disc that brightens on hover and grows while dragged.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Handle} handle
+ * @param {Figure} figure
+ * @param {string} [color]
  */
 export function drawHandle( ctx, handle, figure, color = palette().c3 ) {
 

@@ -42,7 +42,9 @@ export class Figure {
 	 * @param {function(Figure, number):void} [options.update] - Variable step, seconds.
 	 * @param {function(Figure, number):void} [options.step] - Fixed step, seconds.
 	 * @param {function(Figure):void} [options.reset]
-	 * @param {function(Figure, CanvasRenderingContext2D):void} options.draw
+	 * @param {function(Figure, string, any):void} [options.onParam] - Called with the key and the new value when a parameter changes.
+	 * @param {function(Figure):void} [options.resize] - Called when the figure's size changes.
+	 * @param {function(Figure, CanvasRenderingContext2D, number):void} options.draw - The last argument is the time in ms.
 	 */
 	constructor( container, options = {} ) {
 
@@ -50,7 +52,9 @@ export class Figure {
 		this.options = options;
 		this.stage = options.stage || getStage();
 		this.params = Object.assign( {}, options.params );
+		/** @type {Object<string, any>} */
 		this.state = {};
+		/** @type {Array<Handle>} */
 		this.handles = [];
 		this.control = options.control || null;
 		this.companions = new Set();
@@ -94,7 +98,11 @@ export class Figure {
 
 	// --- public API
 
-	/** Requests a repaint on the next frame (also repaints linked figures). */
+	/**
+	 * Requests a repaint on the next frame (also repaints linked figures).
+	 *
+	 * @param {boolean} [propagate=true]
+	 */
 	invalidate( propagate = true ) {
 
 		this.dirty = true;
@@ -103,7 +111,12 @@ export class Figure {
 
 	}
 
-	/** Sets a parameter, wakes a sleeping simulation and repaints. */
+	/**
+	 * Sets a parameter, wakes a sleeping simulation and repaints.
+	 *
+	 * @param {string} key
+	 * @param {any} value
+	 */
 	set( key, value ) {
 
 		if ( this.params[ key ] === value ) return;
@@ -121,7 +134,11 @@ export class Figure {
 
 	}
 
-	/** Repaints `other` whenever this figure repaints, and vice versa. */
+	/**
+	 * Repaints `other` whenever this figure repaints, and vice versa.
+	 *
+	 * @param {Figure} other
+	 */
 	link( other ) {
 
 		this.companions.add( other );
@@ -162,6 +179,10 @@ export class Figure {
 
 	}
 
+	/**
+	 * @param {Handle} handle
+	 * @return {Handle}
+	 */
 	addHandle( handle ) {
 
 		this.handles.push( handle );
@@ -176,6 +197,7 @@ export class Figure {
 	 * @param {HTMLElement} element
 	 * @param {string} key
 	 * @param {Object} [opts] - Slider options, plus `map(t) -> value` and `unmap(value) -> t`.
+	 * @return {Slider}
 	 */
 	slider( element, key, opts = {} ) {
 
@@ -189,7 +211,15 @@ export class Figure {
 
 	}
 
-	/** Creates a SegmentedControl in `element` bound to parameter `key` (the option index). */
+	/**
+	 * Creates a SegmentedControl in `element` bound to parameter `key` (the option index).
+	 *
+	 * @param {HTMLElement} element
+	 * @param {string} key
+	 * @param {Array<string>} labels
+	 * @param {Object} [opts]
+	 * @return {SegmentedControl}
+	 */
 	segmented( element, key, labels, opts = {} ) {
 
 		return new SegmentedControl( element, labels, Object.assign( { label: key }, opts, {
@@ -202,6 +232,13 @@ export class Figure {
 	/**
 	 * Renders a 3D scene through the shared stage, filling the figure (or a sub-rectangle
 	 * given in CSS px), and composites it under whatever `draw` paints next.
+	 *
+	 * @param {Scene} scene
+	 * @param {Camera} camera
+	 * @param {number} [x=0]
+	 * @param {number} [y=0]
+	 * @param {number} [w=this.width]
+	 * @param {number} [h=this.height]
 	 */
 	renderScene( scene, camera, x = 0, y = 0, w = this.width, h = this.height ) {
 
@@ -225,6 +262,7 @@ export class Figure {
 
 	// --- stage hooks
 
+	/** @return {boolean} Whether anything in the figure is moving by itself. */
 	isRunning() {
 
 		return ( this._simulating() && this.active ) || ( this.control !== null && this.control.moving );

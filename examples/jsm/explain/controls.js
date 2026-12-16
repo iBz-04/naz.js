@@ -60,7 +60,11 @@ export class Slider {
 
 	}
 
-	/** Sets the value without dragging; fires onInput unless `silent`. */
+	/**
+	 * Sets the value without dragging; fires onInput unless `silent`.
+	 *
+	 * @param {number} value
+	 */
 	set( value, silent = false ) {
 
 		value = clamp( value, 0, 1 );
@@ -185,6 +189,9 @@ export class SegmentedControl {
 
 	}
 
+	/**
+	 * @param {number} index
+	 */
 	set( index, silent = false ) {
 
 		if ( index === this.index ) return;
@@ -241,7 +248,12 @@ export function iconButton( icon, label, onClick ) {
 
 }
 
-/** Swaps a button's icon in place (play <-> pause). */
+/**
+ * Swaps a button's icon in place (play <-> pause).
+ *
+ * @param {HTMLButtonElement} button
+ * @param {string} icon
+ */
 export function setIcon( button, icon ) {
 
 	button.innerHTML = `<svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true" fill="currentColor">${ ICONS[ icon ] }</svg>`;

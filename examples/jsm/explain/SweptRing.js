@@ -160,7 +160,12 @@ export class SweptRing {
 
 	}
 
-	/** Has a section cut the ring open, and keeps the cut's outline true when the ring changes shape. */
+	/**
+	 * Has a section cut the ring open, and keeps the cut's outline true when the ring changes shape.
+	 *
+	 * @param {Section} section
+	 * @param {Object} [options]
+	 */
 	cut( section, options ) {
 
 		section.add( this.mesh, options );

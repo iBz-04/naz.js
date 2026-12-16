@@ -119,6 +119,9 @@ class Stage {
 
 	}
 
+	/**
+	 * @param {Figure} figure
+	 */
 	add( figure ) {
 
 		this.figures.add( figure );
@@ -129,6 +132,9 @@ class Stage {
 
 	}
 
+	/**
+	 * @param {Figure} figure
+	 */
 	remove( figure ) {
 
 		this.figures.delete( figure );
@@ -148,6 +154,14 @@ class Stage {
 	/**
 	 * Renders `scene` from `camera` at `width` x `height` device pixels and copies the
 	 * result into `ctx` at device-pixel origin (dx, dy).
+	 *
+	 * @param {CanvasRenderingContext2D} ctx
+	 * @param {Scene} scene
+	 * @param {Camera} camera
+	 * @param {number} width
+	 * @param {number} height
+	 * @param {number} [dx=0]
+	 * @param {number} [dy=0]
 	 */
 	renderToContext( ctx, scene, camera, width, height, dx = 0, dy = 0 ) {
 
@@ -255,7 +269,11 @@ function updateLineResolutions( scene, w, h ) {
 
 let defaultStage = null;
 
-/** The page's shared stage. */
+/**
+ * The page's shared stage.
+ *
+ * @return {Stage}
+ */
 function getStage() {
 
 	if ( defaultStage === null ) defaultStage = new Stage();

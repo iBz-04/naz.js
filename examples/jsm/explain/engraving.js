@@ -142,6 +142,9 @@ void main() {
  */
 export class EngravingMaterial extends ShaderMaterial {
 
+	/**
+	 * @param {number} [o]
+	 */
 	constructor( o = {} ) {
 
 		const around = o.hatch === 'around';

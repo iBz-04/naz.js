@@ -47,6 +47,9 @@ export class ArcBall {
 
 	}
 
+	/**
+	 * @param {Quaternion} q
+	 */
 	setQuaternion( q ) {
 
 		this.quaternion.copy( q );
@@ -66,6 +69,13 @@ export class ArcBall {
 
 	}
 
+	/**
+	 * @param {number} x
+	 * @param {number} y
+	 * @param {number} t
+	 * @param {number} width
+	 * @param {number} height
+	 */
 	begin( x, y, t, width, height ) {
 
 		this._width = width;
@@ -77,6 +87,11 @@ export class ArcBall {
 
 	}
 
+	/**
+	 * @param {number} x
+	 * @param {number} y
+	 * @param {number} t
+	 */
 	drag( x, y, t ) {
 
 		this._project( x, y, _vb );
@@ -100,6 +115,9 @@ export class ArcBall {
 
 	}
 
+	/**
+	 * @param {number} t
+	 */
 	end( t ) {
 
 		this.dragging = false;
@@ -107,7 +125,11 @@ export class ArcBall {
 
 	}
 
-	/** Advances inertia by `dt` ms. Returns true if the orientation changed. */
+	/**
+	 * Advances inertia by `dt` ms. Returns true if the orientation changed.
+	 *
+	 * @param {number} dt
+	 */
 	update( dt ) {
 
 		if ( ! this.moving ) return false;
@@ -168,6 +190,10 @@ export class Orbit {
 
 	}
 
+	/**
+	 * @param {number} [yaw]
+	 * @param {number} [pitch]
+	 */
 	setAngles( yaw, pitch ) {
 
 		if ( yaw !== undefined ) this.yaw = yaw;
@@ -188,6 +214,13 @@ export class Orbit {
 
 	}
 
+	/**
+	 * @param {number} x
+	 * @param {number} y
+	 * @param {number} t
+	 * @param {number} width
+	 * @param {number} height
+	 */
 	begin( x, y, t, width, height ) {
 
 		this._width = width;
@@ -200,6 +233,11 @@ export class Orbit {
 
 	}
 
+	/**
+	 * @param {number} x
+	 * @param {number} y
+	 * @param {number} t
+	 */
 	drag( x, y, t ) {
 
 		const s = 2 * this.speed * this.sign;
@@ -219,6 +257,9 @@ export class Orbit {
 
 	}
 
+	/**
+	 * @param {number} t
+	 */
 	end( t ) {
 
 		this.dragging = false;
@@ -226,6 +267,9 @@ export class Orbit {
 
 	}
 
+	/**
+	 * @param {number} dt
+	 */
 	update( dt ) {
 
 		if ( ! this.moving ) return false;
@@ -286,6 +330,11 @@ export class Handle {
 
 	}
 
+	/**
+	 * @param {number} x
+	 * @param {number} y
+	 * @param {Figure} figure
+	 */
 	hit( x, y, figure ) {
 
 		if ( ! this.enabled ) return false;
@@ -294,6 +343,11 @@ export class Handle {
 
 	}
 
+	/**
+	 * @param {number} x
+	 * @param {number} y
+	 * @param {Figure} figure
+	 */
 	moveTo( x, y, figure ) {
 
 		let p = { x: x / figure.width, y: y / figure.width };

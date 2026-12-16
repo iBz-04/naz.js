@@ -829,6 +829,12 @@ export function twoBone( root, target, l1, l2, pole, out ) {
 /** A thin tube whose path is rewritten in place: the brake cable that flexes as the bar turns. */
 class Cable {
 
+	/**
+	 * @param {string} color
+	 * @param {number} [radius=2.4]
+	 * @param {number} [rings=26]
+	 * @param {number} [around=6]
+	 */
 	constructor( color, radius = 2.4, rings = 26, around = 6 ) {
 
 		this.rings = rings;
@@ -851,7 +857,14 @@ class Cable {
 
 	}
 
-	/** Lays the tube along the Bézier curve through four control points. */
+	/**
+	 * Lays the tube along the Bézier curve through four control points.
+	 *
+	 * @param {Vector3} p0
+	 * @param {Vector3} p1
+	 * @param {Vector3} p2
+	 * @param {Vector3} p3
+	 */
 	set( p0, p1, p2, p3 ) {
 
 		const g = this.mesh.geometry, pos = g.attributes.position.array, nor = g.attributes.normal.array, n = this.rings, m = this.around;
