@@ -14,6 +14,7 @@ The source is at https://github.com/iBz-04/naz.js under the MIT licence. Import 
 - [Examples](https://www.nazjs.site/site/docs/examples.html): live figures with links to their source, among them gears, a four-cylinder engine, a cutaway, a piston assembly, a spring, a globe, a wind tunnel, a wing, a gas, orbits, a giant impact and a string
 - [Mechanical](https://www.nazjs.site/site/docs/mechanical.html): mechanical subjects, each as an article of live figures
 - [The piston engine](https://www.nazjs.site/site/docs/mechanical/engine.html): an article on how a piston engine works, whose chapters are lists of figures built on `EngineModel`
+- [The bicycle](https://www.nazjs.site/site/docs/mechanical/bicycle.html): an article on how a bicycle works, from forces and moments to wheels and the frame
 - [Physics](https://www.nazjs.site/site/docs/physics.html): subjects from physics, each as an article of live figures and simulations
 - [The airfoil](https://www.nazjs.site/site/docs/physics/airfoil.html): an article on how a wing makes lift, from wind bending a field of grass to the flow round an airfoil
 
