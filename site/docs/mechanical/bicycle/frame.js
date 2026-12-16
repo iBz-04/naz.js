@@ -6,7 +6,7 @@ import { LineSegmentsGeometry } from 'naz.js/addons/lines/LineSegmentsGeometry.j
 import { LineMaterial } from 'naz.js/addons/lines/LineMaterial.js';
 import { mergeGeometries } from 'naz.js/addons/utils/BufferGeometryUtils.js';
 import {
-	Figure, Handle, HeadlightMaterial, getStage, parts, palette, withAlpha, shade, label, labelSize, font, line, circle, arrowPath, drawHandle,
+	Figure, Handle, HeadlightMaterial, place, tone, forceArrow, turnArrow, numeral, getStage, parts, palette, withAlpha, shade, label, labelSize, font, line, circle, drawHandle,
 	silhouette, tint, smoothstep, clamp, lerp
 } from 'naz.js/explain';
 import { stage, part } from '../../common.js';
@@ -901,27 +901,6 @@ function recolor( mesh, color ) {
 const _ink = /*@__PURE__*/ new Color();
 const _v = /*@__PURE__*/ new Vector3();
 
-/**
- * Where a point of an object lands on a figure, in CSS pixels, without making anything new.
- *
- * @param {{width: number, height: number}} f
- * @param {Object3D} object
- * @param {Camera} camera
- * @param {number} x
- * @param {number} y
- * @param {number} z
- * @param {{x: number, y: number}} out
- * @return {Object} `out`.
- */
-function toScreen( f, object, camera, x, y, z, out ) {
-
-	object.localToWorld( _v.set( x, y, z ) ).project( camera );
-	out.x = ( _v.x * 0.5 + 0.5 ) * f.width;
-	out.y = ( - _v.y * 0.5 + 0.5 ) * f.height;
-	return out;
-
-}
-
 // --- the bicycle, in millimetres: x forwards, y up, with the bottom bracket at the origin ---------------
 
 const HEAD_ANGLE = 73 * DEG, SEAT_ANGLE = 73.5 * DEG, WHEEL_RADIUS = 340, AXLE_HEIGHT = 70, RAKE = 45;
@@ -1518,67 +1497,6 @@ const NONE = [ 0, 0 ];
 
 // --- drawing over the figures ----------------------------------------------------------------------
 
-const _shape = { width: 0, headWidth: 0, headLength: 0 };
-
-/**
- * A force drawn as a filled arrow with a darker rim, whose head shrinks away as the arrow gets short.
- *
- * @param {CanvasRenderingContext2D} ctx
- * @param {number} x0
- * @param {number} y0
- * @param {number} x1 - The tip.
- * @param {number} y1
- * @param {string} color
- * @param {number} [size=1] - Scale of the shaft and head.
- */
-function forceArrow( ctx, x0, y0, x1, y1, color, size = 1 ) {
-
-	const length = Math.hypot( x1 - x0, y1 - y0 ), k = size * Math.min( 1, length / 24 );
-	if ( length < 1.5 ) return;
-	_shape.width = 6.5 * k;
-	_shape.headWidth = 17 * k;
-	_shape.headLength = 15 * k;
-	arrowPath( ctx, x0, y0, x1, y1, _shape );
-	ctx.fillStyle = color;
-	ctx.fill();
-	ctx.lineWidth = 1.3;
-	ctx.strokeStyle = shade( color, 0.62 );
-	ctx.stroke();
-
-}
-
-/**
- * A moment drawn as an arrow bent round a point.
- *
- * @param {CanvasRenderingContext2D} ctx
- * @param {number} x
- * @param {number} y
- * @param {number} r - Radius of the arc, px.
- * @param {number} from - Angle the arrow starts at, radians, measured clockwise on screen from +x.
- * @param {number} sweep - Angle it turns through; negative runs the other way.
- * @param {string} color
- * @param {number} [size=1]
- */
-function turnArrow( ctx, x, y, r, from, sweep, color, size = 1 ) {
-
-	const k = size * smoothstep( 0.05, 0.9, Math.abs( sweep ) ), w = 6.5 * k, head = 15 * k / r * Math.sign( sweep ), to = from + sweep;
-	if ( Math.abs( sweep ) < 0.05 ) return;
-	const body = to - head, ccw = sweep < 0;
-	ctx.beginPath();
-	ctx.arc( x, y, r + w / 2, from, body, ccw );
-	ctx.lineTo( x + ( r + 8.5 * k ) * Math.cos( body ), y + ( r + 8.5 * k ) * Math.sin( body ) );
-	ctx.lineTo( x + r * Math.cos( to ), y + r * Math.sin( to ) );
-	ctx.lineTo( x + ( r - 8.5 * k ) * Math.cos( body ), y + ( r - 8.5 * k ) * Math.sin( body ) );
-	ctx.arc( x, y, r - w / 2, body, from, ! ccw );
-	ctx.closePath();
-	ctx.fillStyle = color;
-	ctx.fill();
-	ctx.lineWidth = 1.3;
-	ctx.strokeStyle = shade( color, 0.62 );
-	ctx.stroke();
-
-}
-
 /**
  * A reading in a soft rounded box.
  *
@@ -1664,9 +1582,6 @@ function stressHex() {
 
 }
 
-/** A number as text with a true minus sign. */
-const numeral = ( v, digits = 0 ) => v.toFixed( digits ).replace( '-', '−' ).replace( /^−(0(\.0+)?)$/, '$1' );
-
 // --- figures of the whole frame ---------------------------------------------------------------------
 
 const _s0 = { x: 0, y: 0 }, _s1 = { x: 0, y: 0 }, _n = { x: 0, y: 0 }, _r = { x: 0, y: 0 };
@@ -1704,7 +1619,7 @@ function bikeFigure( container, o ) {
 		point( name, dx, dy, dz, out ) {
 
 			bike.at( name, kit.scale, _n );
-			return toScreen( kit.fig, s.root, s.camera, _n.x + dx, _n.y + dy, dz, out );
+			return place( kit.fig, s.root, s.camera, _n.x + dx, _n.y + dy, dz, out );
 
 		},
 		// a load of `fx`, `fy` newtons on a joint, drawn with its tip on the joint (or off it by dx, dy, dz)
@@ -1712,7 +1627,7 @@ function bikeFigure( container, o ) {
 
 			kit.point( name, dx, dy, dz, _s1 );
 			kit.point( name, dx - fx * reach, dy - fy * reach, dz, _s0 );
-			forceArrow( kit.fig.ctx, _s0.x, _s0.y, _s1.x, _s1.y, color, Math.min( 1, kit.fig.width / 560 ) );
+			forceArrow( kit.fig.ctx, _s0.x, _s0.y, _s1.x, _s1.y, tone( color ), Math.min( 1, kit.fig.width / 560 ) );
 			return _s0;
 
 		}
@@ -2021,9 +1936,9 @@ function barStage( half, centre ) {
 	s.aim = ( f ) => {
 
 		s.frame( f, half, c );
-		toScreen( f, s.root, s.camera, 0, 0, 0, o );
-		toScreen( f, s.root, s.camera, 1, 0, 0, ex );
-		toScreen( f, s.root, s.camera, 0, 1, 0, ey );
+		place( f, s.root, s.camera, 0, 0, 0, o );
+		place( f, s.root, s.camera, 1, 0, 0, ex );
+		place( f, s.root, s.camera, 0, 1, 0, ey );
 		ex.x -= o.x;
 		ex.y -= o.y;
 		ey.x -= o.x;
@@ -2107,8 +2022,8 @@ function supportForce( ctx, s, x, y, dx, dy, force, color ) {
 	if ( length < 4 ) return;
 	s.toFigure( x, y, _s0 );
 	s.toFigure( x + dx * length, y + dy * length, _s1 );
-	if ( force < 0 ) forceArrow( ctx, _s1.x, _s1.y, _s0.x, _s0.y, color, 0.85 );
-	else forceArrow( ctx, _s0.x, _s0.y, _s1.x, _s1.y, color, 0.85 );
+	if ( force < 0 ) forceArrow( ctx, _s1.x, _s1.y, _s0.x, _s0.y, tone( color ), 0.85 );
+	else forceArrow( ctx, _s0.x, _s0.y, _s1.x, _s1.y, tone( color ), 0.85 );
 
 }
 
@@ -2271,7 +2186,7 @@ function squareFigure( container, modeEl ) {
 				supportForce( ctx, s, d, - 122, 0, - 1, - r.y, P.c2 );
 				s.toFigure( a, L, _s0 );
 				s.toFigure( a + state.hx, L + state.hy, _s1 );
-				forceArrow( ctx, _s0.x, _s0.y, _s1.x, _s1.y, P.c5 );
+				forceArrow( ctx, _s0.x, _s0.y, _s1.x, _s1.y, tone( P.c5 ) );
 				if ( ! handle.active ) {
 
 					handle.x = _s1.x / f.width;
@@ -2390,7 +2305,7 @@ function triangleFigure( container ) {
 
 			s.toFigure( 0, H, _s0 );
 			s.toFigure( state.hx, H + state.hy, _s1 );
-			forceArrow( ctx, _s0.x, _s0.y, _s1.x, _s1.y, P.c5 );
+			forceArrow( ctx, _s0.x, _s0.y, _s1.x, _s1.y, tone( P.c5 ) );
 			if ( ! handle.active ) {
 
 				handle.x = _s1.x / f.width;
@@ -2572,9 +2487,9 @@ function beamFigure( container, o ) {
 
 			s.frame( f, 290, centre );
 			f.renderScene( s.scene, s.camera );
-			toScreen( f, s.root, s.camera, info.tipX, info.tipY + 3, 0, _s1 );
-			toScreen( f, s.root, s.camera, info.tipX, info.tipY + 3 + 40 + sec.load * 0.45, 0, _s0 );
-			forceArrow( ctx, _s0.x, _s0.y, _s1.x, _s1.y, P.c5, Math.min( 1, f.width / 560 ) );
+			place( f, s.root, s.camera, info.tipX, info.tipY + 3, 0, _s1 );
+			place( f, s.root, s.camera, info.tipX, info.tipY + 3 + 40 + sec.load * 0.45, 0, _s0 );
+			forceArrow( ctx, _s0.x, _s0.y, _s1.x, _s1.y, tone( P.c5 ), Math.min( 1, f.width / 560 ) );
 			label( ctx, `${ Math.round( sec.load ) } N`, _s0.x, _s0.y - labelSize( 15 ) * 0.8, { color: shade( P.c5, 0.9 ), size: labelSize( 15 ) } );
 			if ( o.range ) stressKey( ctx, labelSize( 13 ), f.height - labelSize( 13 ) * 2.6 - 9, Math.min( 150, f.width * 0.3 ), o.range );
 			o.read( f, ctx, info );
@@ -2685,9 +2600,9 @@ function fibreFigure( container, bendEl ) {
 			// the moments that bend it, one at each end
 			const turn = 0.5 + 3.4 * f.params.bend, k = Math.min( 1, w / 620 );
 			at( - 0.5, 0, _s0 );
-			turnArrow( ctx, _s0.x - depth * 0.62, _s0.y, depth * 0.3, Math.PI * 0.5 - 0.2, turn, P.c5, k );
+			turnArrow( ctx, _s0.x - depth * 0.62, _s0.y, depth * 0.3, Math.PI * 0.5 - 0.2, turn, tone( P.c5 ), k );
 			at( 0.5, 0, _s0 );
-			turnArrow( ctx, _s0.x + depth * 0.62, _s0.y, depth * 0.3, Math.PI * 0.5 + 0.2, - turn, P.c5, k );
+			turnArrow( ctx, _s0.x + depth * 0.62, _s0.y, depth * 0.3, Math.PI * 0.5 + 0.2, - turn, tone( P.c5 ), k );
 
 			// the top, middle and bottom lines laid out straight, against their length before bending
 			const y0 = h * 0.7, gap = size * 1.75, x0 = cx - L / 2, names = [ 'top', 'middle', 'underside' ];
@@ -2750,9 +2665,9 @@ function cutFigure( container, cutEl, loadEl ) {
 
 			// the whole beam, its load and the push of each support
 			slab( x0, y1, L, 1 );
-			forceArrow( ctx, x0 + L * a, y1 - depth / 2 - LOAD * reach, x0 + L * a, y1 - depth / 2 - 1, P.c5, k );
-			forceArrow( ctx, x0, y1 + depth / 2 + left * reach, x0, y1 + depth / 2 + 1, teal, k );
-			forceArrow( ctx, x0 + L, y1 + depth / 2 + right * reach, x0 + L, y1 + depth / 2 + 1, teal, k );
+			forceArrow( ctx, x0 + L * a, y1 - depth / 2 - LOAD * reach, x0 + L * a, y1 - depth / 2 - 1, tone( P.c5 ), k );
+			forceArrow( ctx, x0, y1 + depth / 2 + left * reach, x0, y1 + depth / 2 + 1, tone( teal ), k );
+			forceArrow( ctx, x0 + L, y1 + depth / 2 + right * reach, x0 + L, y1 + depth / 2 + 1, tone( teal ), k );
 			label( ctx, `${ LOAD } N`, x0 + L * a, y1 - depth / 2 - LOAD * reach - size * 0.8, { color: shade( P.c5, 0.9 ), size } );
 			label( ctx, `${ Math.round( left ) } N`, x0 - size * 0.7, y1 + depth / 2 + size * 1.1, { color: shade( teal, 0.85 ), size, align: 'right' } );
 			label( ctx, `${ Math.round( right ) } N`, x0 + L + size * 0.7, y1 + depth / 2 + size * 1.1, { color: shade( teal, 0.85 ), size, align: 'left' } );
@@ -2761,13 +2676,13 @@ function cutFigure( container, cutEl, loadEl ) {
 			// the part to the left of the cut on its own, with what the rest of the beam does to its cut face
 			slab( x0 + L * c, y2, L * ( 1 - c ), 0.22 );
 			slab( x0, y2, L * c, 1 );
-			forceArrow( ctx, x0, y2 + depth / 2 + left * reach, x0, y2 + depth / 2 + 1, teal, k );
-			if ( a < c ) forceArrow( ctx, x0 + L * a, y2 - depth / 2 - LOAD * reach, x0 + L * a, y2 - depth / 2 - 1, P.c5, k );
+			forceArrow( ctx, x0, y2 + depth / 2 + left * reach, x0, y2 + depth / 2 + 1, tone( teal ), k );
+			if ( a < c ) forceArrow( ctx, x0 + L * a, y2 - depth / 2 - LOAD * reach, x0 + L * a, y2 - depth / 2 - 1, tone( P.c5 ), k );
 			const xc = x0 + L * c, yellow = shade( P.c0, 0.95 ), pink = P.c4;
-			if ( shear > 0 ) forceArrow( ctx, xc + 3, y2 - depth / 2, xc + 3, y2 - depth / 2 + shear * reach, yellow, k );
-			else forceArrow( ctx, xc + 3, y2 + depth / 2, xc + 3, y2 + depth / 2 + shear * reach, yellow, k );
+			if ( shear > 0 ) forceArrow( ctx, xc + 3, y2 - depth / 2, xc + 3, y2 - depth / 2 + shear * reach, tone( yellow ), k );
+			else forceArrow( ctx, xc + 3, y2 + depth / 2, xc + 3, y2 + depth / 2 + shear * reach, tone( yellow ), k );
 			const turn = 3.6 * moment / ( LOAD * LENGTH / 4 ), r = depth * 1.5 + 6;
-			turnArrow( ctx, xc + r * 0.55, y2, r, Math.PI * 0.5, - Math.min( turn, 4.6 ), pink, k );
+			turnArrow( ctx, xc + r * 0.55, y2, r, Math.PI * 0.5, - Math.min( turn, 4.6 ), tone( pink ), k );
 			const tx = Math.min( xc + r * 1.6 + size * 0.8, w - size * 10.5 ), ty = y2 + ( xc + r * 1.6 + size * 0.8 > w - size * 10.5 ? r + size * 1.2 : 0 );
 			label( ctx, `shear ${ numeral( Math.abs( shear ) ) } N`, tx, ty - size * 0.75, { color: shade( P.c0, 0.75 ), size, align: 'left' } );
 			label( ctx, `moment ${ numeral( moment ) } N m`, tx, ty + size * 0.75, { color: shade( pink, 0.85 ), size, align: 'left' } );
@@ -2889,9 +2804,9 @@ function twistFigure( container, torqueEl, kindEl ) {
 			s.frame( f, 170, centre );
 			f.renderScene( s.scene, s.camera );
 			const force = f.params.torque / ( ARM / 1000 ), x = LENGTH / 2 - 12, y = - ARM * Math.sin( twist ), z = ARM * Math.cos( twist );
-			toScreen( f, s.root, s.camera, x, y + 14, z, _s1 );
-			toScreen( f, s.root, s.camera, x, y + 14 + 24 + force * 0.3, z, _s0 );
-			forceArrow( ctx, _s0.x, _s0.y, _s1.x, _s1.y, P.c5, Math.min( 1, f.width / 560 ) );
+			place( f, s.root, s.camera, x, y + 14, z, _s1 );
+			place( f, s.root, s.camera, x, y + 14 + 24 + force * 0.3, z, _s0 );
+			forceArrow( ctx, _s0.x, _s0.y, _s1.x, _s1.y, tone( P.c5 ), Math.min( 1, f.width / 560 ) );
 			label( ctx, `${ Math.round( force ) } N`, _s0.x, _s0.y - labelSize( 15 ) * 0.8, { color: shade( P.c5, 0.9 ), size: labelSize( 15 ) } );
 			readings( f, ctx, [ `twists ${ ( twist / DEG ).toFixed( 1 ) }°`, `torque ${ f.params.torque } N m`, `up to ${ Math.round( stress ) } MPa` ] );
 			const size = labelSize( 16 );
@@ -2934,8 +2849,8 @@ export const figures = [
 					const size = labelSize( 15 );
 					for ( const [ name, x, y, lx, ly ] of TUBE_NAMES ) {
 
-						toScreen( f, kit.root, kit.camera, x, y, 0, _s0 );
-						toScreen( f, kit.root, kit.camera, lx, ly, 0, _s1 );
+						place( f, kit.root, kit.camera, x, y, 0, _s0 );
+						place( f, kit.root, kit.camera, lx, ly, 0, _s1 );
 						line( ctx, _s0.x, _s0.y, _s1.x, _s1.y, withAlpha( P.ink, 0.5 ), 1 );
 						circle( ctx, _s0.x, _s0.y, 2.4, P.ink );
 						label( ctx, name, _s1.x + ( lx < x ? - 5 : 5 ), _s1.y, { color: P.text, size, align: lx < x ? 'right' : 'left' } );
@@ -2978,8 +2893,8 @@ export const figures = [
 				draw( f, ctx, kit ) {
 
 					const size = labelSize( 15 ), red = shade( P.c5, 0.9 ), teal = shade( P.c2, 0.85 ), up = size * 0.8;
-					toScreen( f, kit.root, kit.camera, - 830, GROUND, 0, _s0 );
-					toScreen( f, kit.root, kit.camera, 1010, GROUND, 0, _s1 );
+					place( f, kit.root, kit.camera, - 830, GROUND, 0, _s0 );
+					place( f, kit.root, kit.camera, 1010, GROUND, 0, _s1 );
 					line( ctx, _s0.x, _s0.y, _s1.x, _s1.y, withAlpha( P.ink, 0.3 ), 1.2 );
 					let p = kit.force( 'P', 0, - w.saddle, P.c5, - 12, 40 );
 					label( ctx, `${ Math.round( w.saddle ) } N`, p.x, p.y - up, { color: red, size, alpha: smoothstep( 15, 40, w.saddle ) } );
