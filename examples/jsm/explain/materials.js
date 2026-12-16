@@ -5,12 +5,13 @@
  * @module explain/materials
  */
 
-import { BackSide, Color, DoubleSide, FrontSide, EdgesGeometry, ShaderMaterial, UniformsLib, UniformsUtils, Vector2, Mesh } from 'naz.js';
+import { BackSide, Color, DoubleSide, FrontSide, EdgesGeometry, InstancedMesh, ShaderMaterial, UniformsLib, UniformsUtils, Vector2, Vector3, Vector4, Mesh, MeshBasicMaterial } from 'naz.js';
 import { LineSegments2 } from 'naz.js/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'naz.js/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'naz.js/addons/lines/LineMaterial.js';
 import { mergeVertices } from 'naz.js/addons/utils/BufferGeometryUtils.js';
 import { getStage } from './Stage.js';
+import { smoothstep } from './math.js';
 
 const headlightVertex = /* glsl */`
 #include <common>
@@ -369,13 +370,15 @@ export function silhouette( geometry, { width = 1.2, color = 0x333333, opacity =
  * @param {'none'|'flat'|'hatch'} [o.cap]
  * @param {Array<Plane>} [o.clippingPlanes]
  * @param {boolean} [o.silhouettes=true]
+ * @param {number} [o.ghost] - Opacity of a part drawn as a ghost, through which whatever is inside it can be seen; its
+ *     nearest surfaces alone are drawn, as a thin wash, with the edges on them, and it has no silhouette.
  * @return {Mesh}
  */
-export function inkedMesh( geometry, { color = 0xcccccc, line, lineTint = 0.6, width = 1.2, threshold = 30, strength, cap, clippingPlanes = null, silhouettes = true } = {} ) {
+export function inkedMesh( geometry, { color = 0xcccccc, line, lineTint = 0.6, width = 1.2, threshold = 30, strength, cap, clippingPlanes = null, silhouettes = true, ghost } = {} ) {
 
 	if ( line === undefined ) line = tint( color, lineTint );
 	const mesh = new Mesh( geometry, new HeadlightMaterial( { color, strength, cap, clippingPlanes } ) );
-	if ( silhouettes ) mesh.add( silhouette( geometry, { width, color: line, clippingPlanes } ) );
+	if ( silhouettes && ghost === undefined ) mesh.add( silhouette( geometry, { width, color: line, clippingPlanes } ) );
 	const edges = inkEdges( geometry, { threshold, width, color: line } );
 	if ( clippingPlanes ) {
 
@@ -386,6 +389,120 @@ export function inkedMesh( geometry, { color = 0xcccccc, line, lineTint = 0.6, w
 
 	mesh.add( edges );
 	mesh.userData.ink = line;
+	if ( ghost !== undefined ) {
+
+		// a first pass lays down the part's depth alone, then its nearest surfaces are washed over
+		// whatever is inside, and its edges are inked last so that the hidden ones stay hidden
+		const veil = new Mesh( geometry, new MeshBasicMaterial( { colorWrite: false, transparent: true, clippingPlanes } ) );
+		veil.renderOrder = 4;
+		mesh.add( veil );
+		mesh.renderOrder = 5;
+		mesh.material.transparent = true;
+		mesh.material.uniforms.opacity.value = ghost;
+		edges.renderOrder = 6;
+		edges.material.transparent = true;
+
+	}
+
+	return mesh;
+
+}
+
+const _ink = /*@__PURE__*/ new Color(), _viewport = /*@__PURE__*/ new Vector4(), _position = /*@__PURE__*/ new Vector3(), _eye = /*@__PURE__*/ new Vector3();
+
+/**
+ * Changes the colour of a part made with `inkedMesh`, and its outline with it, without creating
+ * anything, so that a part can show a value that changes every frame.
+ *
+ * @param {Mesh} mesh
+ * @param {Color|number|string} color
+ * @param {number} [lineTint=0.6]
+ */
+export function recolor( mesh, color, lineTint = 0.6 ) {
+
+	if ( mesh.userData.shown === color && typeof color !== 'object' ) return;
+	mesh.userData.shown = color;
+	mesh.material.color.set( color );
+	_ink.set( color ).convertLinearToSRGB().multiplyScalar( lineTint ).convertSRGBToLinear();
+	for ( const child of mesh.children ) {
+
+		if ( child.material.isLineMaterial ) child.material.color.copy( _ink );
+		else if ( child.material.uniforms && child.material.uniforms.color ) child.material.uniforms.color.value.copy( _ink );
+
+	}
+
+}
+
+/**
+ * Many copies of one part in the standard look, such as the links of a chain or the balls of a
+ * bearing, drawn together. Fill `instanceMatrix`, then call `updateInk` to carry the crease
+ * lines along with the copies.
+ *
+ * @param {BufferGeometry} geometry
+ * @param {number} count
+ * @param {Object} [o]
+ * @param {Color|number|string} [o.color=0xcccccc]
+ * @param {Color|number|string} [o.line] - Outline colour; defaults to `tint( color, lineTint )`.
+ * @param {number} [o.lineTint=0.6]
+ * @param {number} [o.width=1.2] - Outline width, CSS px.
+ * @param {number} [o.threshold=30] - Crease angle in degrees above which an edge is inked.
+ * @param {BufferGeometry} [o.hull] - Geometry for the silhouette, if not the part's own.
+ * @param {number} [o.minSize=0] - Creases fade away when a copy is drawn smaller than about this many CSS px, where they would only fill it with ink.
+ * @return {InstancedMesh} With `updateInk()`.
+ */
+export function inkedInstances( geometry, count, { color = 0xcccccc, line, lineTint = 0.6, width = 1.2, threshold = 30, hull = geometry, minSize = 0 } = {} ) {
+
+	if ( line === undefined ) line = tint( color, lineTint );
+	const mesh = new InstancedMesh( geometry, new HeadlightMaterial( { color, cap: 'none' } ), count );
+	const edge = silhouette( hull, { width, color: line } ), outline = new InstancedMesh( edge.geometry, edge.material, count );
+	outline.instanceMatrix = mesh.instanceMatrix;
+	outline.renderOrder = - 1;
+
+	const lines = inkEdges( geometry, { threshold, width, color: line } ), one = lines.geometry.attributes.instanceStart.data.array, n = one.length / 3;
+	const all = new Float32Array( one.length * count );
+	lines.geometry.setPositions( all );
+	const buffer = lines.geometry.attributes.instanceStart.data;
+	mesh.add( outline, lines );
+	for ( const o of [ mesh, outline, lines ] ) o.frustumCulled = false;
+
+	mesh.updateInk = () => {
+
+		const m = mesh.instanceMatrix.array, out = buffer.array;
+		for ( let i = 0, k = 0; i < count; i ++ ) {
+
+			const o = i * 16;
+			for ( let j = 0; j < n; j ++, k += 3 ) {
+
+				const x = one[ 3 * j ], y = one[ 3 * j + 1 ], z = one[ 3 * j + 2 ];
+				out[ k ] = m[ o ] * x + m[ o + 4 ] * y + m[ o + 8 ] * z + m[ o + 12 ];
+				out[ k + 1 ] = m[ o + 1 ] * x + m[ o + 5 ] * y + m[ o + 9 ] * z + m[ o + 13 ];
+				out[ k + 2 ] = m[ o + 2 ] * x + m[ o + 6 ] * y + m[ o + 10 ] * z + m[ o + 14 ];
+
+			}
+
+		}
+
+		buffer.needsUpdate = true;
+		mesh.instanceMatrix.needsUpdate = true;
+
+	};
+
+	if ( minSize > 0 ) {
+
+		geometry.computeBoundingSphere();
+		const ratio = getStage().pixelRatio, size = 2 * geometry.boundingSphere.radius;
+		mesh.onBeforeRender = ( renderer, scene, camera ) => {
+
+			// how large one copy is on the figure: lines that would crowd it are thinned until they vanish
+			renderer.getCurrentViewport( _viewport );
+			const depth = camera.isPerspectiveCamera ? Math.max( 1e-6, mesh.getWorldPosition( _position ).distanceTo( camera.getWorldPosition( _eye ) ) ) : 1;
+			const px = size * mesh.matrixWorld.getMaxScaleOnAxis() * camera.projectionMatrix.elements[ 5 ] * _viewport.w / 2 / depth / ratio;
+			lines.material.linewidth = width * ratio * smoothstep( minSize * 0.75, minSize * 1.5, px );
+
+		};
+
+	}
+
 	return mesh;
 
 }
