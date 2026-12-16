@@ -1,99 +1,13 @@
 // Velocity: the random motion of molecules, how it averages into the velocity of the air, and
 // how that velocity depends on who measures it.
 import { BufferGeometry, BufferAttribute, Points, ShaderMaterial, Color, Vector2, DynamicDrawUsage, Group } from 'naz.js';
-import { Figure, palette, withAlpha, shade, label, labelSize, arrowPath, circle, smoothstep, fadeWindow, clamp, lerp } from 'naz.js/explain';
+import { Figure, palette, withAlpha, shade, label, labelSize, place, seededRandom, vectorArrow, circle, smoothstep, fadeWindow, clamp, lerp } from 'naz.js/explain';
 import { ParticleGas, AirfoilFlow } from 'naz.js/explain/sim';
 import { stage, callout } from '../../common.js';
 
 // --- small shared helpers ------------------------------------------------------------------------
 
 const DASH = [ 5, 4 ], DOTS = [ 1.5, 3.5 ];
-
-/**
- * A repeatable random number generator, so that every visit starts from the same gas.
- *
- * @param {number} seed
- * @return {function():number} Values from 0 up to 1.
- */
-function seeded( seed ) {
-
-	let a = seed >>> 0;
-	return () => {
-
-		a = ( a + 0x6D2B79F5 ) >>> 0;
-		let t = a;
-		t = Math.imul( t ^ ( t >>> 15 ), t | 1 );
-		t ^= t + Math.imul( t ^ ( t >>> 7 ), t | 61 );
-		return ( ( t ^ ( t >>> 14 ) ) >>> 0 ) / 4294967296;
-
-	};
-
-}
-
-/**
- * Where a point of an object lands under an orthographic camera that looks down −z, without
- * allocating: `out.x`, `out.y` are CSS pixels and `out.z` grows towards the viewer.
- *
- * @param {Object3D} object - Its `matrixWorld` must be current.
- * @param {OrthographicCamera} camera
- * @param {number} w - Width of the area the scene is drawn in.
- * @param {number} h
- * @param {number} x
- * @param {number} y
- * @param {number} z
- * @param {{x: number, y: number, z: number}} out
- * @return {{x: number, y: number, z: number}}
- */
-function toScreen( object, camera, w, h, x, y, z, out ) {
-
-	const e = object.matrixWorld.elements;
-	const wx = e[ 0 ] * x + e[ 4 ] * y + e[ 8 ] * z + e[ 12 ], wy = e[ 1 ] * x + e[ 5 ] * y + e[ 9 ] * z + e[ 13 ];
-	out.x = ( wx - camera.left ) / ( camera.right - camera.left ) * w;
-	out.y = ( camera.top - wy ) / ( camera.top - camera.bottom ) * h;
-	out.z = e[ 2 ] * x + e[ 6 ] * y + e[ 10 ] * z + e[ 14 ];
-	return out;
-
-}
-
-const _head = { width: 3, headWidth: 12, headLength: 12 };
-
-/**
- * A filled arrow whose head shrinks with it, so that a short arrow stays an arrow, with an
- * optional outline that keeps it readable over a busy background.
- *
- * @param {CanvasRenderingContext2D} ctx
- * @param {number} x0
- * @param {number} y0
- * @param {number} x1
- * @param {number} y1
- * @param {string} color
- * @param {number} [width=3] - Shaft width, px.
- * @param {?string} [outline=null]
- * @param {number} [alpha=1]
- */
-function vector( ctx, x0, y0, x1, y1, color, width = 3, outline = null, alpha = 1 ) {
-
-	const len = Math.hypot( x1 - x0, y1 - y0 );
-	if ( len < 0.75 || alpha <= 0 ) return;
-	const k = Math.min( 1, len / ( width * 7 ) );
-	_head.width = width * ( 0.45 + 0.55 * k );
-	_head.headWidth = width * 3.6 * ( 0.35 + 0.65 * k );
-	_head.headLength = width * 4 * k;
-	ctx.globalAlpha = alpha;
-	arrowPath( ctx, x0, y0, x1, y1, _head );
-	if ( outline ) {
-
-		ctx.lineWidth = 2.5;
-		ctx.strokeStyle = outline;
-		ctx.stroke();
-
-	}
-
-	ctx.fillStyle = color;
-	ctx.fill();
-	ctx.globalAlpha = 1;
-
-}
 
 // --- molecules -------------------------------------------------------------------------------------
 
@@ -209,26 +123,25 @@ const _corners = new Float32Array( 24 ), _c = { x: 0, y: 0, z: 0 };
  * contents are rendered) and false to draw the other nine (after).
  *
  * @param {CanvasRenderingContext2D} ctx
+ * @param {Figure} view
  * @param {Object3D} root
  * @param {OrthographicCamera} camera
- * @param {number} w
- * @param {number} h
  * @param {number} half - Half the cube's side.
  * @param {?boolean} back - null draws all twelve.
  * @param {string} color
  * @param {number} width
  * @param {Array<number>} dash
  */
-function cubeEdges( ctx, root, camera, w, h, half, back, color, width, dash ) {
+function cubeEdges( ctx, view, root, camera, half, back, color, width, dash ) {
 
 	let far = 0;
 	for ( let k = 0; k < 8; k ++ ) {
 
-		toScreen( root, camera, w, h, k & 1 ? half : - half, k & 2 ? half : - half, k & 4 ? half : - half, _c );
+		place( view, root, camera, k & 1 ? half : - half, k & 2 ? half : - half, k & 4 ? half : - half, _c );
 		_corners[ k * 3 ] = _c.x;
 		_corners[ k * 3 + 1 ] = _c.y;
 		_corners[ k * 3 + 2 ] = _c.z;
-		if ( _c.z < _corners[ far * 3 + 2 ] ) far = k;
+		if ( _c.z > _corners[ far * 3 + 2 ] ) far = k;
 
 	}
 
@@ -275,7 +188,7 @@ const KMH = 3.6;
 function gasFigure( container, { description, seed, faded = false, tracked = 0, parcel = false, windy = false, time, wind, size } ) {
 
 	const P = palette(), N = 2000, R = 0.02;
-	const gas = new ParticleGas( { count: N, radius: R, boundary: [ 'periodic', 'periodic', 'periodic' ], speed: 1, random: seeded( seed ) } );
+	const gas = new ParticleGas( { count: N, radius: R, boundary: [ 'periodic', 'periodic', 'periodic' ], speed: 1, random: seededRandom( seed ) } );
 	const cloud = moleculeCloud( N, { radius: R, color: faded ? '#9AA0A6' : '#5B6168', markColor: P.c5, paper: P.paper, alpha: faded ? 0.3 : 1 } );
 	const marks = new Float32Array( N );
 	const { scene, root, camera, control, frame } = stage( { euler: [ 0.42, - 0.55, 0 ] } );
@@ -339,28 +252,28 @@ function gasFigure( container, { description, seed, faded = false, tracked = 0, 
 			}
 
 			cloud.update( x, marks );
-			cubeEdges( ctx, root, camera, W, H, 1, true, hidden, 1.2, DASH );
+			cubeEdges( ctx, view, root, camera, 1, true, hidden, 1.2, DASH );
 			f.renderScene( scene, camera, 0, 0, W, H );
-			cubeEdges( ctx, root, camera, W, H, 1, false, edge, 1.2, DASH );
+			cubeEdges( ctx, view, root, camera, 1, false, edge, 1.2, DASH );
 
 			// each marked molecule's velocity, fading where the molecule leaves one face to return through the opposite one
 			const unit = H / ( camera.top - camera.bottom );
 			for ( let i = 0; i < tracked; i ++ ) {
 
 				const k = i * 3, edge = 1 - Math.max( Math.abs( x[ k ] ), Math.abs( x[ k + 1 ] ), Math.abs( x[ k + 2 ] ) );
-				toScreen( root, camera, W, H, x[ k ], x[ k + 1 ], x[ k + 2 ], a );
-				toScreen( root, camera, W, H, x[ k ] + v[ k ] * 0.26, x[ k + 1 ] + v[ k + 1 ] * 0.26, x[ k + 2 ] + v[ k + 2 ] * 0.26, b );
-				vector( ctx, a.x, a.y, b.x, b.y, P.c5, Math.max( 1.6, unit * 0.014 ), null, smoothstep( 0, 0.12, edge ) );
+				place( view, root, camera, x[ k ], x[ k + 1 ], x[ k + 2 ], a );
+				place( view, root, camera, x[ k ] + v[ k ] * 0.26, x[ k + 1 ] + v[ k + 1 ] * 0.26, x[ k + 2 ] + v[ k + 2 ] * 0.26, b );
+				vectorArrow( ctx, a.x, a.y, b.x, b.y, P.c5, Math.max( 1.6, unit * 0.014 ), null, smoothstep( 0, 0.12, edge ) );
 
 			}
 
 			if ( parcel ) {
 
-				cubeEdges( ctx, root, camera, W, H, half, null, P.c5, 1.6, DOTS );
+				cubeEdges( ctx, view, root, camera, half, null, P.c5, 1.6, DOTS );
 				const s = 6 / Math.max( 1, inside );
-				toScreen( root, camera, W, H, 0, 0, 0, a );
-				toScreen( root, camera, W, H, mean[ 0 ] * s, mean[ 1 ] * s, mean[ 2 ] * s, b );
-				vector( ctx, a.x, a.y, b.x, b.y, P.c2, Math.max( 3.5, unit * 0.036 ), P.paper );
+				place( view, root, camera, 0, 0, 0, a );
+				place( view, root, camera, mean[ 0 ] * s, mean[ 1 ] * s, mean[ 2 ] * s, b );
+				vectorArrow( ctx, a.x, a.y, b.x, b.y, P.c2, Math.max( 3.5, unit * 0.036 ), P.paper );
 				circle( ctx, a.x, a.y, Math.max( 2.5, unit * 0.024 ), P.c2, P.paper, 1.5 );
 
 			}
@@ -430,7 +343,7 @@ function averageFigure( container, stepEl ) {
 			for ( let i = 0; i < 3; i ++ ) {
 
 				const x = lerp( tails[ i * 2 ], chain[ i * 2 ], move ), y = lerp( tails[ i * 2 + 1 ], chain[ i * 2 + 1 ], move );
-				vector( ctx, X( x ), Y( y ), X( x + vels[ i * 2 ] ), Y( y + vels[ i * 2 + 1 ] ), colors[ i ], w, null, dim );
+				vectorArrow( ctx, X( x ), Y( y ), X( x + vels[ i * 2 ] ), Y( y + vels[ i * 2 + 1 ] ), colors[ i ], w, null, dim );
 				ctx.globalAlpha = 1 - smoothstep( 0.04, 0.2, t );
 				circle( ctx, X( x ), Y( y ), s * 2.6, '#5B6168', P.ink, 1.2 );
 				circle( ctx, X( x ) - s * 0.8, Y( y ) - s * 0.9, s * 0.8, 'rgba(255,255,255,0.35)' );
@@ -441,7 +354,7 @@ function averageFigure( container, stepEl ) {
 			if ( grow > 0 ) {
 
 				const k = grow * ( 1 - shrink * 2 / 3 );
-				vector( ctx, X( chain[ 0 ] ), Y( chain[ 1 ] ), X( lerp( chain[ 0 ], end[ 0 ], k ) ), Y( lerp( chain[ 1 ], end[ 1 ], k ) ), P.c2, w * 1.25, P.paper );
+				vectorArrow( ctx, X( chain[ 0 ] ), Y( chain[ 1 ] ), X( lerp( chain[ 0 ], end[ 0 ], k ) ), Y( lerp( chain[ 1 ], end[ 1 ], k ) ), P.c2, w * 1.25, P.paper );
 
 			}
 
@@ -1240,7 +1153,7 @@ function forcesFigure( container, speedEl, plane ) {
 	// an outlined arrow from (x, y), named beside its tip
 	function force( ctx, x, y, dx, dy, k, name ) {
 
-		vector( ctx, x, y, x + dx, y + dy, fills[ k ], labelSize( 20 ) * 0.42, P.ink );
+		vectorArrow( ctx, x, y, x + dx, y + dy, fills[ k ], labelSize( 20 ) * 0.42, P.ink );
 		const level = dy === 0, ux = Math.sign( dx ), uy = Math.sign( dy );
 		_tip.size = labelSize( 16 );
 		_tip.color = tints[ k ];
