@@ -23,6 +23,7 @@ The source is at https://github.com/iBz-04/naz.js under the MIT licence. Import 
 - [The graphics card](https://www.nazjs.site/site/docs/computers/graphics.html): a whole GeForce GTX 1080 Ti in live figures, with every part of its board in its measured place, its cooler cut open with the air moving through it, and its silicon with the six clusters of cores.
 - [Electrical](https://www.nazjs.site/site/docs/electrical.html): electrical devices opened up to show the electricity inside them, each as an article of live figures
 - [The torch](https://www.nazjs.site/site/docs/electrical/torch.html): an article that takes a two-cell torch apart and follows the current, the lamp and the battery inside it
+- [The electric motor](https://www.nazjs.site/site/docs/electrical/motor.html): an article that takes a small brushed motor apart and follows the current, the commutator and its speed, torque and efficiency
 
 ## Source
 
