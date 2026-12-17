@@ -55,7 +55,7 @@
     </nav>
     <article>
       <h1><small>Part IX · Computers</small>Microcontrollers</h1>
-      <p>A microcontroller is a whole computer on one chip, with its processor, its memory and the circuits that talk to the outside world side by side on a few square millimetres of silicon, and this article takes apart the boards that most people meet one on, each modelled in its real dimensions with every part standing where it does on the real thing, and it follows the Uno at work, stepping through a real program instruction by instruction and showing how the chip drives a light, dims it, reads a voltage, keeps time and sends text.</p>
+      <p>A microcontroller is a whole computer on one chip, with its processor, its memory and the circuits that talk to the outside world side by side on a few square millimetres of silicon, and this article takes apart the boards that most people meet one on, each modelled in its real dimensions with every part standing where it does on the real thing, and it follows the Uno at work, stepping through a real program instruction by instruction and showing how the chip drives a light, dims it, reads a voltage, keeps time, sends text and moves a servo.</p>
       <p>The chapters are plain modules that each export a list of figures, and you can read them in <a href="https://github.com/iBz-04/naz.js/tree/main/site/docs/computers/microcontrollers">site/docs/computers/microcontrollers</a> and copy any figure into an article of your own.</p>
       <ol class="chapters" id="contents"></ol>
       <div id="figures"></div>
@@ -63,7 +63,7 @@
   </div>
   <script type="module">
     import { article } from '../article.js';
-    article( './microcontrollers/', [[ 'uno', 'The Uno' ], [ 'program', 'The Uno at work' ], [ 'signals', 'Talking to the world' ], [ 'esp32', 'The ESP32' ], [ 'stm32', 'The STM32' ], [ 'pico', 'The Pico' ], [ 'chip', 'Inside the chip' ]] );
+    article( './microcontrollers/', [[ 'uno', 'The Uno' ], [ 'program', 'The Uno at work' ], [ 'signals', 'Talking to the world' ], [ 'servo', 'Moving something' ], [ 'esp32', 'The ESP32' ], [ 'stm32', 'The STM32' ], [ 'pico', 'The Pico' ], [ 'chip', 'Inside the chip' ]] );
   </script>
 </body>
 </html>
