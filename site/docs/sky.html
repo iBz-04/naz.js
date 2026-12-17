@@ -68,17 +68,28 @@ import { Atmosphere, createStarField, skyAt, horizonDirection, siderealTime } fr
 const latitude = 51.48, longitude = 0; // Greenwich
 const atmosphere = new Atmosphere( { renderer: getStage().renderer } );
 const sun = new Vector3(), moon = new Vector3(), look = new Vector3();
-const sky = atmosphere.createSky( { sunDirection: sun, moonDirection: moon, exposure: &#x27;auto&#x27;, clouds: 0.45, cirrus: 0.3, terrain: true } );
+const sky = atmosphere.createSky( { sunDirection: sun, moonDirection: moon, exposure: &#x27;auto&#x27;, clouds: 0.2, terrain: true } );
 const stars = createStarField( { count: 6000 } );
 const scene = new Scene();
 scene.add( sky, stars );
-const camera = new PerspectiveCamera( 55, 2, 0.01, 10 );
-const view = new Orbit( { pitch: 0.14, pitchLimits: [ - 0.12, 1.45 ] } );
+const camera = new PerspectiveCamera( 70, 2, 0.01, 10 );
+const view = new Orbit( { pitchLimits: [ - 0.5, 1.2 ] } );
+
+// the part of the day, named by how high the Sun stands
+function phase( altitude, morning ) {
+  if ( altitude &lt; - 18 ) return &#x27;night&#x27;;
+  if ( altitude &lt; - 12 ) return &#x27;astronomical twilight&#x27;;
+  if ( altitude &lt; - 6 ) return &#x27;nautical twilight&#x27;;
+  if ( altitude &lt; - 0.83 ) return &#x27;civil twilight&#x27;;
+  if ( altitude &lt; 6 ) return morning ? &#x27;sunrise&#x27; : &#x27;sunset&#x27;;
+  if ( altitude &gt; 55 ) return &#x27;midday&#x27;;
+  return morning ? &#x27;morning&#x27; : &#x27;afternoon&#x27;;
+}
 
 const day = new Figure( document.getElementById( &#x27;day&#x27; ), {
   aspect: 2,
   control: view,
-  params: { hour: 0.2, clouds: 0.45 },
+  params: { hour: 0.2, clouds: 0.2 },
   onParam( f, key, value ) {
     if ( key === &#x27;clouds&#x27; ) sky.material.uniforms.uCoverage.value = value;
   },
@@ -94,14 +105,15 @@ const day = new Figure( document.getElementById( &#x27;day&#x27; ), {
     stars.rotation.set( ( latitude - 90 ) * Math.PI / 180, 0, 0 );
     stars.rotateY( - ( siderealTime( now.jd ) + longitude ) * Math.PI / 180 );
     stars.setVisibility( ( - 4 - now.sun.altitude ) / 8 );
-    // the view follows the Sun, and dragging turns it away
-    horizonDirection( view.pitch * 180 / Math.PI, now.sun.azimuth - view.yaw * 180 / Math.PI, look );
+    // the view follows the Sun, tilting up as it climbs so that both the Sun and the horizon stay in sight, and dragging turns it away
+    const tilt = Math.min( Math.max( now.sun.altitude - 22, 4 ), 30 );
+    horizonDirection( tilt + view.pitch * 180 / Math.PI, now.sun.azimuth - view.yaw * 180 / Math.PI, look );
     camera.aspect = f.width / f.height;
     camera.updateProjectionMatrix();
     camera.lookAt( look );
     f.renderScene( scene, camera );
     const hhmm = time.toISOString().slice( 11, 16 );
-    label( ctx, `${ hhmm } UTC, the Sun at ${ now.sun.altitude.toFixed( 1 ) }°`, 16, 24, { align: &#x27;left&#x27;, color: &#x27;#fff&#x27;, haloColor: &#x27;rgba(0,0,0,0.4)&#x27; } );
+    label( ctx, `${ hhmm } UTC, ${ phase( now.sun.altitude, f.params.hour &lt; 0.5 ) }, with the Sun at ${ now.sun.altitude.toFixed( 1 ) }°`, 16, 24, { align: &#x27;left&#x27;, color: &#x27;#fff&#x27;, haloColor: &#x27;rgba(0,0,0,0.4)&#x27; } );
   }
 } );
 
@@ -204,17 +216,30 @@ import { Atmosphere, createStarField, skyAt, horizonDirection, siderealTime } fr
 const latitude = 51.48, longitude = 0; // Greenwich
 const atmosphere = new Atmosphere( { renderer: getStage().renderer } );
 const sun = new Vector3(), moon = new Vector3(), look = new Vector3();
-const sky = atmosphere.createSky( { sunDirection: sun, moonDirection: moon, exposure: 'auto', clouds: 0.45, cirrus: 0.3, terrain: true } );
+const sky = atmosphere.createSky( { sunDirection: sun, moonDirection: moon, exposure: 'auto', clouds: 0.2, terrain: true } );
 const stars = createStarField( { count: 6000 } );
 const scene = new Scene();
 scene.add( sky, stars );
-const camera = new PerspectiveCamera( 55, 2, 0.01, 10 );
-const view = new Orbit( { pitch: 0.14, pitchLimits: [ - 0.12, 1.45 ] } );
+const camera = new PerspectiveCamera( 70, 2, 0.01, 10 );
+const view = new Orbit( { pitchLimits: [ - 0.5, 1.2 ] } );
+
+// the part of the day, named by how high the Sun stands
+function phase( altitude, morning ) {
+
+	if ( altitude < - 18 ) return 'night';
+	if ( altitude < - 12 ) return 'astronomical twilight';
+	if ( altitude < - 6 ) return 'nautical twilight';
+	if ( altitude < - 0.83 ) return 'civil twilight';
+	if ( altitude < 6 ) return morning ? 'sunrise' : 'sunset';
+	if ( altitude > 55 ) return 'midday';
+	return morning ? 'morning' : 'afternoon';
+
+}
 
 const day = new Figure( document.getElementById( 'day' ), {
 	aspect: 2,
 	control: view,
-	params: { hour: 0.2, clouds: 0.45 },
+	params: { hour: 0.2, clouds: 0.2 },
 	onParam( f, key, value ) {
 
 		if ( key === 'clouds' ) sky.material.uniforms.uCoverage.value = value;
@@ -233,14 +258,15 @@ const day = new Figure( document.getElementById( 'day' ), {
 		stars.rotation.set( ( latitude - 90 ) * Math.PI / 180, 0, 0 );
 		stars.rotateY( - ( siderealTime( now.jd ) + longitude ) * Math.PI / 180 );
 		stars.setVisibility( ( - 4 - now.sun.altitude ) / 8 );
-		// the view follows the Sun, and dragging turns it away
-		horizonDirection( view.pitch * 180 / Math.PI, now.sun.azimuth - view.yaw * 180 / Math.PI, look );
+		// the view follows the Sun, tilting up as it climbs so that both the Sun and the horizon stay in sight, and dragging turns it away
+		const tilt = Math.min( Math.max( now.sun.altitude - 22, 4 ), 30 );
+		horizonDirection( tilt + view.pitch * 180 / Math.PI, now.sun.azimuth - view.yaw * 180 / Math.PI, look );
 		camera.aspect = f.width / f.height;
 		camera.updateProjectionMatrix();
 		camera.lookAt( look );
 		f.renderScene( scene, camera );
 		const hhmm = time.toISOString().slice( 11, 16 );
-		label( ctx, `${ hhmm } UTC, the Sun at ${ now.sun.altitude.toFixed( 1 ) }°`, 16, 24, { align: 'left', color: '#fff', haloColor: 'rgba(0,0,0,0.4)' } );
+		label( ctx, `${ hhmm } UTC, ${ phase( now.sun.altitude, f.params.hour < 0.5 ) }, with the Sun at ${ now.sun.altitude.toFixed( 1 ) }°`, 16, 24, { align: 'left', color: '#fff', haloColor: 'rgba(0,0,0,0.4)' } );
 
 	}
 } );
