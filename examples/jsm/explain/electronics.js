@@ -1097,6 +1097,65 @@ export function pinRow( { count = 20, pitch = 2.54, thickness = 1.6, length = 8.
 }
 
 /**
+ * A row of header pins along X that are bent over to leave the edge of the board towards +Y.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.count=4]
+ * @param {number} [o.pitch=2.54]
+ * @param {number} [o.reach=10.5] - How far the pins reach from their holes.
+ * @param {number} [o.tail=3]
+ * @return {{plastic: BufferGeometry, metal: BufferGeometry}}
+ */
+export function bentHeader( { count = 4, pitch = 2.54, reach = 10.5, tail = 3 } = {} ) {
+
+	const z = 1.35, metal = [], c = 0.5, p = pitch / 2, outline = [];
+	for ( let i = 0; i < count; i ++ ) {
+
+		const x = ( i - ( count - 1 ) / 2 ) * pitch;
+		outline.push( [ x - p, c + 0.1 ], [ x - p + c, 0.1 ], [ x + p - c, 0.1 ], [ x + p, c + 0.1 ] );
+		metal.push( along( strip( bends( [[ 0, - tail ], [ 0, z ], [ reach - 0.4, z ]], 0.9, 5 ), 0.64 ), 0.64, x ) );
+		const at = ( w, y ) => [[ x + w / 2, y, z - w / 2 ], [ x + w / 2, y, z + w / 2 ], [ x - w / 2, y, z + w / 2 ], [ x - w / 2, y, z - w / 2 ]], a = at( 0.64, reach - 0.4 ), b = at( 0.3, reach ), tip = [];
+		for ( let k = 0; k < 4; k ++ ) {
+
+			const j = ( k + 1 ) % 4;
+			tip.push( ...a[ k ], ...b[ j ], ...a[ j ], ...a[ k ], ...b[ k ], ...b[ j ] );
+
+		}
+
+		tip.push( ...b[ 0 ], ...b[ 2 ], ...b[ 1 ], ...b[ 0 ], ...b[ 3 ], ...b[ 2 ], ...a[ 0 ], ...a[ 1 ], ...a[ 2 ], ...a[ 0 ], ...a[ 2 ], ...a[ 3 ] );
+		const g = new BufferGeometry();
+		g.setAttribute( 'position', new Float32BufferAttribute( tip, 3 ) );
+		metal.push( finish( g ) );
+
+	}
+
+	const full = outline.concat( outline.map( ( [ x, y ] ) => [ - x, 2.64 - y ] ) ).filter( ( q, i, all ) => i === 0 || Math.hypot( q[ 0 ] - all[ i - 1 ][ 0 ], q[ 1 ] - all[ i - 1 ][ 1 ] ) > 1e-6 );
+	return { plastic: extrude( polygon( full ), 2.5, { chamfer: 0.12 } ).translate( 0, 1.75, 1.3 ), metal: fuse( metal ) };
+
+}
+
+/**
+ * A cap that joins two neighbouring header pins along X, open at the top so that its spring can be seen.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.base=2.6] - Height of the header's moulding it sits on.
+ * @param {number} [o.height=6]
+ * @return {{yellow: BufferGeometry, metal: BufferGeometry}}
+ */
+export function jumperCap( { base = 2.6, height = 6 } = {} ) {
+
+	const w = 5, d = 2.4, t = 0.5, top = base + height, frame = new Shape();
+	rectangle( w, d, 0, 0.25 ).forEach( ( [ x, y ], i ) => i === 0 ? frame.moveTo( x, y ) : frame.lineTo( x, y ) );
+	frame.closePath();
+	frame.holes.push( polygon( rectangle( w - 2 * t, d - 2 * t, 0, 0.15 ).map( ( [ x, y ] ) => [ x, y ] ).reverse() ) );
+	return {
+		yellow: fuse( [ extrude( frame, 2.2 ).translate( 0, 0, top - 1.1 ), block( w, d, base, top - 2.2, { corner: 0.25 } ), block( 0.9, d * 0.98, top - 2.2, top - 0.5 ) ] ),
+		metal: fuse( [ block( w - 1.3, 0.7, top - 2.2, top - 1.1 ) ] )
+	};
+
+}
+
+/**
  * A slim push button along X with one lead at each end and an oblong plunger.
  *
  * @param {Object} [o]

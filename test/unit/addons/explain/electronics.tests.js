@@ -50,7 +50,7 @@ export default QUnit.module( 'Explain', () => {
 				chipResistor: electronics.chipResistor( { text: '102' } ), chipCapacitor: electronics.chipCapacitor(), resistorArray: electronics.resistorArray(), chipLed: electronics.chipLed(), blockDiode: electronics.blockDiode(),
 				chipFuse: electronics.chipFuse(), canCapacitor: electronics.canCapacitor(), crystalCan: electronics.crystalCan(), resonator: electronics.resonator(), pushButton: electronics.pushButton(), socketStrip: electronics.socketStrip(),
 				pinHeader: electronics.pinHeader(), usbB: electronics.usbB(), barrelJack: electronics.barrelJack(), microUsb: electronics.microUsb(), regulator: electronics.regulator(), edgeContact: electronics.edgeContact(), lowButton: electronics.lowButton(),
-				inductor: electronics.inductor(), crystalTray: electronics.crystalTray(), pinRow: electronics.pinRow(), slimButton: electronics.slimButton(), radioModule: electronics.radioModule()
+				inductor: electronics.inductor(), crystalTray: electronics.crystalTray(), pinRow: electronics.pinRow(), bentHeader: electronics.bentHeader(), jumperCap: electronics.jumperCap(), slimButton: electronics.slimButton(), radioModule: electronics.radioModule()
 			};
 			for ( const name in all ) {
 
