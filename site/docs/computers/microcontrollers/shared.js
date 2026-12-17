@@ -6,7 +6,7 @@ import { circle, label, labelSize, line, palette, place, smoothstep, withAlpha }
 export const VIEWS = {
 	corner: new Quaternion().setFromEuler( new Euler( - 0.82, 0.24, 0.3 ) ),
 	above: new Quaternion(),
-	below: new Quaternion().setFromEuler( new Euler( 0, Math.PI, 0 ) )
+	below: new Quaternion().setFromEuler( new Euler( Math.PI, 0, 0 ) )
 };
 
 /**
@@ -49,20 +49,20 @@ export function turner( control ) {
  * labels keep to the order their points have from top to bottom, so that the lines never cross.
  *
  * @param {Array<Array>} names - [ text, object, x, y, z, colour ] of each point, in the object's own coordinates.
+ * @param {number} [split=0.5] - Points left of this fraction of the figure's width are named on the left.
  * @return {Function} `draw( f, ctx, camera, alpha )`.
  */
-export function columns( names ) {
+export function columns( names, split = 0.5 ) {
 
 	const items = names.map( ( [ text, object, x, y, z, color ] ) => ( { text, object, x, y, z, color, at: { x: 0, y: 0, z: 0, visible: false }, ly: 0 } ) );
-	const left = [], right = [], byHeight = ( a, b ) => a.at.y - b.at.y, byWidth = ( a, b ) => a.at.x - b.at.x;
+	const left = [], right = [], byHeight = ( a, b ) => a.at.y - b.at.y;
 	return ( f, ctx, camera, alpha = 1 ) => {
 
 		if ( alpha <= 0 ) return;
 		const P = palette(), size = labelSize( 15 ), gap = size * 1.5;
 		for ( const item of items ) place( f, item.object, camera, item.x, item.y, item.z, item.at );
-		items.sort( byWidth );
 		left.length = right.length = 0;
-		for ( let i = 0; i < items.length; i ++ ) ( i < items.length / 2 ? left : right ).push( items[ i ] );
+		for ( const item of items ) ( item.at.x < f.width * split ? left : right ).push( item );
 		for ( const side of [ left, right ] ) {
 
 			side.sort( byHeight );
