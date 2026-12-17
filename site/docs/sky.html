@@ -68,7 +68,7 @@ import { Atmosphere, createStarField, skyAt, horizonDirection, siderealTime } fr
 const latitude = 51.48, longitude = 0; // Greenwich
 const atmosphere = new Atmosphere( { renderer: getStage().renderer } );
 const sun = new Vector3(), moon = new Vector3(), look = new Vector3();
-const sky = atmosphere.createSky( { sunDirection: sun, moonDirection: moon, exposure: &#x27;auto&#x27;, clouds: 0.2, terrain: true } );
+const sky = atmosphere.createSky( { sunDirection: sun, moonDirection: moon, exposure: &#x27;auto&#x27;, clouds: 0.35, terrain: true } );
 const stars = createStarField( { count: 6000 } );
 const scene = new Scene();
 scene.add( sky, stars );
@@ -89,7 +89,7 @@ function phase( altitude, morning ) {
 const day = new Figure( document.getElementById( &#x27;day&#x27; ), {
   aspect: 2,
   control: view,
-  params: { hour: 0.2, clouds: 0.2 },
+  params: { hour: 0.2, clouds: 0.35 },
   onParam( f, key, value ) {
     if ( key === &#x27;clouds&#x27; ) sky.material.uniforms.uCoverage.value = value;
   },
@@ -216,7 +216,7 @@ import { Atmosphere, createStarField, skyAt, horizonDirection, siderealTime } fr
 const latitude = 51.48, longitude = 0; // Greenwich
 const atmosphere = new Atmosphere( { renderer: getStage().renderer } );
 const sun = new Vector3(), moon = new Vector3(), look = new Vector3();
-const sky = atmosphere.createSky( { sunDirection: sun, moonDirection: moon, exposure: 'auto', clouds: 0.2, terrain: true } );
+const sky = atmosphere.createSky( { sunDirection: sun, moonDirection: moon, exposure: 'auto', clouds: 0.35, terrain: true } );
 const stars = createStarField( { count: 6000 } );
 const scene = new Scene();
 scene.add( sky, stars );
@@ -239,7 +239,7 @@ function phase( altitude, morning ) {
 const day = new Figure( document.getElementById( 'day' ), {
 	aspect: 2,
 	control: view,
-	params: { hour: 0.2, clouds: 0.2 },
+	params: { hour: 0.2, clouds: 0.35 },
 	onParam( f, key, value ) {
 
 		if ( key === 'clouds' ) sky.material.uniforms.uCoverage.value = value;
