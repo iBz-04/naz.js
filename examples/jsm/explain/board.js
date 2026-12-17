@@ -5,7 +5,7 @@
  * @module explain/board
  */
 
-import { Color, Group, Matrix4, Mesh, Path, Shape, ShapeGeometry, Vector3 } from 'naz.js';
+import { Color, DoubleSide, Group, Matrix4, Mesh, Path, Shape, ShapeGeometry, Vector3 } from 'naz.js';
 import { HeadlightMaterial, inkedMesh, recolor } from './materials.js';
 import { extrude } from './parts.js';
 import { flat, ribbon, strokes } from './lettering.js';
@@ -110,6 +110,59 @@ export class BoardModel {
 		const lens = this.parts.get( name ).userData.materials.lens;
 		_glow.set( this.colors.lens ).lerp( _lamp.set( color ), Math.min( 1, Math.max( 0, level ) ) );
 		recolor( lens, _glow );
+
+	}
+
+	/**
+	 * Marks every track, via and pad of some nets in one colour, on both sides of the board, so that they show
+	 * through the board and the parts on it.
+	 *
+	 * @param {Array<string>} nets
+	 * @param {Color|string} color
+	 * @param {number} [swell=0.15] - How much wider than the copper the mark is.
+	 * @return {Group} Already in place; change its `visible` to show or hide it.
+	 */
+	trace( nets, color, swell = 0.15 ) {
+
+		const { layout, thickness } = this, group = new Group();
+		for ( const side of [ 'bottom', 'top' ] ) {
+
+			const down = side === 'bottom', z = down ? - thickness - 0.1 : 0.11, lines = [], widths = [], faces = [];
+			for ( const t of layout.tracks[ side ] ) {
+
+				if ( ! nets.includes( t[ 0 ] ) ) continue;
+				lines.push( t.slice( 2 ) );
+				widths.push( t[ 1 ] + swell );
+
+			}
+
+			for ( const v of layout.vias ) {
+
+				if ( ! nets.includes( v[ 3 ] ) ) continue;
+				lines.push( [ v[ 0 ], v[ 1 ] ] );
+				widths.push( v[ 2 ] + 0.4 + swell );
+
+			}
+
+			for ( const p of layout.pads ) if ( nets.includes( p[ 8 ] ) && p[ 7 ] & ( down ? 2 : 1 ) ) padFace( faces, p, swell / 2, z, down );
+			for ( const g of [ ribbon( lines, widths, { z, down, round: 12 } ), flat( faces, down ) ] ) {
+
+				const mesh = this._flat( g, color, down ? 2 : 3 );
+				mesh.material.side = DoubleSide; // the copper under the board is seen from above as well
+				mesh.material.uniforms.capColor.value.set( color );
+				mesh.material.uniforms.capStyle.value = 1;
+				mesh.material.depthTest = false; // it shows through whatever stands on it, so that it can be followed from end to end
+				mesh.material.transparent = true;
+				mesh.material.uniforms.opacity.value = down ? 0.7 : 0.9;
+
+				group.add( mesh );
+
+			}
+
+		}
+
+		this.root.add( group );
+		return group;
 
 	}
 
