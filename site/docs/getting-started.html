@@ -62,15 +62,15 @@
       <p>TypeScript projects need nothing more, because the package carries its own type declarations for the engine, the add-ons, the figures and the simulations.</p>
       <h2>Using it without a bundler</h2>
       <p>If you would rather load plain ES modules in the browser, an import map tells the page where each part of the package lives, and the example below takes them from a public CDN so that nothing has to be installed, although the same paths work under <code>/node_modules/naz.js/</code> if you serve the package yourself.</p>
-      <pre><code>&lt;link rel=&quot;stylesheet&quot; href=&quot;https://cdn.jsdelivr.net/npm/naz.js@0.1.0/examples/jsm/explain/explain.css&quot;&gt;
+      <pre><code>&lt;link rel=&quot;stylesheet&quot; href=&quot;https://cdn.jsdelivr.net/npm/naz.js@0.1.1/examples/jsm/explain/explain.css&quot;&gt;
 &lt;script type=&quot;importmap&quot;&gt;
 {
   &quot;imports&quot;: {
-    &quot;naz.js&quot;: &quot;https://cdn.jsdelivr.net/npm/naz.js@0.1.0/build/naz.module.js&quot;,
-    &quot;naz.js/addons/&quot;: &quot;https://cdn.jsdelivr.net/npm/naz.js@0.1.0/examples/jsm/&quot;,
-    &quot;naz.js/explain&quot;: &quot;https://cdn.jsdelivr.net/npm/naz.js@0.1.0/examples/jsm/explain/index.js&quot;,
-    &quot;naz.js/explain/sim&quot;: &quot;https://cdn.jsdelivr.net/npm/naz.js@0.1.0/examples/jsm/explain/sim/index.js&quot;,
-    &quot;naz.js/explain/sky&quot;: &quot;https://cdn.jsdelivr.net/npm/naz.js@0.1.0/examples/jsm/explain/sky/index.js&quot;
+    &quot;naz.js&quot;: &quot;https://cdn.jsdelivr.net/npm/naz.js@0.1.1/build/naz.module.js&quot;,
+    &quot;naz.js/addons/&quot;: &quot;https://cdn.jsdelivr.net/npm/naz.js@0.1.1/examples/jsm/&quot;,
+    &quot;naz.js/explain&quot;: &quot;https://cdn.jsdelivr.net/npm/naz.js@0.1.1/examples/jsm/explain/index.js&quot;,
+    &quot;naz.js/explain/sim&quot;: &quot;https://cdn.jsdelivr.net/npm/naz.js@0.1.1/examples/jsm/explain/sim/index.js&quot;,
+    &quot;naz.js/explain/sky&quot;: &quot;https://cdn.jsdelivr.net/npm/naz.js@0.1.1/examples/jsm/explain/sky/index.js&quot;
   }
 }
 &lt;/script&gt;</code></pre>
