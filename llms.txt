@@ -19,6 +19,7 @@ The source is at https://github.com/iBz-04/naz.js under the MIT licence. Import 
 - [The airfoil](https://www.nazjs.site/site/docs/physics/airfoil.html): an article on how a wing makes lift, from wind bending a field of grass to the flow round an airfoil
 - [Computers](https://www.nazjs.site/site/docs/computers.html): computers, from boards down to chips, each as an article of live figures
 - [Microcontrollers](https://www.nazjs.site/site/docs/computers/microcontrollers.html): an article that takes microcontroller boards apart, built on `BoardModel` and `electronics`
+- [The processor](https://www.nazjs.site/site/docs/computers/processor.html): an article that takes a desktop processor apart, with every contact coloured by its purpose and the blocks of its silicon named
 
 ## Source
 
