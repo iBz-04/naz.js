@@ -1076,6 +1076,132 @@ export function crystalTray( { length = 3.2, width = 2.5, height = 0.75, text = 
 }
 
 /**
+ * A row of header pins soldered to the far side of a board, so that the board can be pressed into a socket: the
+ * moulding sits under the board and the pins end in small mounds of solder on top of it.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.count=20]
+ * @param {number} [o.pitch=2.54]
+ * @param {number} [o.thickness=1.6] - Of the board.
+ * @param {number} [o.length=8.5] - How far the pins reach below the board.
+ * @param {number} [o.pad=0.8] - Radius of the pads.
+ * @return {{plastic: BufferGeometry, metal: BufferGeometry, solder: BufferGeometry}}
+ */
+export function pinRow( { count = 20, pitch = 2.54, thickness = 1.6, length = 8.5, pad = 0.8 } = {} ) {
+
+	const flip = new Matrix4().makeRotationX( Math.PI ), { plastic, metal } = pinHeader( { columns: count, rows: 1, pitch, top: length, tail: thickness + 1.1 } ), mounds = [];
+	for ( let i = 0; i < count; i ++ ) mounds.push( solderJoint( pad, 0.8, 0.4 ).rotateX( Math.PI ).translate( ( i - ( count - 1 ) / 2 ) * pitch, 0, 0.07 ) );
+	for ( const g of [ plastic, metal ] ) shift( g, flip ).translate( 0, 0, - thickness );
+	return { plastic, metal, solder: fuse( mounds ) };
+
+}
+
+/**
+ * A slim push button along X with one lead at each end and an oblong plunger.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.length=4]
+ * @param {number} [o.width=3]
+ * @param {number} [o.height=1.6]
+ * @param {number} [o.reach=1.2] - How far the leads stand out.
+ * @return {{film: BufferGeometry, steel: BufferGeometry, metal: BufferGeometry, pale: BufferGeometry}}
+ */
+export function slimButton( { length = 4, width = 3, height = 1.6, reach = 1.2 } = {} ) {
+
+	const lead = turnZ( gullLead( { x: 0, from: length / 2 - 0.1, to: length / 2 + reach, foot: reach * 0.6, width: 1, exit: 0.5, thickness: 0.18 } ), - 90 );
+	const knob = ( inset, z ) => rectangle( length * 0.5 - 2 * inset, width * 0.5 - 2 * inset, z, width * 0.25 - inset - 0.01, 8 ), lip = rectangle( length * 0.62, width * 0.62, height, width * 0.31 - 0.01, 8 );
+	return {
+		film: block( length, width, 0.05, height - 0.2, { corner: 0.15 } ),
+		steel: fuse( [ block( length * 0.98, width * 1.02, height * 0.45, height, { bevel: 0.08 } ) ] ),
+		metal: fuse( [ lead, mirrorX( lead.clone() ) ] ),
+		pale: loft( [ lip, lip.map( ( [ x, y ] ) => [ x, y, height + 0.05 ] ), knob( 0, height + 0.06 ), knob( 0, height + 0.6 ), knob( 0.1, height + 0.7 ) ] )
+	};
+
+}
+
+/**
+ * A radio module: a small board of its own with half-round contacts along three edges, a shield over its chips, and a
+ * folded aerial printed on the end that the shield leaves free, towards +Y.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.width=18]
+ * @param {number} [o.length=25.5]
+ * @param {number} [o.side=14] - Contacts on each long edge.
+ * @param {number} [o.end=10] - Contacts on the short edge.
+ * @param {Array<string>} [o.text]
+ * @return {{card: BufferGeometry, steel: BufferGeometry, gold: BufferGeometry, trace: BufferGeometry, engraving: BufferGeometry}}
+ */
+export function radioModule( { width = 18, length = 25.5, side = 14, end = 10, text = [ 'ESP32-WROOM-32' ] } = {} ) {
+
+	const t = 0.8, w = width / 2, l = length / 2, gold = [], notch = 0.32, outline = [], pitch = 1.27;
+	const first = - l + 1.27 + 0.4, bite = ( x, y, a0 ) => {
+
+		for ( let i = 0; i <= 6; i ++ ) {
+
+			const a = ( a0 - 180 * i / 6 ) * DEG;
+			outline.push( [ x + notch * Math.cos( a ), y + notch * Math.sin( a ) ] );
+
+		}
+
+	};
+
+	outline.push( [ - w, - l ] );
+	for ( let i = 0; i < end; i ++ ) bite( ( i - ( end - 1 ) / 2 ) * pitch, - l, 180 );
+	outline.push( [ w, - l ] );
+	for ( let i = 0; i < side; i ++ ) bite( w, first + i * pitch, 270 );
+	outline.push( [ w, l ], [ - w, l ] );
+	for ( let i = side - 1; i >= 0; i -- ) bite( - w, first + i * pitch, 90 );
+	const pad = ( x, y, turn ) => {
+
+		const s = new Shape();
+		s.moveTo( - 0.45, 0 );
+		s.lineTo( - notch, 0 );
+		s.absarc( 0, 0, notch, Math.PI, 0, true );
+		s.lineTo( 0.45, 0 );
+		s.lineTo( 0.45, 0.95 );
+		s.lineTo( - 0.45, 0.95 );
+		s.closePath();
+		const lining = new Shape();
+		lining.absarc( 0, 0, notch, 0, Math.PI, false );
+		lining.absarc( 0, 0, notch - 0.06, Math.PI, 0, true );
+		lining.closePath();
+		const m = new Matrix4().makeRotationZ( turn * DEG ).setPosition( x, y, 0 );
+		gold.push( extrude( s, 0.04, { curveSegments: 8 } ).translate( 0, 0, t + 0.02 ).applyMatrix4( m ), extrude( lining, t, { curveSegments: 8 } ).translate( 0, 0, t / 2 ).applyMatrix4( m ) );
+
+	};
+
+	for ( let i = 0; i < end; i ++ ) pad( ( i - ( end - 1 ) / 2 ) * pitch, - l, 0 );
+	for ( let i = 0; i < side; i ++ ) {
+
+		pad( w, first + i * pitch, 90 );
+		pad( - w, first + i * pitch, - 90 );
+
+	}
+
+	// the aerial runs up from the shield and folds back and forth along the free end
+	const top = l - 0.6, low = l - 4.4, foot = l - 6, aerial = [[ - w + 2.2, foot, - w + 2.2, top, - w + 4, top ], [ - w + 4, foot, - w + 4, top ]], fold = [ - w + 4, top ];
+	for ( let i = 0, x = - w + 4; i < 5; i ++ ) {
+
+		fold.push( x + 1.15, top, x + 1.15, low, x + 2.3, low, x + 2.3, top );
+		x += 2.3;
+
+	}
+
+	fold.push( w - 0.7, top, w - 0.7, low + 0.6 );
+	aerial.push( fold );
+	const z = t + 2.3, can = 15.8, deep = 17.6, y0 = - l + 1.1 + deep / 2, ring = ( inset, h ) => rectangle( can - 2 * inset, deep - 2 * inset, h, 0.8 - inset * 0.5, 5 ).map( ( [ x, y, k ] ) => [ x, y + y0, k ] ), lines = [];
+	text.forEach( ( s, i ) => lines.push( ...strokes( s, { y: y0 + 3.4 - i * 2.1, size: i === 0 ? 1.15 : 0.8, spacing: 1.6 } ) ) );
+	return {
+		card: extrude( polygon( outline ), t ).translate( 0, 0, t / 2 ),
+		steel: loft( [ ring( 0, t ), ring( 0, z - 0.35 ), ring( 0.1, z - 0.1 ), ring( 0.35, z ) ], { recesses: [[ - can / 2 + 1.5, y0 - deep / 2 + 1.5, 0.45, 0.2 ]] } ),
+		gold: fuse( gold ),
+		trace: ribbon( aerial, 0.5, { z: t + 0.02, round: 4 } ),
+		engraving: flatMark( lines, 0.13, z + 0.01 )
+	};
+
+}
+
+/**
  * A round rod along Z with flat ends, for pins and posts.
  *
  * @param {number} radius

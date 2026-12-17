@@ -6,7 +6,7 @@ import { BoardModel } from '../../../../examples/jsm/explain/board.js';
 const close = ( assert, a, b, eps, msg ) => assert.ok( Math.abs( a - b ) <= eps, `${ msg }: ${ a } ≈ ${ b }` );
 
 // materials that are laid flat on a surface and enclose nothing
-const PRINTED = [ 'mark', 'engraving', 'ink', 'gilt', 'hole' ];
+const PRINTED = [ 'mark', 'engraving', 'ink', 'gilt', 'hole', 'trace' ];
 
 /** Volume enclosed by a triangle soup, positive when its faces look outward. */
 function volume( g ) {
@@ -49,7 +49,8 @@ export default QUnit.module( 'Explain', () => {
 				dip: electronics.dip( { text: [ 'A1' ] } ), dipSocket: electronics.dipSocket(), flatPack: electronics.flatPack( { width: 3, depth: 3, height: 1, span: 4.9, leads } ), flatNoLead: electronics.flatNoLead( { size: 5, count: 8, pitch: 0.5 } ),
 				chipResistor: electronics.chipResistor( { text: '102' } ), chipCapacitor: electronics.chipCapacitor(), resistorArray: electronics.resistorArray(), chipLed: electronics.chipLed(), blockDiode: electronics.blockDiode(),
 				chipFuse: electronics.chipFuse(), canCapacitor: electronics.canCapacitor(), crystalCan: electronics.crystalCan(), resonator: electronics.resonator(), pushButton: electronics.pushButton(), socketStrip: electronics.socketStrip(),
-				pinHeader: electronics.pinHeader(), usbB: electronics.usbB(), barrelJack: electronics.barrelJack(), microUsb: electronics.microUsb(), regulator: electronics.regulator()
+				pinHeader: electronics.pinHeader(), usbB: electronics.usbB(), barrelJack: electronics.barrelJack(), microUsb: electronics.microUsb(), regulator: electronics.regulator(), edgeContact: electronics.edgeContact(), lowButton: electronics.lowButton(),
+				inductor: electronics.inductor(), crystalTray: electronics.crystalTray(), pinRow: electronics.pinRow(), slimButton: electronics.slimButton(), radioModule: electronics.radioModule()
 			};
 			for ( const name in all ) {
 

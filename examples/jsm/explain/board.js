@@ -17,7 +17,7 @@ const TAU = Math.PI * 2;
 /** Colours of the materials components are made of. */
 export const BOARD_COLORS = {
 	plastic: '#434549', metal: '#DADCDD', steel: '#CFD3D6', gold: '#E9C25B', aluminium: '#E4E6E8', ceramic: '#EDEAE2', film: '#3A3B3F', dielectric: '#B08A63', grey: '#9A958C',
-	lens: '#E6EFE2', cathode: '#5FB07A', plunger: '#D9493F', pale: '#E9E7E0', yellow: '#F2CB2E', mark: '#F2F2EE', engraving: '#A9A89F', ink: '#3A3B3F', gilt: '#FFF3C4', hole: '#232427',
+	lens: '#E6EFE2', cathode: '#5FB07A', plunger: '#D9493F', pale: '#E9E7E0', yellow: '#F2CB2E', card: '#34373C', trace: '#D9B65E', mark: '#F2F2EE', engraving: '#A9A89F', ink: '#3A3B3F', gilt: '#FFF3C4', hole: '#232427',
 	substrate: '#D9CDA2', mask: '#17618F', pour: '#237BAE', track: '#2E8BBF', via: '#83B9CF', pad: '#D7D9D8', silk: '#F5F6F2', solder: '#D3D6D8'
 };
 
@@ -25,15 +25,15 @@ export const BOARD_COLORS = {
 const NOTCH = 0.42;
 
 // materials that lie flat on others and get no outline of their own
-const PRINTED = new Set( [ 'mark', 'engraving', 'ink', 'gilt', 'hole' ] );
+const PRINTED = new Set( [ 'mark', 'engraving', 'ink', 'gilt', 'hole', 'trace' ] );
 
 /**
  * A circuit board and everything on it, lying in the XY plane with its components towards +Z.
  *
  * A layout is a plain object in millimetres:
  * - `outline`: flat list of x, y pairs around the board; `holes`: [ x, y, diameter ] of each;
- * - `pads`: [ x, y, width, height, degrees, roundness (0 to 1, -1 for an octagon, 2 to round its upper end alone), drill, sides (1 top, 2 bottom, 3 both), net, 1 if nothing is soldered into it,
- *   how far up the pad the hole is if the pad ends in a plated notch in the edge of the board ];
+ * - `pads`: [ x, y, width, height, degrees, roundness (0 to 1, -1 for an octagon, 2 to round its upper end alone), drill, sides (1 top, 2 bottom, 3 both), net, 1 if nothing is soldered into
+ *   it or 2 if it is soldered on top, how far up the pad the hole is if the pad ends in a plated notch in the edge of the board ];
  * - `vias`: [ x, y, drill, net ];
  * - `tracks` and `pour`: `{ top, bottom }`, lists of [ net, width, x, y, x, y, ... ] and of [ net, [ x, y, ... ] ];
  * - `bare`: [ x, y, diameter ] of round patches without solder mask, for instance around the holes;
@@ -183,7 +183,7 @@ export class BoardModel {
 	/** Everything drilled right through and left open: the mounting holes and the empty pin holes. */
 	_holes() {
 
-		return [ ...this.layout.holes, ...this.layout.pads.filter( ( p ) => p[ 6 ] > 0 && p[ 9 ] ).map( ( p ) => [ ...holeOf( p ), p[ 6 ] ] ) ];
+		return [ ...this.layout.holes, ...this.layout.pads.filter( ( p ) => p[ 6 ] > 0 && p[ 9 ] === 1 ).map( ( p ) => [ ...holeOf( p ), p[ 6 ] ] ) ];
 
 	}
 
@@ -256,8 +256,8 @@ export class BoardModel {
 			const moats = [], copper = [], rings = [], trenches = [];
 			for ( const p of pads ) {
 
-				if ( ! grounds.has( p[ 8 ] ) && ! ( p[ 6 ] > 0 && p[ 9 ] ) ) padFace( moats, p, clearance, level( 3 ), down );
-				if ( p[ 6 ] > 0 && p[ 9 ] ) {
+				if ( ! grounds.has( p[ 8 ] ) && ! ( p[ 6 ] > 0 && p[ 9 ] === 1 ) ) padFace( moats, p, clearance, level( 3 ), down );
+				if ( p[ 6 ] > 0 && p[ 9 ] === 1 ) {
 
 					const face = new Shape();
 					( p[ 10 ] ? notched( p, NOTCH ) : padRing( p, 0 ) ).forEach( ( [ x, y ], i ) => i === 0 ? face.moveTo( x, y ) : face.lineTo( x, y ) );
