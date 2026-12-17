@@ -17,6 +17,8 @@ The source is at https://github.com/iBz-04/naz.js under the MIT licence. Import 
 - [The bicycle](https://www.nazjs.site/site/docs/mechanical/bicycle.html): an article on how a bicycle works, from forces and moments to wheels and the frame
 - [Physics](https://www.nazjs.site/site/docs/physics.html): subjects from physics, each as an article of live figures and simulations
 - [The airfoil](https://www.nazjs.site/site/docs/physics/airfoil.html): an article on how a wing makes lift, from wind bending a field of grass to the flow round an airfoil
+- [Computers](https://www.nazjs.site/site/docs/computers.html): computers, from boards down to chips, each as an article of live figures
+- [Microcontrollers](https://www.nazjs.site/site/docs/computers/microcontrollers.html): an article that takes microcontroller boards apart, built on `BoardModel` and `electronics`
 
 ## Source
 
