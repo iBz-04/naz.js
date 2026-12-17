@@ -946,7 +946,11 @@ void main() {
 
 	// ---- the eye: adaptation, night vision, and a film-like response
 	float adapt = max( st0.b, 1e-9 );
-	float ex = uAuto > 0.5 ? exposure * 0.55 / ( 0.05 * pow( adapt / 0.05, 0.72 ) ) : exposure;
+	// how far the eye adapts: much of the way by day and in twilight, nearly all the way in the dark, where
+	// the eye's own sensitivity keeps a moonless night from looking wholly black
+	float r = adapt / 0.05;
+	float q = mix( 0.62, 0.8, smoothstep( log( 1e-5 ), log( 1e-8 ), log( r ) ) );
+	float ex = uAuto > 0.5 ? exposure * 0.55 / ( 0.05 * pow( r, q ) ) : exposure;
 	vec3 c = L * ex;
 	// rods take over below a few cd/m² and see no colour; their light looks bluish (Jensen et al. 2000)
 	float cd = adapt * 1.2e5;
