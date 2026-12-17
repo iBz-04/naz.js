@@ -1,9 +1,9 @@
 // The Uno: the whole board, what is on it, and the path from its processor to a light.
 import { Vector3 } from 'naz.js';
-import { BoardModel, Figure, label, labelSize, palette, smoothstep } from 'naz.js/explain';
+import { BoardModel, Figure, label, labelSize, palette } from 'naz.js/explain';
 import { stage } from '../../common.js';
 import { UNO } from './layouts/uno.js';
-import { VIEWS, columns, turner } from './shared.js';
+import { boardFigure, partsFigure } from './shared.js';
 
 // how high each part is lifted when the board is taken apart, and the point on it that its name leads to
 const PARTS = [
@@ -21,68 +21,18 @@ export const figures = [
 		title: 'The whole board',
 		text: 'This is the Arduino Uno, the board on which a great many people write their first program for a microcontroller, and here it is running the smallest one there is, which switches the yellow light beside pin 13 on for a second and off for a second for as long as the board has power.',
 		controls: [ 'segmented' ],
-		build( container, viewEl ) {
-
-			const s = stage(), board = new BoardModel( UNO, { separate: [ 'L', 'ON' ] } ), centre = new Vector3( 31.8, 26.7, 2 ), turn = turner( s.control );
-			s.control.quaternion.copy( VIEWS.corner );
-			s.root.add( board.root );
-			board.light( 'ON', 1, GREEN );
-			const fig = new Figure( container, {
-				aspect: 1.35,
-				animated: true,
-				control: s.control,
-				label: 'An Arduino Uno board with one of its lights blinking',
-				params: { view: 0 },
-				onParam( f, key, value ) {
-
-					const view = [ VIEWS.corner, VIEWS.above, VIEWS.below ][ value ];
-					if ( f.playing ) turn.to( view );
-					else s.control.setQuaternion( view );
-
-				},
-				update: ( f, dt ) => turn.step( dt ),
-				draw( f ) {
-
-					board.light( 'L', f.time % 2 < 1 ? 1 : 0, LAMP );
-					s.frame( f, 31.5, centre );
-					f.renderScene( s.scene, s.camera );
-
-				}
-			} );
-			fig.segmented( viewEl, 'view', [ 'From a corner', 'From above', 'From below' ], { label: 'Where the board is seen from' } );
-			return fig;
-
-		}
+		build: ( container, viewEl ) => boardFigure( container, viewEl, {
+			layout: UNO, lights: [[ 'L', LAMP, 1 ], [ 'ON', GREEN, 0 ]], half: 31.5, centre: [ 31.8, 26.7, 2 ], aspect: 1.35, label: 'An Arduino Uno board with one of its lights blinking'
+		} )
 	},
 	{
 		id: 'uno-parts',
 		title: 'What is on the board',
 		text: 'Only one part of the board is the microcontroller, and the slider lifts it out of its socket along with everything that serves it, which is a regulator that turns whatever arrives at the power socket into a steady five volts, a second chip that speaks USB to your computer, a crystal that keeps the time, and the rows of sockets that bring the pins of the microcontroller out to where a wire can reach them.',
 		controls: [ 'slider' ],
-		build( container, slider ) {
-
-			const P = palette(), s = stage( { euler: [ - 0.78, 0.16, 0.24 ] } ), board = new BoardModel( UNO, { separate: PARTS.map( ( p ) => p[ 0 ] ) } ), centre = new Vector3();
-			s.root.add( board.root );
-			const names = columns( PARTS.filter( ( p ) => p[ 2 ] ).map( ( [ part, , text, at ] ) => [ text, board.parts.get( part ), ...at, part === 'mcu' ? P.c5 : undefined ] ) );
-			const fig = new Figure( container, {
-				aspect: 1.3,
-				control: s.control,
-				label: 'An Uno board whose parts are lifted off it one by one and named',
-				params: { t: 0.75 },
-				draw( f, ctx ) {
-
-					const t = f.params.t;
-					for ( let i = 0; i < PARTS.length; i ++ ) board.lift( PARTS[ i ][ 0 ], PARTS[ i ][ 1 ] * smoothstep( 0, 1, t ) );
-					s.frame( f, 41, centre.set( 31.5, 26.7, 2 + 9 * smoothstep( 0, 1, t ) ) );
-					f.renderScene( s.scene, s.camera );
-					names( f, ctx, s.camera, smoothstep( 0.15, 0.5, t ) );
-
-				}
-			} );
-			fig.slider( slider, 't', { label: 'How far the board is taken apart', color: P.c3 } );
-			return fig;
-
-		}
+		build: ( container, slider ) => partsFigure( container, slider, {
+			layout: UNO, parts: PARTS, euler: [ - 0.78, 0.16, 0.24 ], half: 41, centre: [ 31.5, 26.7, 9 ], aspect: 1.3, label: 'An Uno board whose parts are lifted off it and named'
+		} )
 	},
 	{
 		id: 'uno-pin13',

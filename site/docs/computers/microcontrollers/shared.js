@@ -1,6 +1,7 @@
-// What the microcontroller chapters share: turning a board to a named view, and labels in two columns.
-import { Euler, Quaternion } from 'naz.js';
-import { circle, label, labelSize, line, palette, place, smoothstep, withAlpha } from 'naz.js/explain';
+// What the microcontroller chapters share: the figure of a whole board, the figure that takes one apart, and their labels.
+import { Euler, Quaternion, Vector3 } from 'naz.js';
+import { BoardModel, Figure, circle, label, labelSize, line, palette, place, smoothstep, withAlpha } from 'naz.js/explain';
+import { stage } from '../../common.js';
 
 /** Orientations that show a board from above, from a corner and from underneath. */
 export const VIEWS = {
@@ -85,5 +86,94 @@ export function columns( names, split = 0.5 ) {
 		}
 
 	};
+
+}
+
+/**
+ * A board running, which can be dragged or turned to one of three views.
+ *
+ * @param {HTMLElement} container
+ * @param {HTMLElement} viewEl - Where the choice of views goes.
+ * @param {Object} o
+ * @param {Object} o.layout
+ * @param {Object} [o.options] - For the `BoardModel`.
+ * @param {Array<Array>} [o.lights] - [ part, colour, seconds on and off, or 0 if it stays lit ] of each light.
+ * @param {number} o.half - How much of the scene fits between the middle and the top, in millimetres.
+ * @param {Array<number>} o.centre
+ * @param {number} o.aspect
+ * @param {string} o.label
+ * @return {Figure}
+ */
+export function boardFigure( container, viewEl, { layout, options = {}, lights = [], half, centre, aspect, label: description } ) {
+
+	const s = stage(), board = new BoardModel( layout, Object.assign( { separate: lights.map( ( l ) => l[ 0 ] ) }, options ) ), middle = new Vector3( ...centre ), turn = turner( s.control );
+	const views = [ VIEWS.corner, VIEWS.above, VIEWS.below ];
+	s.control.quaternion.copy( VIEWS.corner );
+	s.root.add( board.root );
+	const fig = new Figure( container, {
+		aspect,
+		animated: true,
+		control: s.control,
+		label: description,
+		params: { view: 0 },
+		onParam( f, key, value ) {
+
+			if ( f.playing ) turn.to( views[ value ] );
+			else s.control.setQuaternion( views[ value ] );
+
+		},
+		update: ( f, dt ) => turn.step( dt ),
+		draw( f ) {
+
+			for ( const [ part, color, period ] of lights ) board.light( part, period === 0 || f.time % ( 2 * period ) < period ? 1 : 0, color );
+			s.frame( f, half, middle );
+			f.renderScene( s.scene, s.camera );
+
+		}
+	} );
+	fig.segmented( viewEl, 'view', [ 'From a corner', 'From above', 'From below' ], { label: 'Where the board is seen from' } );
+	return fig;
+
+}
+
+/**
+ * A board whose parts are lifted off it with a slider and named.
+ *
+ * @param {HTMLElement} container
+ * @param {HTMLElement} sliderEl
+ * @param {Object} o
+ * @param {Object} o.layout
+ * @param {Object} [o.options] - For the `BoardModel`.
+ * @param {Array<Array>} o.parts - [ part, height it is lifted to, name or null, [ x, y, z ] its name leads to, colour ].
+ * @param {Array<number>} o.euler
+ * @param {number} o.half
+ * @param {Array<number>} o.centre - The third number is how far the middle of the view rises with the parts.
+ * @param {number} o.aspect
+ * @param {number} [o.split=0.5] - See `columns`.
+ * @param {string} o.label
+ * @return {Figure}
+ */
+export function partsFigure( container, sliderEl, { layout, options = {}, parts, euler, half, centre, aspect, split = 0.5, label: description } ) {
+
+	const s = stage( { euler } ), board = new BoardModel( layout, Object.assign( { separate: parts.map( ( p ) => p[ 0 ] ) }, options ) ), middle = new Vector3();
+	s.root.add( board.root );
+	const names = columns( parts.filter( ( p ) => p[ 2 ] ).map( ( [ part, , text, at, color ] ) => [ text, board.parts.get( part ), ...at, color ] ), split );
+	const fig = new Figure( container, {
+		aspect,
+		control: s.control,
+		label: description,
+		params: { t: 0.75 },
+		draw( f, ctx ) {
+
+			const t = smoothstep( 0, 1, f.params.t );
+			for ( let i = 0; i < parts.length; i ++ ) board.lift( parts[ i ][ 0 ], parts[ i ][ 1 ] * t );
+			s.frame( f, half, middle.set( centre[ 0 ], centre[ 1 ], centre[ 2 ] * t ) );
+			f.renderScene( s.scene, s.camera );
+			names( f, ctx, s.camera, smoothstep( 0.15, 0.5, f.params.t ) );
+
+		}
+	} );
+	fig.slider( sliderEl, 't', { label: 'How far the board is taken apart', color: palette().c3 } );
+	return fig;
 
 }
