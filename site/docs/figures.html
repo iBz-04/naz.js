@@ -207,11 +207,16 @@ scene.add( board.root );
 board.lift( 'mcu', 12 );              // millimetres above the board
 board.light( 'LED', 1, '#63E06A' );   // from 0 for dark to 1 for lit
 board.trace( [ 'D13' ], '#E8743B' );  // follow one signal along its copper</code></pre>
+      <p>A board with more small parts than you would want to name takes them from the <code>chips</code> of its layout, where each kind is built once and then placed by a plain list of positions, which is how the graphics card in this documentation carries well over a thousand of them and still turns smoothly.</p>
       <dl>
         <dt>electronics</dt>
         <dd>This namespace makes the components, from chip resistors and capacitors to crystals, buttons, pin headers, USB sockets and a radio module with its aerial, and each function returns one geometry for each material so that a board can colour them.</dd>
         <dt>dip, flatPack, flatNoLead, mouldedBody, dipLead, gullLead</dt>
         <dd>These make the packages chips come in, with plastic that tapers as it must to leave its mould and leads that are bent from sheet, and all their dimensions can be taken straight from a package drawing.</dd>
+        <dt>polymerCapacitor, powderChoke, drumChoke, powerSlab, gridPackage</dt>
+        <dd>These make the parts of a large power supply and the memory chips it feeds, which are capacitors in a moulded block, chokes of two kinds, flat power transistors and chips that stand on a grid of solder balls.</dd>
+        <dt>sockets</dt>
+        <dd>This namespace makes the sockets for cables, which are DisplayPort, HDMI, the power sockets of a graphics card with six or eight contacts, and the small one of a fan.</dd>
         <dt>bondWire, sheetLead</dt>
         <dd>These make what is inside a package, which is the looped gold wire from the silicon to a lead and the lead itself.</dd>
         <dt>lettering</dt>
