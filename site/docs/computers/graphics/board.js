@@ -42,7 +42,7 @@ export const figures = [
 			};
 
 			const fig = new Figure( container, {
-				aspect: shape( 1.65 ),
+				aspect: shape( 1.25 ),
 				animated: true,
 				control: s.control,
 				label: 'The circuit board of a graphics card, on which the memory, the power supply or the sockets can be marked',
@@ -57,7 +57,7 @@ export const figures = [
 				update: ( f, dt ) => turn.step( dt ),
 				draw( f, ctx ) {
 
-					s.frame( f, keep( f, s.control.quaternion, middle, f.width < 500 ? 178 : 106 ), middle );
+					s.frame( f, keep( f, f.width < 500 ? 178 : 0 ), middle );
 					f.renderScene( s.scene, s.camera );
 					if ( f.params.mark > 0 ) names[ f.params.mark - 1 ]( f, ctx, s.camera, 1 );
 

@@ -44,7 +44,7 @@ export const figures = [
 		controls: [ 'slider', 'slider' ],
 		build( container, speedEl, zoomEl ) {
 
-			const P = palette(), s = stage( { euler: [ - 1.36, 0, 0 ] } ), { root, board, chip, cooler } = cardModel(), section = new Section( s.root, { normal: new Vector3( 0, 1, 0 ), constant: - CUT } ), middle = new Vector3(), keep = keeper( root );
+			const P = palette(), s = stage( { euler: [ - 1.36, 0, 0 ] } ), { root, board, chip, cooler } = cardModel(), section = new Section( s.root, { normal: new Vector3( 0, 1, 0 ), constant: - CUT } ), middle = new Vector3(), keep = keeper( root, new Vector3( - 12, 0, 24 ) );
 			s.root.add( root );
 			const solid = [[ chip.carrier, 45, 1 ], [ chip.silicon, - 45, 1 ], [ cooler.sink.root, - 45, 2.4 ], [ cooler.frame, 45, 2.4 ], [ cooler.back, - 45, 2.4 ], [ cooler.fan, 45, 3 ], [ cooler.bracket, 45, 2.4 ], [ board.board, 45, 1.6 ]], done = new Set();
 			for ( const [ group, angle, spacing ] of solid ) group.traverse( ( o ) => {
@@ -67,7 +67,7 @@ export const figures = [
 			const air = streams( 7 ), spot = { x: 0, y: 0, z: 0, visible: false }, before = { x: 0, y: 0, z: 0, visible: false }, tones = Array.from( { length: 16 }, ( _, i ) => mix( P.c3, P.c5, smoothstep( 0.1, 1, i / 15 ) ) );
 			let flow = 0;
 			const fig = new Figure( container, {
-				aspect: shape( 2 ),
+				aspect: shape( 1.35 ),
 				animated: true,
 				control: s.control,
 				label: 'A graphics card cut along its length, with air drawn in by the fan and pushed along the fins out of the case',
@@ -82,7 +82,7 @@ export const figures = [
 
 					const z = smoothstep( 0, 1, f.params.zoom );
 					middle.set( - 12 - 22 * z, 0, 24 - 14 * z );
-					s.frame( f, Math.max( f.width < 500 ? 176 : 84, keep( f, s.control.quaternion, middle, 0 ) ) * Math.pow( 0.18, z ), middle );
+					s.frame( f, keep( f, f.width < 500 ? 176 : 0 ) * Math.pow( 0.18, z ), middle );
 					section.update();
 					f.renderScene( s.scene, s.camera );
 					ctx.lineCap = 'round';

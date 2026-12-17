@@ -1,5 +1,5 @@
 // Inside the chip: the plastic opened, the frame and the wires, and the face of the silicon.
-import { Box3, Group, Mesh, Vector3 } from 'naz.js';
+import { Group, Mesh, Vector3 } from 'naz.js';
 import { Figure, HeadlightMaterial, electronics, inkedMesh, lettering, palette, smoothstep } from 'naz.js/explain';
 import { stage } from '../../common.js';
 import { PADS, SIZE, siliconFace } from './layouts/silicon.js';
@@ -94,10 +94,10 @@ export const figures = [
 		controls: [ 'slider' ],
 		build( container, slider ) {
 
-			const P = palette(), s = stage( { euler: [ - 0.8, 0.12, 0.2 ] } ), chip = chipModel(), middle = new Vector3(), keep = keeper( chip.root );
+			const P = palette(), s = stage( { euler: [ - 0.8, 0.12, 0.2 ] } ), chip = chipModel(), middle = new Vector3( 0, 0, 0.5 ), keep = keeper( chip.root, middle );
 			s.root.add( chip.root );
 			chip.lid.position.z = 11;
-			const apart = new Box3().setFromObject( chip.root );
+			const apart = keeper( chip.root, middle.set( 0, 0, 5.5 ) );
 			const names = columns( [[ 'plastic', chip.lid, - 9, 0, TOP ], [ 'pins', chip.frame, 13.97, - 3.9, 0.6 ], [ 'copper leads', chip.frame, 9, 0.75, DECK ], [ 'silicon', chip.die, 0.6, - 0.2, SIZE[ 2 ], P.c5 ], [ 'gold wires', chip.root, - 2.1, - 1.2, DIE + 0.4 ]] );
 			const fig = new Figure( container, {
 				aspect: shape( 1.5 ),
@@ -109,7 +109,7 @@ export const figures = [
 					const t = smoothstep( 0, 1, f.params.t );
 					chip.lid.position.z = 11 * t;
 					middle.set( 0, 0, 0.5 + 5 * t );
-					s.frame( f, keep( f, s.control.quaternion, middle, 13.5, apart, t ), middle );
+					s.frame( f, keep( f, 13.5, apart, t ), middle );
 					f.renderScene( s.scene, s.camera );
 					names( f, ctx, s.camera, smoothstep( 0.25, 0.6, f.params.t ) );
 

@@ -43,7 +43,7 @@ export const figures = [
 
 			const P = palette(), s = stage( { euler: [ - 0.35, 0, 0 ] } ), board = new BoardModel( UNO, { separate: [ 'L', 'ON', 'mcu' ] } ), centre = new Vector3( 31.8, 25.5, 0 );
 			s.root.add( board.root );
-			const keep = keeper( board.root );
+			const keep = keeper( board.root, centre );
 			board.light( 'ON', 1, GREEN );
 			const signal = board.trace( [ 'D13' ], P.c1 ), feed = board.trace( [ 'L13', 'n1' ], P.c5 );
 			return new Figure( container, {
@@ -56,7 +56,7 @@ export const figures = [
 					const on = f.time % 2 < 1;
 					board.light( 'L', on ? 1 : 0, LAMP );
 					signal.visible = feed.visible = on;
-					s.frame( f, keep( f, s.control.quaternion, centre, 30 ), centre );
+					s.frame( f, keep( f, 30 ), centre );
 					f.renderScene( s.scene, s.camera );
 					const size = labelSize( 18 );
 					label( ctx, on ? 'pin 13 is high' : 'pin 13 is low', f.width / 2, f.height - size, { color: on ? P.c1 : P.muted, size } );

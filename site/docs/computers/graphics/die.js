@@ -100,7 +100,7 @@ export const figures = [
 
 					const t = f.params.t;
 					chip.quaternion.setFromAxisAngle( AXIS, Math.PI * smoothstep( 0, 1, t ) );
-					s.frame( f, keep( f, s.control.quaternion, middle, 11 ), middle );
+					s.frame( f, keep( f, 11 ), middle );
 					f.renderScene( s.scene, s.camera );
 					const alpha = smoothstep( 0.85, 1, t ), size = labelSize( 15 );
 					for ( const [ lines, [ x, y ], color ] of names ) {

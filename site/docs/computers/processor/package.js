@@ -19,7 +19,7 @@ export const figures = [
 			const s = stage(), cpu = processorModel(), middle = new Vector3( 0, 0, 1.5 ), turn = turner( s.control ), views = [ VIEWS.corner, VIEWS.above, VIEWS.under ];
 			s.control.quaternion.copy( VIEWS.corner );
 			s.root.add( cpu.root );
-			const keep = keeper( cpu.root );
+			const keep = keeper( cpu.root, middle );
 			const fig = new Figure( container, {
 				aspect: shape( 1.35 ),
 				animated: true,
@@ -35,7 +35,7 @@ export const figures = [
 				update: ( f, dt ) => turn.step( dt ),
 				draw( f ) {
 
-					s.frame( f, keep( f, s.control.quaternion, middle, 22 ), middle );
+					s.frame( f, keep( f, 22 ), middle );
 					f.renderScene( s.scene, s.camera );
 
 				}
@@ -52,7 +52,7 @@ export const figures = [
 		controls: [ 'slider' ],
 		build( container, slider ) {
 
-			const P = palette(), s = stage( { euler: [ - 1.12, 0.06, 0.4 ] } ), cpu = processorModel(), middle = new Vector3(), keep = keeper( cpu.root );
+			const P = palette(), s = stage( { euler: [ - 1.12, 0.06, 0.4 ] } ), cpu = processorModel(), middle = new Vector3( 0, 0, 1.5 ), keep = keeper( cpu.root, middle );
 			s.root.add( cpu.root );
 			const rest = { silicon: cpu.silicon.root.position.z }, set = ( t ) => {
 
@@ -64,7 +64,7 @@ export const figures = [
 			};
 
 			set( 1 );
-			const apart = keeper( cpu.root ).box;
+			const apart = keeper( cpu.root, middle.set( 0, 0, 15.5 ) );
 			const names = columns( [
 				[ 'lid', cpu.lid, 8, - 6, PACKAGE.height ], [ 'thermal paste', cpu.paste, 2.5, 4, PACKAGE.ceiling ], [ 'silicon', cpu.silicon.root, 2, - 6, 0, P.c5 ],
 				[ 'sealant', cpu.sealant, - 14, - 9, PACKAGE.rim[ 0 ] ], [ 'board', cpu.substrate, 17.6, - 10, PACKAGE.substrate ], [ 'capacitors', cpu.substrate, - 7.63, - 2, 1.5 ]
@@ -79,7 +79,7 @@ export const figures = [
 					const t = smoothstep( 0, 1, f.params.t );
 					set( t );
 					middle.set( 0, 0, 1.5 + 14 * t );
-					s.frame( f, keep( f, s.control.quaternion, middle, 22, apart, t ), middle );
+					s.frame( f, keep( f, 22, apart, t ), middle );
 					f.renderScene( s.scene, s.camera );
 					names( f, ctx, s.camera, smoothstep( 0.25, 0.6, f.params.t ) );
 
@@ -99,7 +99,7 @@ export const figures = [
 
 			const P = palette(), s = stage( { euler: [ - 1.42, 0, 0 ] } ), cpu = processorModel(), section = new Section( s.root, { normal: new Vector3( 0, 1, 0 ) } ), middle = new Vector3( SILICON[ 0 ], 0, 2 );
 			s.root.add( cpu.root );
-			const keep = keeper( cpu.root );
+			const keep = keeper( cpu.root, middle );
 			const cut = [[ cpu.lid, 45 ], [ cpu.substrate, - 45 ], [ cpu.silicon.root, 45 ], [ cpu.paste, - 45 ], [ cpu.sealant, 30 ]];
 			for ( const [ group, angle ] of cut ) group.traverse( ( o ) => {
 
@@ -121,13 +121,13 @@ export const figures = [
 				[ 'lid', s.root, 6, 0, 3.3 ], [ 'thermal paste', s.root, 1.5, 0, 2.07 ], [ 'silicon', s.root, - 2, 0, 1.65, P.c5 ], [ 'board', s.root, - 9, 0, 0.6 ], [ 'sealant', s.root, 14, 0, 1.32 ], [ 'empty space', s.root, - 11, 0, 1.7 ]
 			] );
 			const fig = new Figure( container, {
-				aspect: shape( 2.1 ),
+				aspect: shape( 1.5 ),
 				control: s.control,
 				label: 'A processor cut across its middle, showing the lid, the paste, the silicon and the board',
 				params: { zoom: 0 },
 				draw( f, ctx ) {
 
-					s.frame( f, keep( f, s.control.quaternion, middle, 0 ) * Math.pow( 0.3, f.params.zoom ), middle );
+					s.frame( f, keep( f, 0 ) * Math.pow( 0.3, f.params.zoom ), middle );
 					section.update();
 					f.renderScene( s.scene, s.camera );
 					names( f, ctx, s.camera, 1 );

@@ -19,9 +19,9 @@ export const figures = [
 			const s = stage(), card = cardModel(), middle = new Vector3( 0, 0, 15 ), turn = turner( s.control ), views = [ VIEWS.corner, VIEWS.above, VIEWS.below ];
 			s.control.quaternion.copy( VIEWS.corner );
 			s.root.add( card.root );
-			const keep = keeper( card.root );
+			const keep = keeper( card.root, middle );
 			const fig = new Figure( container, {
-				aspect: shape( 1.8 ),
+				aspect: shape( 1.35 ),
 				animated: true,
 				control: s.control,
 				label: 'A graphics card with its cooler, which can be turned over to show its back',
@@ -40,7 +40,7 @@ export const figures = [
 				},
 				draw( f ) {
 
-					s.frame( f, keep( f, s.control.quaternion, middle, 62 ), middle );
+					s.frame( f, keep( f, 62 ), middle );
 					f.renderScene( s.scene, s.camera );
 
 				}
@@ -57,7 +57,7 @@ export const figures = [
 		controls: [ 'slider' ],
 		build( container, slider ) {
 
-			const P = palette(), s = stage( { euler: [ - 1.12, 0.1, 0.34 ] } ), { root, board, chip, cooler } = cardModel(), middle = new Vector3(), keep = keeper( root );
+			const P = palette(), s = stage( { euler: [ - 1.12, 0.1, 0.34 ] } ), { root, board, chip, cooler } = cardModel(), middle = new Vector3( 0, 0, 15 ), keep = keeper( root, middle );
 			s.root.add( root );
 			const set = ( t ) => {
 
@@ -73,7 +73,7 @@ export const figures = [
 			};
 
 			set( 1 );
-			const apart = keeper( root ).box;
+			const apart = keeper( root, middle.set( 0, 0, 79 ) );
 			const names = columns( [
 				[ 'shell', cooler.shell, 90, 42, 33 ], [ 'window', cooler.shell, - 60, 10, 32 ], [ 'fan', cooler.fan, 30, - 14, 14 ], [ 'fins', cooler.sink.root, - 60, - 39.5, 16 ], [ 'vapour chamber', cooler.sink.root, - 70, - 41, 6, P.c4 ],
 				[ 'frame', cooler.frame, 92, 20, 8 ], [ 'pads', cooler.pads, 60, - 40, 2 ], [ 'processor', chip.carrier, - 8, - 21, 2.2, P.c5 ], [ 'board', board.root, 110, - 40, 0 ], [ 'bracket', cooler.bracket, - 134.5, - 30, 25 ], [ 'back plate', cooler.back, 60, - 40, - 3 ]
@@ -88,7 +88,7 @@ export const figures = [
 					const t = smoothstep( 0, 1, f.params.t );
 					set( t );
 					middle.set( 0, 0, 15 + 64 * t );
-					s.frame( f, keep( f, s.control.quaternion, middle, 62, apart, t ), middle );
+					s.frame( f, keep( f, 62, apart, t ), middle );
 					f.renderScene( s.scene, s.camera );
 					names( f, ctx, s.camera, smoothstep( 0.35, 0.7, f.params.t ) );
 

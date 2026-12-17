@@ -1,5 +1,5 @@
 // What the microcontroller chapters share: the figure of a whole board, the figure that takes one apart, and their labels.
-import { Box3, Euler, Quaternion, Vector3 } from 'naz.js';
+import { Euler, Quaternion, Vector3 } from 'naz.js';
 import { BoardModel, Figure, circle, label, labelSize, line, palette, place, smoothstep, withAlpha } from 'naz.js/explain';
 import { stage } from '../../common.js';
 
@@ -93,37 +93,31 @@ export function columns( names, split = 0.5 ) {
 /** The shape of a figure: on a phone it is nearly square, which leaves a long board the room to turn. */
 export const shape = ( aspect ) => window.innerWidth < 600 ? Math.min( aspect, 1 ) : aspect;
 
-const _corner = new Vector3();
+const _point = new Vector3();
 
 /**
- * Keeps a whole model in view however it is turned. Call the result in `draw` for the height to frame: it stays at
- * `rest` while everything fits, and grows just enough to hold the model when a turn would carry part of it outside.
+ * Finds how much room a model needs so that it keeps one size however it is turned and is never cut off: the ball around it, which
+ * looks the same from every side.
  *
  * @param {Object3D} object - Measured as it is now, before it is turned.
- * @return {Function} `half( f, quaternion, centre, rest, other, t )`, where the last two, if given, are the box of the
- *     model in another state and how far it has gone towards it.
+ * @param {Vector3} [centre] - The point it is turned about and that stays in the middle of the view.
+ * @return {Function} `half( f, rest, other, t )` gives the height to frame, where `rest` is the least it may be, and the last two, if
+ *     given, are the ball around the model in another state and how far it has gone towards it.
  */
-export function keeper( object ) {
+export function keeper( object, centre = new Vector3() ) {
 
-	const box = new Box3().setFromObject( object ), margin = 1.05;
-	const half = ( f, quaternion, centre, rest, other = box, t = 0 ) => {
+	let radius = 0;
+	object.updateMatrixWorld( true );
+	object.traverse( ( o ) => {
 
-		const aspect = f.width / f.height;
-		let need = 0;
-		for ( let i = 0; i < 8; i ++ ) {
+		if ( ! o.isMesh || o.isLineSegments2 || ! o.geometry.attributes.position || o.isInstancedMesh ) return;
+		const p = o.geometry.attributes.position;
+		for ( let i = 0; i < p.count; i ++ ) radius = Math.max( radius, _point.fromBufferAttribute( p, i ).applyMatrix4( o.matrixWorld ).distanceToSquared( centre ) );
 
-			const a = i & 1 ? 'max' : 'min', b = i & 2 ? 'max' : 'min', c = i & 4 ? 'max' : 'min';
-			_corner.set( box[ a ].x + ( other[ a ].x - box[ a ].x ) * t, box[ b ].y + ( other[ b ].y - box[ b ].y ) * t, box[ c ].z + ( other[ c ].z - box[ c ].z ) * t );
-			_corner.sub( centre ).applyQuaternion( quaternion );
-			need = Math.max( need, Math.abs( _corner.x ) / aspect, Math.abs( _corner.y ) );
-
-		}
-
-		return Math.max( rest, need * margin );
-
-	};
-
-	half.box = box;
+	} );
+	radius = Math.sqrt( radius );
+	const half = ( f, rest = 0, other = half, t = 0 ) => Math.max( rest, ( radius + ( other.radius - radius ) * t ) * 1.03 / Math.min( 1, f.width / f.height ) );
+	half.radius = radius;
 	return half;
 
 }
@@ -146,7 +140,7 @@ export function keeper( object ) {
 export function boardFigure( container, viewEl, { layout, options = {}, lights = [], half, centre, aspect, label: description } ) {
 
 	const s = stage(), board = new BoardModel( layout, Object.assign( { separate: lights.map( ( l ) => l[ 0 ] ) }, options ) ), middle = new Vector3( ...centre ), turn = turner( s.control );
-	const keep = keeper( board.root );
+	const keep = keeper( board.root, middle );
 	const views = [ VIEWS.corner, VIEWS.above, VIEWS.below ];
 	s.control.quaternion.copy( VIEWS.corner );
 	s.root.add( board.root );
@@ -166,7 +160,7 @@ export function boardFigure( container, viewEl, { layout, options = {}, lights =
 		draw( f ) {
 
 			for ( const [ part, color, period ] of lights ) board.light( part, period === 0 || f.time % ( 2 * period ) < period ? 1 : 0, color );
-			s.frame( f, keep( f, s.control.quaternion, middle, half ), middle );
+			s.frame( f, keep( f, half ), middle );
 			f.renderScene( s.scene, s.camera );
 
 		}
@@ -197,9 +191,9 @@ export function partsFigure( container, sliderEl, { layout, options = {}, parts,
 
 	const s = stage( { euler } ), board = new BoardModel( layout, Object.assign( { separate: parts.map( ( p ) => p[ 0 ] ) }, options ) ), middle = new Vector3();
 	s.root.add( board.root );
-	const keep = keeper( board.root );
+	const keep = keeper( board.root, middle.set( centre[ 0 ], centre[ 1 ], 0 ) );
 	for ( const [ part, height ] of parts ) board.lift( part, height );
-	const apart = new Box3().setFromObject( board.root );
+	const apart = keeper( board.root, middle.set( ...centre ) );
 	const names = columns( parts.filter( ( p ) => p[ 2 ] ).map( ( [ part, , text, at, color ] ) => [ text, board.parts.get( part ), ...at, color ] ), split );
 	const fig = new Figure( container, {
 		aspect: shape( aspect ),
@@ -211,7 +205,7 @@ export function partsFigure( container, sliderEl, { layout, options = {}, parts,
 			const t = smoothstep( 0, 1, f.params.t );
 			for ( let i = 0; i < parts.length; i ++ ) board.lift( parts[ i ][ 0 ], parts[ i ][ 1 ] * t );
 			middle.set( centre[ 0 ], centre[ 1 ], centre[ 2 ] * t );
-			s.frame( f, keep( f, s.control.quaternion, middle, half, apart, t ), middle );
+			s.frame( f, keep( f, half, apart, t ), middle );
 			f.renderScene( s.scene, s.camera );
 			names( f, ctx, s.camera, smoothstep( 0.15, 0.5, f.params.t ) );
 

@@ -69,7 +69,7 @@ export const figures = [
 			const s = stage(), cpu = processorModel(), middle = new Vector3( 0, 0, 1.5 ), dim = '#4B6C76', view = { width: 0, height: 0 };
 			s.control.quaternion.copy( VIEWS.under );
 			s.root.add( cpu.root );
-			const keep = keeper( cpu.root );
+			const keep = keeper( cpu.root, middle );
 			const fig = new Figure( container, {
 				aspect: window.innerWidth < 600 ? 0.72 : 1,
 				control: s.control,
@@ -82,7 +82,7 @@ export const figures = [
 					// the key for all the contacts is the tallest, and leaving room for it keeps the chip still between the groups
 					view.width = f.width;
 					view.height = f.height - key( f, ctx, GROUPS[ 0 ][ 1 ], false );
-					s.frame( view, keep( view, s.control.quaternion, middle, 20.3 ), middle );
+					s.frame( view, keep( view, 20.3 ), middle );
 					f.renderScene( s.scene, s.camera, 0, 0, view.width, view.height );
 					key( f, ctx, uses, true );
 
