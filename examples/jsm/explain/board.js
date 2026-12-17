@@ -31,12 +31,12 @@ const PRINTED = new Set( [ 'mark', 'engraving', 'ink', 'gilt', 'hole', 'trace' ]
  * A circuit board and everything on it, lying in the XY plane with its components towards +Z.
  *
  * A layout is a plain object in millimetres:
- * - `outline`: flat list of x, y pairs around the board; `holes`: [ x, y, diameter ] of each;
+ * - `outline`: flat list of x, y pairs around the board; `holes`: [ x, y, diameter, stretch ] of each, where a stretch makes it a slot that is so much longer along Y;
  * - `pads`: [ x, y, width, height, degrees, roundness (0 to 1, -1 for an octagon, 2 to round its upper end alone), drill, sides (1 top, 2 bottom, 3 both), net, 1 if nothing is soldered into
  *   it or 2 if it is soldered on top, how far up the pad the hole is if the pad ends in a plated notch in the edge of the board ];
  * - `vias`: [ x, y, drill, net ];
  * - `tracks` and `pour`: `{ top, bottom }`, lists of [ net, width, x, y, x, y, ... ] and of [ net, [ x, y, ... ] ];
- * - `bare`: [ x, y, diameter, colour ] of round patches without solder mask, for instance around the holes; the colour is that of the board unless given;
+ * - `bare`: [ x, y, diameter, colour, side ] of round patches without solder mask, for instance around the holes; the colour is that of the board unless given, and a side of 'top' or 'under' limits a patch to that side;
  * - `patches`: [ colour, side (1 top, 2 bottom, 3 both), [ x, y, ... ] ] of areas of one colour, such as the contacts along an edge or a printed field;
  * - `lines`: printed lines as [ width, x, y, x, y, ... ]; `linesUnder`: the same on the other side; `texts`: [ text, x, y, size, degrees, align ];
  * - `under`: text printed on the other side, turned and aligned as it is read with the board flipped over its long edge;
@@ -194,7 +194,7 @@ export class BoardModel {
 		const o = this.layout.outline, s = new Shape();
 		for ( let i = 0; i < o.length; i += 2 ) i === 0 ? s.moveTo( o[ 0 ], o[ 1 ] ) : s.lineTo( o[ i ], o[ i + 1 ] );
 		s.closePath();
-		for ( const [ x, y, d ] of this._holes() ) s.holes.push( circle( x, y, d / 2 ) );
+		for ( const [ x, y, d, stretch ] of this._holes() ) s.holes.push( circle( x, y, d / 2, stretch ) );
 		return s;
 
 	}
@@ -279,12 +279,13 @@ export class BoardModel {
 			if ( trenches.length > 0 ) sheet( trenches, 3, colors.mask );
 			if ( rings.length > 0 ) sheet( rings, 6, colors.pad );
 			const patches = {};
-			for ( const [ x, y, d, color ] of layout.bare || [] ) {
+			for ( const [ x, y, d, color, only ] of layout.bare || [] ) {
 
+				if ( only === ( down ? 'top' : 'under' ) ) continue;
 				const patch = new Shape();
 				patch.absarc( x, y, d / 2, 0, TAU, false );
 				for ( const h of layout.holes ) if ( h[ 0 ] === x && h[ 1 ] === y ) patch.holes.push( circle( x, y, h[ 2 ] / 2 ) );
-				sheet( patch, 6.5, color || colors.substrate );
+				( patches[ color || colors.substrate ] = patches[ color || colors.substrate ] || [] ).push( patch );
 
 			}
 
@@ -298,7 +299,7 @@ export class BoardModel {
 
 			}
 
-			for ( const color in patches ) sheet( patches[ color ], 5.5, color );
+			for ( const color in patches ) sheet( patches[ color ], 6.5, color );
 
 			const vias = layout.vias.map( ( v ) => [ v[ 0 ], v[ 1 ] ] );
 			this.board.add( this._flat( ribbon( vias, layout.vias.map( ( v ) => v[ 2 ] + 0.36 ), { z: level( 5 ), down, round: 16 } ), colors.via ) );
@@ -409,10 +410,16 @@ export class BoardModel {
 
 const _glow = /*@__PURE__*/ new Color(), _lamp = /*@__PURE__*/ new Color();
 
-function circle( x, y, r ) {
+function circle( x, y, r, stretch = 0 ) {
 
 	const p = new Path();
-	p.absarc( x, y, r, 0, TAU, true );
+	if ( stretch > 0 ) {
+
+		p.absarc( x, y - stretch / 2, r, 0, - Math.PI, true );
+		p.absarc( x, y + stretch / 2, r, Math.PI, 0, true );
+		p.closePath();
+
+	} else p.absarc( x, y, r, 0, TAU, true );
 	return p;
 
 }
