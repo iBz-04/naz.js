@@ -1,0 +1,321 @@
+/**
+ * Circuit boards built from a layout: the board itself with its copper, solder mask and printing
+ * on both sides, and every component standing where the layout puts it.
+ *
+ * @module explain/board
+ */
+
+import { Color, Group, Matrix4, Mesh, Path, Shape, ShapeGeometry, Vector3 } from 'naz.js';
+import { HeadlightMaterial, inkedMesh, recolor } from './materials.js';
+import { extrude } from './parts.js';
+import { flat, ribbon, strokes } from './lettering.js';
+import { fuse, shift, solderJoint } from './electronics.js';
+
+const DEG = Math.PI / 180;
+const TAU = Math.PI * 2;
+
+/** Colours of the materials components are made of. */
+export const BOARD_COLORS = {
+	plastic: '#434549', metal: '#DADCDD', steel: '#CFD3D6', gold: '#E9C25B', aluminium: '#E4E6E8', ceramic: '#EDEAE2', film: '#3A3B3F', dielectric: '#B08A63', grey: '#9A958C',
+	lens: '#E6EFE2', cathode: '#5FB07A', plunger: '#D9493F', pale: '#E9E7E0', yellow: '#F2CB2E', mark: '#F2F2EE', engraving: '#A9A89F', ink: '#3A3B3F', gilt: '#FFF3C4', hole: '#232427',
+	substrate: '#D9CDA2', mask: '#17618F', pour: '#237BAE', track: '#2E8BBF', via: '#83B9CF', pad: '#D7D9D8', silk: '#F5F6F2', solder: '#D3D6D8'
+};
+
+// materials that lie flat on others and get no outline of their own
+const PRINTED = new Set( [ 'mark', 'engraving', 'ink', 'gilt', 'hole' ] );
+
+/**
+ * A circuit board and everything on it, lying in the XY plane with its components towards +Z.
+ *
+ * A layout is a plain object in millimetres:
+ * - `outline`: flat list of x, y pairs around the board; `holes`: [ x, y, diameter ] of each;
+ * - `pads`: [ x, y, width, height, degrees, roundness (-1 for an octagon), drill, sides (1 top, 2 bottom, 3 both), net, 1 if nothing is soldered into it ];
+ * - `vias`: [ x, y, drill, net ];
+ * - `tracks` and `pour`: `{ top, bottom }`, lists of [ net, width, x, y, x, y, ... ] and of [ net, [ x, y, ... ] ];
+ * - `lines`: printed lines as [ width, x, y, x, y, ... ]; `texts`: [ text, x, y, size, degrees, align ];
+ * - `parts`: [ name, build, x, y, degrees, options ], where `build( options )` returns one geometry per material.
+ */
+export class BoardModel {
+
+	/**
+	 * @param {Object} layout
+	 * @param {Object} [o]
+	 * @param {Array<string>} [o.separate=[]] - Names of the parts that can be moved, hidden or lit; the others are merged into one mesh per material.
+	 * @param {Object<string, string>} [o.colors] - Replaces some of `BOARD_COLORS`.
+	 * @param {number} [o.thickness=1.6]
+	 * @param {number} [o.clearance=0.2] - Gap between the copper of different nets.
+	 * @param {number} [o.width=1] - Outline width, CSS px.
+	 */
+	constructor( layout, { separate = [], colors = {}, thickness = 1.6, clearance = 0.2, width = 1 } = {} ) {
+
+		this.layout = layout;
+		this.colors = Object.assign( {}, BOARD_COLORS, colors );
+		this.thickness = thickness;
+		this.clearance = clearance;
+		this.inkWidth = width;
+		this.root = new Group();
+		this.board = new Group();
+		this.root.add( this.board );
+		/** @type {Map<string, Group>} */
+		this.parts = new Map();
+		/** Everything that does not move by itself. */
+		this.rest = new Group();
+		this.root.add( this.rest );
+
+		const xs = layout.outline.filter( ( _, i ) => i % 2 === 0 ), ys = layout.outline.filter( ( _, i ) => i % 2 === 1 );
+		this.size = { x: Math.max( ...xs ) - Math.min( ...xs ), y: Math.max( ...ys ) - Math.min( ...ys ) };
+		this.centre = new Vector3( ( Math.max( ...xs ) + Math.min( ...xs ) ) / 2, ( Math.max( ...ys ) + Math.min( ...ys ) ) / 2, 0 );
+		this._buildBoard();
+		this._placeParts( separate );
+
+	}
+
+	/**
+	 * Where a part stands, in the board's own coordinates.
+	 *
+	 * @param {string} name
+	 * @param {Vector3} [out]
+	 * @return {Vector3}
+	 */
+	locate( name, out = new Vector3() ) {
+
+		const p = this.layout.parts.find( ( part ) => part[ 0 ] === name );
+		const group = this.parts.get( name );
+		return group ? out.copy( group.position ) : out.set( p[ 2 ], p[ 3 ], 0 );
+
+	}
+
+	/**
+	 * Lifts a separate part off the board.
+	 *
+	 * @param {string} name
+	 * @param {number} height
+	 */
+	lift( name, height ) {
+
+		const group = this.parts.get( name );
+		group.position.z = group.userData.home.z + height;
+
+	}
+
+	/**
+	 * Lights a separate light-emitting diode, or lets it go dark.
+	 *
+	 * @param {string} name
+	 * @param {number} level - 0 to 1.
+	 * @param {Color|string} color
+	 */
+	light( name, level, color ) {
+
+		const lens = this.parts.get( name ).userData.materials.lens;
+		_glow.set( this.colors.lens ).lerp( _lamp.set( color ), Math.min( 1, Math.max( 0, level ) ) );
+		recolor( lens, _glow );
+
+	}
+
+	_flat( geometry, color, order = 0 ) {
+
+		const mesh = new Mesh( geometry, new HeadlightMaterial( { color, cap: 'none' } ) );
+		mesh.renderOrder = order;
+		return mesh;
+
+	}
+
+	_outline( inset = 0 ) {
+
+		const o = this.layout.outline, s = new Shape();
+		for ( let i = 0; i < o.length; i += 2 ) i === 0 ? s.moveTo( o[ 0 ], o[ 1 ] ) : s.lineTo( o[ i ], o[ i + 1 ] );
+		s.closePath();
+		for ( const [ x, y, d ] of this.layout.holes ) s.holes.push( circle( x, y, d / 2 + inset ) );
+		return s;
+
+	}
+
+	_buildBoard() {
+
+		const { layout, colors, thickness, clearance } = this;
+		// one sheet of glass fibre, then on each side thin sheets that each cover the one below:
+		// bare mask, the poured copper, the gap around every other net, the tracks, pads and printing
+		const core = extrude( this._outline(), thickness ).translate( 0, 0, - thickness / 2 );
+		this.board.add( inkedMesh( core, { color: colors.substrate, cap: 'none', width: this.inkWidth } ) );
+		for ( const side of [ 'top', 'bottom' ] ) {
+
+			const down = side === 'bottom', bit = down ? 2 : 1, level = ( n ) => down ? - thickness - n * 0.012 : n * 0.012;
+			const sheet = ( shape, n, color ) => {
+
+				const g = new ShapeGeometry( shape, 24 ), p = g.toNonIndexed().attributes.position.array, out = [];
+				for ( let i = 0; i < p.length; i += 9 ) for ( const k of down ? [ 0, 6, 3 ] : [ 0, 3, 6 ] ) out.push( p[ i + k ], p[ i + k + 1 ], level( n ) );
+				g.dispose();
+				this.board.add( this._flat( flat( out, down ), color ) );
+
+			};
+
+			sheet( this._outline(), 1, colors.mask );
+			const pours = layout.pour[ side ], grounds = new Set( pours.map( ( p ) => p[ 0 ] ) );
+			for ( const [ , points ] of pours ) {
+
+				const s = new Shape();
+				for ( let i = 0; i < points.length; i += 2 ) i === 0 ? s.moveTo( points[ 0 ], points[ 1 ] ) : s.lineTo( points[ i ], points[ i + 1 ] );
+				s.closePath();
+				for ( const [ x, y, d ] of layout.holes ) {
+
+					// the copper keeps clear of a hole, as far as its own edge leaves room for that
+					const room = margin( points, x, y ) - 0.02;
+					if ( room > d / 2 ) s.holes.push( circle( x, y, Math.min( d / 2 + 0.45, room ) ) );
+
+				}
+
+				sheet( s, 2, colors.pour );
+
+			}
+
+			const tracks = layout.tracks[ side ], lines = tracks.map( ( t ) => t.slice( 2 ) ), gaps = [], gapWidths = [];
+			tracks.forEach( ( t, i ) => {
+
+				if ( grounds.has( t[ 0 ] ) ) return;
+				gaps.push( lines[ i ] );
+				gapWidths.push( t[ 1 ] + 2 * clearance );
+
+			} );
+			for ( const [ x, y, drill, net ] of layout.vias ) {
+
+				if ( grounds.has( net ) ) continue;
+				gaps.push( [ x, y ] );
+				gapWidths.push( drill + 0.36 + 2 * clearance );
+
+			}
+
+			const pads = layout.pads.filter( ( p ) => p[ 7 ] & bit );
+			const flats = [ ribbon( gaps, gapWidths, { z: level( 3 ), down, round: 12 } ), ribbon( lines, tracks.map( ( t ) => t[ 1 ] ), { z: level( 4 ), down } ) ];
+			const moats = [], copper = [];
+			for ( const p of pads ) {
+
+				if ( ! grounds.has( p[ 8 ] ) ) padFace( moats, p, clearance, level( 3 ), down );
+				padFace( copper, p, 0, level( 6 ), down );
+
+			}
+
+			this.board.add( this._flat( flats[ 0 ], colors.mask ), this._flat( flat( moats, down ), colors.mask ), this._flat( flats[ 1 ], colors.track ), this._flat( flat( copper, down ), colors.pad ) );
+			const vias = layout.vias.map( ( v ) => [ v[ 0 ], v[ 1 ] ] ), drilled = pads.filter( ( p ) => p[ 6 ] > 0 && p[ 9 ] ); // the other holes are filled with solder
+			this.board.add( this._flat( ribbon( vias, layout.vias.map( ( v ) => v[ 2 ] + 0.36 ), { z: level( 5 ), down, round: 16 } ), colors.via ) );
+			this.board.add( this._flat( ribbon( [ ...vias, ...drilled.map( ( p ) => [ p[ 0 ], p[ 1 ] ] ) ], [ ...layout.vias.map( ( v ) => v[ 2 ] ), ...drilled.map( ( p ) => p[ 6 ] ) ], { z: level( 7 ), down, round: 16 } ), colors.hole ) );
+
+		}
+
+		const printed = layout.lines.map( ( l ) => l.slice( 1 ) ), widths = layout.lines.map( ( l ) => l[ 0 ] );
+		for ( const [ text, x, y, size, angle = 0, align = 'center' ] of layout.texts ) {
+
+			for ( const s of strokes( text, { x, y, size, angle, align } ) ) {
+
+				printed.push( s );
+				widths.push( Math.max( 0.12, size * 0.13 ) );
+
+			}
+
+		}
+
+		if ( printed.length > 0 ) this.board.add( this._flat( ribbon( printed, widths, { z: 0.1 } ), colors.silk ) );
+
+	}
+
+	_placeParts( separate ) {
+
+		const { layout, colors } = this, merged = {}, matrix = new Matrix4(), turn = new Matrix4();
+		for ( const [ name, build, x, y, angle = 0, options ] of layout.parts ) {
+
+			const pieces = build( options );
+			if ( separate.includes( name ) ) {
+
+				const group = new Group();
+				group.name = name;
+				group.position.set( x, y, 0 );
+				group.rotation.z = angle * DEG;
+				group.userData.home = group.position.clone();
+				group.userData.materials = {};
+				for ( const key in pieces ) group.add( group.userData.materials[ key ] = this._mesh( pieces[ key ], key, ( options && options.colors && options.colors[ key ] ) || colors[ key ] ) );
+				this.parts.set( name, group );
+				this.root.add( group );
+				continue;
+
+			}
+
+			matrix.makeTranslation( x, y, 0 ).multiply( turn.makeRotationZ( angle * DEG ) );
+			for ( const key in pieces ) {
+
+				const color = ( options && options.colors && options.colors[ key ] ) || colors[ key ], id = `${ key }|${ color }`;
+				( merged[ id ] = merged[ id ] || [] ).push( shift( pieces[ key ], matrix ) );
+
+			}
+
+		}
+
+		// every through-hole contact ends in a mound of solder under the board
+		const joints = layout.pads.filter( ( p ) => p[ 6 ] > 0 && ! p[ 9 ] ).map( ( p ) => solderJoint( Math.min( p[ 2 ], p[ 3 ] ) * 0.5, p[ 6 ] > 1.2 ? 1.2 : 1.5, Math.min( 0.6, p[ 6 ] * 0.4 ) ).translate( p[ 0 ], p[ 1 ], - this.thickness - 0.09 ) );
+		if ( joints.length > 0 ) this.rest.add( this._mesh( fuse( joints ), 'solder', colors.solder ) );
+		for ( const id in merged ) {
+
+			const [ key, color ] = id.split( '|' );
+			this.rest.add( this._mesh( fuse( merged[ id ] ), key, color ) );
+
+		}
+
+	}
+
+	_mesh( geometry, key, color ) {
+
+		return PRINTED.has( key ) ? this._flat( geometry, color, 0 ) : inkedMesh( geometry, { color, cap: 'none', width: this.inkWidth } );
+
+	}
+
+}
+
+const _glow = /*@__PURE__*/ new Color(), _lamp = /*@__PURE__*/ new Color();
+
+function circle( x, y, r ) {
+
+	const p = new Path();
+	p.absarc( x, y, r, 0, TAU, true );
+	return p;
+
+}
+
+/** Distance from a point to the nearest edge of a polygon around it. */
+function margin( points, x, y ) {
+
+	let best = Infinity;
+	for ( let i = 0; i < points.length; i += 2 ) {
+
+		const ax = points[ i ], ay = points[ i + 1 ], j = ( i + 2 ) % points.length, dx = points[ j ] - ax, dy = points[ j + 1 ] - ay;
+		const t = Math.min( 1, Math.max( 0, ( ( x - ax ) * dx + ( y - ay ) * dy ) / ( dx * dx + dy * dy ) ) );
+		best = Math.min( best, Math.hypot( ax + t * dx - x, ay + t * dy - y ) );
+
+	}
+
+	return best;
+
+}
+
+/** Adds the face of a pad, grown by `grow` all round, to a list of triangle corners. */
+function padFace( out, [ x, y, w, h, angle, round ], grow, z, down ) {
+
+	const a = w / 2 + grow, b = h / 2 + grow, c = Math.cos( angle * DEG ), s = Math.sin( angle * DEG ), ring = [];
+	const r = Math.min( a, b ) * ( round < 0 ? 2 - Math.SQRT2 : round ), steps = round < 0 ? 1 : round > 0 ? 5 : 0;
+	for ( const [ sx, sy, a0 ] of [[ 1, - 1, - 90 ], [ 1, 1, 0 ], [ - 1, 1, 90 ], [ - 1, - 1, 180 ]] ) {
+
+		for ( let i = 0; i <= steps; i ++ ) {
+
+			const t = ( a0 + ( steps > 0 ? 90 * i / steps : 45 ) ) * DEG, px = sx * ( a - r ) + r * Math.cos( t ), py = sy * ( b - r ) + r * Math.sin( t );
+			ring.push( [ x + px * c - py * s, y + px * s + py * c ] );
+
+		}
+
+	}
+
+	for ( let i = 1; i + 1 < ring.length; i ++ ) {
+
+		const [ p, q ] = down ? [ ring[ i + 1 ], ring[ i ] ] : [ ring[ i ], ring[ i + 1 ] ];
+		out.push( ring[ 0 ][ 0 ], ring[ 0 ][ 1 ], z, p[ 0 ], p[ 1 ], z, q[ 0 ], q[ 1 ], z );
+
+	}
+
+}
