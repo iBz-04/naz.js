@@ -20,6 +20,7 @@ The source is at https://github.com/iBz-04/naz.js under the MIT licence. Import 
 - [Computers](https://www.nazjs.site/site/docs/computers.html): computers, from boards down to chips, each as an article of live figures
 - [Microcontrollers](https://www.nazjs.site/site/docs/computers/microcontrollers.html): an article that takes microcontroller boards apart, built on `BoardModel` and `electronics`
 - [The processor](https://www.nazjs.site/site/docs/computers/processor.html): an article that takes a desktop processor apart, with every contact coloured by its purpose and the blocks of its silicon named
+- [The graphics card](https://www.nazjs.site/site/docs/computers/graphics.html): a whole GeForce GTX 1080 Ti in live figures, with every part of its board in its measured place, its cooler cut open with the air moving through it, and its silicon with the six clusters of cores.
 
 ## Source
 
