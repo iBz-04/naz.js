@@ -70,6 +70,21 @@
           }
         }
       ]
+    },
+    {
+      "type": "data",
+      "bom-ref": "SR-4",
+      "name": "SR-4",
+      "version": "measured chip layout",
+      "description": "Positions and colours of the blocks in site/docs/computers/microcontrollers/layouts/silicon.js, measured from the photograph \"Atmel atmega328p mcmaster mz mit20x\" by John McMaster (https://siliconpr0n.org/map/atmel/atmega328p/mcmaster_mz_mit20x/), simplified and redrawn; origin in supplier register entry SR-4.",
+      "scope": "optional",
+      "licenses": [
+        {
+          "license": {
+            "id": "CC-BY-4.0"
+          }
+        }
+      ]
     }
   ],
   "dependencies": [
@@ -78,7 +93,8 @@
       "dependsOn": [
         "SR-1",
         "SR-2",
-        "SR-3"
+        "SR-3",
+        "SR-4"
       ]
     }
   ]
