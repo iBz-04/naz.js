@@ -942,7 +942,7 @@ export function microUsb( { width = 7.5, height = 2.45, depth = 5, front = - 2.9
 
 	}
 
-	for ( const s of [ - 1, 1 ] ) slots.push( [ s * 1.9, front + 2.1, s * 1.9, front + 2.9 ], [ s * 1.6, front + 2.5, s * 2.2, front + 2.5 ] );
+	for ( const s of [ - 1, 1 ] ) slots.push( [ s * 1.9, front + 2, s * 1.9, front + 2.7 ], [ s * 1.65, front + 2.9, s * 2.15, front + 2.9 ] );
 	return {
 		steel: fuse( steel ),
 		plastic: fuse( [ block( 3.9, depth - 1, z0 + 1.08, z0 + 1.65, { y: ( front + back ) / 2 + 0.2 } ), block( width - 0.8, 0.8, z0 + 0.3, h - 0.3, { y: back - 0.75 } ) ] ),
@@ -986,6 +986,92 @@ export function solderJoint( radius, height = 1.5, pin = 0.38 ) {
 
 	profile.push( [ pin * 0.9, height + 0.25 ], [ 0, height + 0.3 ] );
 	return revolve( [[ 0, 0 ], ...profile ], 14 ).rotateX( - Math.PI / 2 );
+
+}
+
+/**
+ * The plating that lines a half-round notch in the edge of a board, open towards -Y.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.radius=0.42]
+ * @param {number} [o.thickness=1] - Of the board, whose top is at z = 0.
+ * @return {{gold: BufferGeometry}}
+ */
+export function edgeContact( { radius = 0.42, thickness = 1 } = {} ) {
+
+	const s = new Shape();
+	s.absarc( 0, 0, radius, 0, Math.PI, false );
+	s.absarc( 0, 0, radius - 0.06, Math.PI, 0, true );
+	s.closePath();
+	return { gold: extrude( s, thickness + 0.14, { curveSegments: 14 } ).translate( 0, 0, - thickness / 2 ) };
+
+}
+
+/**
+ * A low square button with a round plunger in a pale moulding, its four feet along the X sides.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.width=4.2]
+ * @param {number} [o.depth=3.2]
+ * @param {number} [o.height=1.9]
+ * @return {{film: BufferGeometry, steel: BufferGeometry, metal: BufferGeometry, pale: BufferGeometry}}
+ */
+export function lowButton( { width = 4.2, depth = 3.2, height = 1.9 } = {} ) {
+
+	const metal = [], steel = [];
+	for ( const s of [ - 1, 1 ] ) for ( const t of [ - 1, 1 ] ) {
+
+		metal.push( block( 0.7, 0.55, 0, 0.16, { x: s * ( width / 2 + 0.2 ), y: t * ( depth / 2 - 0.45 ) } ) );
+		steel.push( block( 0.9, 0.75, 0.2, height + 0.03, { x: s * ( width / 2 - 0.42 ), y: t * ( depth / 2 - 0.36 ), bevel: 0.05 } ) );
+
+	}
+
+	const top = ( inset, z ) => rectangle( width * 0.6 - 2 * inset, depth * 0.62 - 2 * inset, z, depth * 0.31 - inset - 0.01, 10 );
+	return {
+		film: block( width * 0.94, depth * 0.94, 0.05, height, { corner: 0.35 } ),
+		steel: fuse( steel ),
+		metal: fuse( metal ),
+		pale: loft( [ top( 0, height - 0.1 ), top( 0, height + 0.45 ), top( 0.12, height + 0.6 ) ] )
+	};
+
+}
+
+/**
+ * A power inductor or another part moulded as a plain block between two tinned ends, along X.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.length=2.5]
+ * @param {number} [o.width=2]
+ * @param {number} [o.height=1.2]
+ * @return {{film: BufferGeometry, metal: BufferGeometry}}
+ */
+export function inductor( { length = 2.5, width = 2, height = 1.2 } = {} ) {
+
+	const end = block( 0.5, width * 0.9, 0, 0.14, { x: length / 2 - 0.12 } );
+	return { film: block( length, width, 0.1, height, { bevel: 0.08, corner: 0.35, steps: 3 } ), metal: fuse( [ end, mirrorX( end.clone() ) ] ) };
+
+}
+
+/**
+ * A crystal in a ceramic tray under a welded metal lid.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.length=3.2]
+ * @param {number} [o.width=2.5]
+ * @param {number} [o.height=0.75]
+ * @param {Array<string>} [o.text]
+ * @return {{ceramic: BufferGeometry, gold: BufferGeometry, steel: BufferGeometry, engraving: BufferGeometry}}
+ */
+export function crystalTray( { length = 3.2, width = 2.5, height = 0.75, text = [ '12.0' ] } = {} ) {
+
+	const lines = [];
+	text.forEach( ( t, i ) => lines.push( ...strokes( t, { y: ( ( text.length - 1 ) / 2 - i ) * 0.75, size: 0.5 } ) ) );
+	return {
+		ceramic: block( length, width, 0.02, height * 0.7, { corner: 0.2 } ),
+		gold: block( length - 0.1, width - 0.1, height * 0.7, height * 0.82, { corner: 0.3, steps: 3 } ),
+		steel: block( length - 0.45, width - 0.45, height * 0.82, height, { bevel: 0.04, corner: 0.3, steps: 3 } ),
+		engraving: flatMark( lines, 0.06, height + 0.008 )
+	};
 
 }
 

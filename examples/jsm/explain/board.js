@@ -21,6 +21,9 @@ export const BOARD_COLORS = {
 	substrate: '#D9CDA2', mask: '#17618F', pour: '#237BAE', track: '#2E8BBF', via: '#83B9CF', pad: '#D7D9D8', silk: '#F5F6F2', solder: '#D3D6D8'
 };
 
+// radius of the plated notches in the edge of a board
+const NOTCH = 0.42;
+
 // materials that lie flat on others and get no outline of their own
 const PRINTED = new Set( [ 'mark', 'engraving', 'ink', 'gilt', 'hole' ] );
 
@@ -29,10 +32,13 @@ const PRINTED = new Set( [ 'mark', 'engraving', 'ink', 'gilt', 'hole' ] );
  *
  * A layout is a plain object in millimetres:
  * - `outline`: flat list of x, y pairs around the board; `holes`: [ x, y, diameter ] of each;
- * - `pads`: [ x, y, width, height, degrees, roundness (-1 for an octagon), drill, sides (1 top, 2 bottom, 3 both), net, 1 if nothing is soldered into it ];
+ * - `pads`: [ x, y, width, height, degrees, roundness (0 to 1, -1 for an octagon, 2 to round its upper end alone), drill, sides (1 top, 2 bottom, 3 both), net, 1 if nothing is soldered into it,
+ *   how far up the pad the hole is if the pad ends in a plated notch in the edge of the board ];
  * - `vias`: [ x, y, drill, net ];
  * - `tracks` and `pour`: `{ top, bottom }`, lists of [ net, width, x, y, x, y, ... ] and of [ net, [ x, y, ... ] ];
+ * - `bare`: [ x, y, diameter ] of round patches without solder mask, for instance around the holes;
  * - `lines`: printed lines as [ width, x, y, x, y, ... ]; `texts`: [ text, x, y, size, degrees, align ];
+ * - `under`: text printed on the other side, turned and aligned as it is read with the board flipped over its long edge;
  * - `parts`: [ name, build, x, y, degrees, options ], where `build( options )` returns one geometry per material.
  */
 export class BoardModel {
@@ -174,12 +180,19 @@ export class BoardModel {
 
 	}
 
-	_outline( inset = 0 ) {
+	/** Everything drilled right through and left open: the mounting holes and the empty pin holes. */
+	_holes() {
+
+		return [ ...this.layout.holes, ...this.layout.pads.filter( ( p ) => p[ 6 ] > 0 && p[ 9 ] ).map( ( p ) => [ ...holeOf( p ), p[ 6 ] ] ) ];
+
+	}
+
+	_outline() {
 
 		const o = this.layout.outline, s = new Shape();
 		for ( let i = 0; i < o.length; i += 2 ) i === 0 ? s.moveTo( o[ 0 ], o[ 1 ] ) : s.lineTo( o[ i ], o[ i + 1 ] );
 		s.closePath();
-		for ( const [ x, y, d ] of this.layout.holes ) s.holes.push( circle( x, y, d / 2 + inset ) );
+		for ( const [ x, y, d ] of this._holes() ) s.holes.push( circle( x, y, d / 2 ) );
 		return s;
 
 	}
@@ -210,7 +223,7 @@ export class BoardModel {
 				const s = new Shape();
 				for ( let i = 0; i < points.length; i += 2 ) i === 0 ? s.moveTo( points[ 0 ], points[ 1 ] ) : s.lineTo( points[ i ], points[ i + 1 ] );
 				s.closePath();
-				for ( const [ x, y, d ] of layout.holes ) {
+				for ( const [ x, y, d ] of this._holes() ) {
 
 					// the copper keeps clear of a hole, as far as its own edge leaves room for that
 					const room = margin( points, x, y ) - 0.02;
@@ -240,18 +253,41 @@ export class BoardModel {
 
 			const pads = layout.pads.filter( ( p ) => p[ 7 ] & bit );
 			const flats = [ ribbon( gaps, gapWidths, { z: level( 3 ), down, round: 12 } ), ribbon( lines, tracks.map( ( t ) => t[ 1 ] ), { z: level( 4 ), down } ) ];
-			const moats = [], copper = [];
+			const moats = [], copper = [], rings = [], trenches = [];
 			for ( const p of pads ) {
 
-				if ( ! grounds.has( p[ 8 ] ) ) padFace( moats, p, clearance, level( 3 ), down );
-				padFace( copper, p, 0, level( 6 ), down );
+				if ( ! grounds.has( p[ 8 ] ) && ! ( p[ 6 ] > 0 && p[ 9 ] ) ) padFace( moats, p, clearance, level( 3 ), down );
+				if ( p[ 6 ] > 0 && p[ 9 ] ) {
+
+					const face = new Shape();
+					( p[ 10 ] ? notched( p, NOTCH ) : padRing( p, 0 ) ).forEach( ( [ x, y ], i ) => i === 0 ? face.moveTo( x, y ) : face.lineTo( x, y ) );
+					face.holes.push( circle( ...holeOf( p ), p[ 6 ] / 2 ) );
+					rings.push( face );
+					if ( grounds.has( p[ 8 ] ) || p[ 10 ] ) continue; // the pour stops short of the contacts along an edge
+					const moat = new Shape();
+					padRing( p, clearance ).forEach( ( [ x, y ], i ) => i === 0 ? moat.moveTo( x, y ) : moat.lineTo( x, y ) );
+					moat.holes.push( circle( ...holeOf( p ), p[ 6 ] / 2 ) );
+					trenches.push( moat );
+
+				} else padFace( copper, p, 0, level( 6 ), down );
 
 			}
 
 			this.board.add( this._flat( flats[ 0 ], colors.mask ), this._flat( flat( moats, down ), colors.mask ), this._flat( flats[ 1 ], colors.track ), this._flat( flat( copper, down ), colors.pad ) );
-			const vias = layout.vias.map( ( v ) => [ v[ 0 ], v[ 1 ] ] ), drilled = pads.filter( ( p ) => p[ 6 ] > 0 && p[ 9 ] ); // the other holes are filled with solder
+			if ( trenches.length > 0 ) sheet( trenches, 3, colors.mask );
+			if ( rings.length > 0 ) sheet( rings, 6, colors.pad );
+			for ( const [ x, y, d ] of layout.bare || [] ) {
+
+				const patch = new Shape();
+				patch.absarc( x, y, d / 2, 0, TAU, false );
+				for ( const h of layout.holes ) if ( h[ 0 ] === x && h[ 1 ] === y ) patch.holes.push( circle( x, y, h[ 2 ] / 2 ) );
+				sheet( patch, 6.5, colors.substrate );
+
+			}
+
+			const vias = layout.vias.map( ( v ) => [ v[ 0 ], v[ 1 ] ] );
 			this.board.add( this._flat( ribbon( vias, layout.vias.map( ( v ) => v[ 2 ] + 0.36 ), { z: level( 5 ), down, round: 16 } ), colors.via ) );
-			this.board.add( this._flat( ribbon( [ ...vias, ...drilled.map( ( p ) => [ p[ 0 ], p[ 1 ] ] ) ], [ ...layout.vias.map( ( v ) => v[ 2 ] ), ...drilled.map( ( p ) => p[ 6 ] ) ], { z: level( 7 ), down, round: 16 } ), colors.hole ) );
+			this.board.add( this._flat( ribbon( vias, layout.vias.map( ( v ) => v[ 2 ] ), { z: level( 7 ), down, round: 16 } ), colors.hole ) );
 
 		}
 
@@ -267,6 +303,19 @@ export class BoardModel {
 
 		}
 
+		const below = [], belowWidths = [];
+		for ( const [ text, x, y, size, angle = 0, align = 'center' ] of layout.under || [] ) {
+
+			for ( const l of strokes( text, { x, y: - y, size, angle, align } ) ) {
+
+				below.push( l.map( ( v, i ) => i % 2 === 1 ? - v : v ) );
+				belowWidths.push( Math.max( 0.1, size * 0.13 ) );
+
+			}
+
+		}
+
+		if ( below.length > 0 ) this.board.add( this._flat( ribbon( below, belowWidths, { z: - thickness - 0.1, down: true } ), colors.silk ) );
 		if ( printed.length > 0 ) this.board.add( this._flat( ribbon( printed, widths, { z: 0.1 } ), colors.silk ) );
 
 	}
@@ -348,13 +397,36 @@ function margin( points, x, y ) {
 
 }
 
-/** Adds the face of a pad, grown by `grow` all round, to a list of triangle corners. */
-function padFace( out, [ x, y, w, h, angle, round ], grow, z, down ) {
+/** Where the hole of a pad is. */
+function holeOf( p ) {
 
-	const a = w / 2 + grow, b = h / 2 + grow, c = Math.cos( angle * DEG ), s = Math.sin( angle * DEG ), ring = [];
-	const r = Math.min( a, b ) * ( round < 0 ? 2 - Math.SQRT2 : round ), steps = round < 0 ? 1 : round > 0 ? 5 : 0;
+	const up = p[ 10 ] || 0, a = p[ 4 ] * DEG;
+	return [ p[ 0 ] - up * Math.sin( a ), p[ 1 ] + up * Math.cos( a ) ];
+
+}
+
+/** Corners of a pad whose lower end is cut by a half-round notch. */
+function notched( p, r ) {
+
+	const ring = padRing( p, 0 ), a = p[ 4 ] * DEG, c = Math.cos( a ), s = Math.sin( a );
+	for ( let i = 0; i <= 10; i ++ ) {
+
+		const t = Math.PI * ( 1 - i / 10 ), x = r * Math.cos( t ), y = r * Math.sin( t ) - p[ 3 ] / 2;
+		ring.push( [ p[ 0 ] + x * c - y * s, p[ 1 ] + x * s + y * c ] );
+
+	}
+
+	return ring;
+
+}
+
+/** Corners of a pad, grown by `grow` all round, anticlockwise. A roundness above 1 rounds its upper end alone. */
+function padRing( [ x, y, w, h, angle, round ], grow ) {
+
+	const a = w / 2 + grow, b = h / 2 + grow, c = Math.cos( angle * DEG ), s = Math.sin( angle * DEG ), ring = [], k = Math.min( a, b );
 	for ( const [ sx, sy, a0 ] of [[ 1, - 1, - 90 ], [ 1, 1, 0 ], [ - 1, 1, 90 ], [ - 1, - 1, 180 ]] ) {
 
+		const r = k * ( round < 0 ? 2 - Math.SQRT2 : round > 1 ? ( sy > 0 ? 1 : 0 ) : round ), steps = round < 0 ? 1 : r > 0 ? 6 : 0;
 		for ( let i = 0; i <= steps; i ++ ) {
 
 			const t = ( a0 + ( steps > 0 ? 90 * i / steps : 45 ) ) * DEG, px = sx * ( a - r ) + r * Math.cos( t ), py = sy * ( b - r ) + r * Math.sin( t );
@@ -364,6 +436,14 @@ function padFace( out, [ x, y, w, h, angle, round ], grow, z, down ) {
 
 	}
 
+	return ring;
+
+}
+
+/** Adds the face of a pad, grown by `grow` all round, to a list of triangle corners. */
+function padFace( out, pad, grow, z, down ) {
+
+	const ring = padRing( pad, grow );
 	for ( let i = 1; i + 1 < ring.length; i ++ ) {
 
 		const [ p, q ] = down ? [ ring[ i + 1 ], ring[ i ] ] : [ ring[ i ], ring[ i + 1 ] ];
