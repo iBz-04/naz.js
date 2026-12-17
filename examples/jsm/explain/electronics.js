@@ -1343,3 +1343,130 @@ export function rod( radius, z0, z1, x = 0, y = 0 ) {
 	return finish( new CylinderGeometry( radius, radius, z1 - z0, 24 ).rotateX( Math.PI / 2 ).translate( x, y, ( z0 + z1 ) / 2 ) );
 
 }
+
+// --- parts of power supplies and memory ---------------------------------------
+
+/**
+ * A polymer capacitor in a moulded block along X, with a flat terminal folded up each end.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.length=7.3]
+ * @param {number} [o.width=4.3]
+ * @param {number} [o.height=1.9]
+ * @param {Array<string>} [o.text]
+ * @param {boolean} [o.band=false] - Prints the mark of the positive end on the left.
+ * @return {{plastic: BufferGeometry, metal: BufferGeometry, mark: (BufferGeometry|undefined), engraving: (BufferGeometry|undefined)}}
+ */
+export function polymerCapacitor( { length = 7.3, width = 4.3, height = 1.9, text = [], band = false } = {} ) {
+
+	const tab = fuse( [ block( 0.14, width * 0.56, 0.04, height * 0.55, { x: length / 2 + 0.07 } ), block( 1.3, width * 0.56, 0, 0.12, { x: length / 2 - 0.2 } ) ] ), lines = [], v = length / 2, w = width / 2;
+	text.forEach( ( t, i ) => lines.push( ...strokes( t, { x: band ? length * 0.2 : 0, y: ( ( text.length - 1 ) / 2 - i ) * 1.25, size: 0.82 } ) ) );
+	const out = { plastic: block( length, width, 0.1, height, { bevel: 0.08 } ), metal: fuse( [ tab, mirrorX( tab.clone() ) ] ) };
+	if ( band ) {
+
+		const x = - v + 1.45;
+		out.mark = flatMark( [ ...lines, [ x - 0.45, 0, x + 0.45, 0 ], [ x, - 0.45, x, 0.45 ], ...[ - 1, 1 ].map( ( s ) => [ x - 0.65, s * ( w - 0.5 ), x + 0.65, s * ( w - 0.5 ) ] ) ], 0.17, height + 0.01 );
+
+	} else if ( lines.length > 0 ) out.engraving = flatMark( lines, 0.1, height + 0.01 );
+	return out;
+
+}
+
+/**
+ * A choke pressed from metal powder around its coil: a low square slab with a terminal on two opposite sides.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.width=10.4] - Along X, the way its terminals face.
+ * @param {number} [o.depth=10.4]
+ * @param {number} [o.height=4]
+ * @param {number} [o.lead=3.8] - Width of the terminals.
+ * @param {string} [o.text]
+ * @param {number} [o.turn=0] - Turns the text, in degrees.
+ * @return {{grey: BufferGeometry, metal: BufferGeometry, ink: (BufferGeometry|undefined)}}
+ */
+export function powderChoke( { width = 10.4, depth = 10.4, height = 4, lead = 3.8, text, turn = 0 } = {} ) {
+
+	const tab = fuse( [ block( 0.22, lead, 0.05, height * 0.6, { x: width / 2 + 0.1 } ), block( 1.6, lead, 0, 0.16, { x: width / 2 - 0.2 } ) ] );
+	const out = { grey: block( width, depth, 0.12, height, { bevel: 0.18, corner: Math.min( width, depth ) * 0.1, steps: 5 } ), metal: fuse( [ tab, mirrorX( tab.clone() ) ] ) };
+	if ( text ) out.ink = flatMark( strokes( text, { size: Math.min( width, depth ) * 0.23, angle: turn, spacing: 1.7 } ), Math.min( width, depth ) * 0.032, height + 0.01 );
+	return out;
+
+}
+
+/**
+ * A choke wound on a drum: a round body with two flats, standing on a square foot with tinned corners.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.size=7.3]
+ * @param {number} [o.height=4.2]
+ * @param {string} [o.text]
+ * @param {number} [o.turn=0]
+ * @return {{plastic: BufferGeometry, metal: BufferGeometry, mark: (BufferGeometry|undefined)}}
+ */
+export function drumChoke( { size = 7.3, height = 4.2, text, turn = 0 } = {} ) {
+
+	const r = size / 2, n = 48, ring = ( inset, z ) => {
+
+		const out = [];
+		for ( let i = 0; i < n; i ++ ) {
+
+			// the round is cut flat a little way in on four sides
+			const a = i / n * TAU, x = Math.cos( a ) * ( r - inset ), y = Math.sin( a ) * ( r - inset ), k = r * 0.965 - inset;
+			out.push( [ Math.max( - k, Math.min( k, x ) ), Math.max( - k, Math.min( k, y ) ), z ] );
+
+		}
+
+		return out;
+
+	};
+
+	const out = { plastic: loft( [ ring( 0.02, 0.5 ), ring( 0.02, height - 0.35 ), ring( 0.12, height - 0.1 ), ring( 0.4, height ) ] ), metal: block( size, size, 0, 0.5, { corner: 0.6, steps: 2 } ) };
+	if ( text ) out.mark = flatMark( strokes( text, { size: size * 0.22, angle: turn, spacing: 1.7 } ), size * 0.028, height + 0.01 );
+	return out;
+
+}
+
+/**
+ * A flat moulded slab with a row of contacts showing at the foot of two opposite sides, the usual package of a power transistor.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.width=6] - Along X, the way its contacts face.
+ * @param {number} [o.depth=5]
+ * @param {number} [o.height=0.75]
+ * @param {number} [o.count=4] - Contacts on each side.
+ * @param {number} [o.pitch=1.27]
+ * @param {number} [o.contact=0.5] - Width of a contact.
+ * @return {{plastic: BufferGeometry, metal: BufferGeometry}}
+ */
+export function powerSlab( { width = 6, depth = 5, height = 0.75, count = 4, pitch = 1.27, contact = 0.5 } = {} ) {
+
+	const metal = [];
+	for ( let i = 0; i < count; i ++ ) for ( const s of [ - 1, 1 ] ) metal.push( block( 0.5, contact, 0, 0.22, { x: s * ( width / 2 + 0.05 ), y: ( i - ( count - 1 ) / 2 ) * pitch } ) );
+	return { plastic: block( width, depth, 0.02, height, { recesses: [[ - width * 0.4, depth * 0.36, 0.2, 0.05 ]] } ), metal: fuse( metal ) };
+
+}
+
+/**
+ * A chip that stands on a grid of solder balls, such as a memory chip.
+ *
+ * @param {Object} [o]
+ * @param {number} [o.width=14]
+ * @param {number} [o.depth=10]
+ * @param {number} [o.height=1.1]
+ * @param {number} [o.gap=0.3] - Height of the balls.
+ * @param {Array<Array<number>>} [o.balls] - [ x, y ] of each.
+ * @param {number} [o.ball=0.4] - Their diameter.
+ * @param {Array<string>} [o.text]
+ * @param {number} [o.size=1]
+ * @param {Array<number>} [o.dotAt] - Where the round mark of the first contact is.
+ * @return {{plastic: BufferGeometry, solder: (BufferGeometry|undefined), engraving: (BufferGeometry|undefined)}}
+ */
+export function gridPackage( { width = 14, depth = 10, height = 1.1, gap = 0.3, balls = [], ball = 0.4, text = [], size = 1, dotAt = [ - width / 2 + 0.9, - depth / 2 + 0.9 ] } = {} ) {
+
+	const lines = [], out = { plastic: block( width, depth, gap, height, { recesses: [[ dotAt[ 0 ], dotAt[ 1 ], 0.45, 0.05 ]] } ) };
+	text.forEach( ( t, i ) => lines.push( ...strokes( t, { y: ( ( text.length - 1 ) / 2 - i ) * size * 1.6, size } ) ) );
+	if ( lines.length > 0 ) out.engraving = flatMark( lines, size * 0.11, height + 0.008 );
+	if ( balls.length > 0 ) out.solder = fuse( balls.map( ( [ x, y ] ) => block( ball, ball, 0, gap, { corner: ball * 0.3, x, y } ) ) );
+	return out;
+
+}

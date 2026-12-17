@@ -21,6 +21,7 @@ export * as parts from './parts.js';
 export * as sculpt from './sculpt.js';
 export * as lettering from './lettering.js';
 export * as electronics from './electronics.js';
+export * as sockets from './sockets.js';
 export { BoardModel, BOARD_COLORS } from './board.js';
 export { SweptMember, roundSection, boxSection, divergingScale, linearColor } from './SweptMember.js';
 export { SweptRing, stationsNear } from './SweptRing.js';
