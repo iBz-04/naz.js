@@ -8,6 +8,7 @@
  * Chain and ModalString (vibration), Diffusion1D, BoundaryLayer.
  * Structures: FrameSolver (plane frames), WheelFrame (spoked wheels), elastica (a buckled rod).
  * Vehicles: Ride (a bicycle speeding up and braking), Lateral (leaning and steering), tyres.
+ * Electricity: Circuit (transient circuits), Charges and Currents (electric and magnetic fields), field lines.
  * Audio: AudioEngine.
  *
  * @module explain/sim
@@ -37,4 +38,6 @@ export { CLINCHER, squashedCasing, casingAt, squashAt, tyreSink, tyrePatchArea }
 export { elastica } from './elastica.js';
 export { Ride, tyreGrip } from './Ride.js';
 export { Lateral, bicycleMatrices, standsAlone, steadyBand, recordRide, sampleRide, RIDE_RATE } from './Lateral.js';
+export { Circuit } from './Circuit.js';
+export { Charges, Currents, traceFieldLine, seedRing, seedLine, MU0, EPSILON0 } from './fields.js';
 export { AudioEngine, Voice, Propagation, getAudio } from './audio.js';
