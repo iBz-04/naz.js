@@ -23,6 +23,7 @@ export * as lettering from './lettering.js';
 export * as electronics from './electronics.js';
 export * as sockets from './sockets.js';
 export { BoardModel, BOARD_COLORS } from './board.js';
+export * as circuit from './circuit.js';
 export { SweptMember, roundSection, boxSection, divergingScale, linearColor } from './SweptMember.js';
 export { SweptRing, stationsNear } from './SweptRing.js';
 export { createWheel, tyreSpec, tyreOutline, tubeOutline, TUBE_POINTS, SPOKE_THREAD, LOCKNUT, spokeGeometry, nippleGeometry, valveGeometry, hubEndGeometry, axleEndGeometry, ballsGeometry, layAlong, sprocketGeometry, freehubGeometry } from './wheel.js';
