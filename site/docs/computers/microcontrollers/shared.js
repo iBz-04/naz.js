@@ -3,11 +3,12 @@ import { Box3, Euler, Quaternion, Vector3 } from 'naz.js';
 import { BoardModel, Figure, circle, label, labelSize, line, palette, place, smoothstep, withAlpha } from 'naz.js/explain';
 import { stage } from '../../common.js';
 
-/** Orientations that show a board from above, from a corner and from underneath. */
+/** Orientations that show a board from above, from a corner, and from underneath with its long or its short edge kept in place. */
 export const VIEWS = {
 	corner: new Quaternion().setFromEuler( new Euler( - 0.82, 0.24, 0.3 ) ),
 	above: new Quaternion(),
-	below: new Quaternion().setFromEuler( new Euler( Math.PI, 0, 0 ) )
+	below: new Quaternion().setFromEuler( new Euler( Math.PI, 0, 0 ) ),
+	under: new Quaternion().setFromEuler( new Euler( 0, Math.PI, 0 ) )
 };
 
 /**
