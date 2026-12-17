@@ -572,15 +572,21 @@ float cloudDensity( vec3 p, bool detail ) {
 	float weather = texture( uNoise, vec3( q.xz * 0.011, 0.37 ) ).r;
 	float cover = clamp( uCoverage * ( 0.55 + 0.9 * weather ), 0.0, 1.0 );
 	// flat bases where the rising air reaches its dew point, rounded tops; bigger cover builds taller clouds
-	float top = mix( 0.45, 1.0, cover );
+	float top = mix( 0.7, 1.0, cover );
 	float profile = smoothstep( 0.0, 0.07, hf ) * smoothstep( top, top * 0.45, hf );
-	float shape = texture( uNoise, q * vec3( 0.09, 0.12, 0.09 ) ).r;
-	float d = clamp( ( shape * profile - ( 1.0 - cover ) ) / max( cover, 0.05 ), 0.0, 1.0 );
-	if ( detail && d > 0.0 ) {
-		// finer cells wear the edges into wisps
-		float e = texture( uNoise, q * 0.45 ).g;
-		d = clamp( ( d - ( 1.0 - e ) * 0.4 * ( 1.0 - d ) ) / 0.75, 0.0, 1.0 );
+	// big lumps from a coarse octave, with smaller turrets built on them by a finer one
+	float shape = 0.7 * texture( uNoise, q * vec3( 0.07, 0.1, 0.07 ) ).r + 0.3 * texture( uNoise, q * 0.23 + 0.31 ).r;
+	float base = shape * profile - ( 1.0 - cover );
+	if ( base <= 0.0 ) return 0.0;
+	// water content rises gradually from the edge of a cloud inwards, so the edges are thin, not walls
+	float d = clamp( base / 0.35, 0.0, 1.0 );
+	if ( detail ) {
+		// fine cells eat away the edges: round billows on the tops, ragged wisps under the base
+		float e = 0.65 * texture( uNoise, q * 0.6 ).g + 0.35 * texture( uNoise, q * 1.1 + 0.5 ).g;
+		e = mix( 1.0 - e, e, smoothstep( 0.1, 0.4, hf ) );
+		d = clamp( ( d - 0.4 * e ) / ( 1.0 - 0.4 * e ), 0.0, 1.0 );
 	}
+	else d = clamp( ( d - 0.18 ) / 0.82, 0.0, 1.0 ); // the same erosion on average, where the detail cannot be seen
 	return d;
 }
 
@@ -751,7 +757,7 @@ vec3 cloudLight( vec3 sunL, float c, float tau ) {
 	for ( int i = 0; i < 3; i ++ ) {
 		float phase = mix( hg( c, 0.8 * k ), hg( c, - 0.25 * k ), 0.25 );
 		L += b * phase * exp( - tau * a );
-		a *= 0.35; b *= 0.55; k *= 0.5;
+		a *= 0.5; b *= 0.5; k *= 0.5;
 	}
 	return sunL * L;
 }
@@ -830,7 +836,7 @@ void main() {
 		if ( uCoverage > 0.0 ) {
 			float t0 = sphereFar( o, d, RG + CLOUD_BASE ), t1 = min( sphereFar( o, d, RG + CLOUD_TOP ), t0 + 30.0 );
 			if ( t0 < 55.0 ) {
-				int steps = int( mix( 72.0, 40.0, clamp( d.y * 3.0, 0.0, 1.0 ) ) ); // more where the path through the layer is long
+				int steps = int( mix( 72.0, 48.0, clamp( d.y * 3.0, 0.0, 1.0 ) ) ); // more where the path through the layer is long
 				float dt = ( t1 - t0 ) / float( steps );
 				for ( int i = 0; i < steps; i ++ ) {
 					float t = t0 + ( float( i ) + jitter ) * dt;
@@ -851,7 +857,10 @@ void main() {
 					vec3 sunL = transmit( h, dot( normalize( p ), l ) ) * lightScale;
 					// deep inside thick cloud, sunlight arrives diffused, as the two-stream theory of radiative transfer gives it
 					vec3 diffused = sunL * max( l.y, 0.0 ) / PI / ( 1.0 + 0.75 * ( 1.0 - 0.85 ) * tau );
-					vec3 Ls = cloudLight( sunL, c, tau ) + diffused + ambient * ( 0.3 + 0.7 * hf );
+					// thin outer parts scatter less light back towards the Sun's side than the full depth does (the
+					// "powder" effect), which darkens the creases between billows when the cloud is lit from the front
+					float powder = mix( 1.0 - exp( - rho * CLOUD_EXTINCTION * 0.12 ), 1.0, smoothstep( - 0.2, 0.8, c ) );
+					vec3 Ls = cloudLight( sunL, c, tau ) * powder + diffused + ambient * ( 0.3 + 0.7 * hf );
 					float sigma = rho * CLOUD_EXTINCTION;
 					float stepT = exp( - sigma * dt );
 					Lc += Tc * Ls * ( 1.0 - stepT ); // single-scattering albedo of water is 1
@@ -950,7 +959,7 @@ void main() {
 	// the eye's own sensitivity keeps a moonless night from looking wholly black
 	float r = adapt / 0.05;
 	float q = mix( 0.62, 0.8, smoothstep( log( 1e-5 ), log( 1e-8 ), log( r ) ) );
-	float ex = uAuto > 0.5 ? exposure * 0.55 / ( 0.05 * pow( r, q ) ) : exposure;
+	float ex = uAuto > 0.5 ? exposure * 0.45 / ( 0.05 * pow( r, q ) ) : exposure;
 	vec3 c = L * ex;
 	// rods take over below a few cd/m² and see no colour; their light looks bluish (Jensen et al. 2000)
 	float cd = adapt * 1.2e5;
