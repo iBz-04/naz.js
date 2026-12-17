@@ -66,8 +66,8 @@ function shelled( { mouth, width, depth, height, tongue, contacts, pitch, leads 
 export function displayPort( { width = 17, depth = 14, height = 6.2 } = {} ) {
 
 	// the plug fits one way round, because one corner of the mouth is cut off
-	const w = 8.05, h = 2.4, mouth = lifted( [[ - w, - h ], [ w, - h ], [ w, h ], [ - w + 2, h ], [ - w, h - 2 ]], height / 2 );
-	return shelled( { mouth, width, depth, height, tongue: [ 13, height / 2, 1.5 ], contacts: 10, pitch: 1, leads: 20 } );
+	const w = 8.05, h = 2.4, mouth = lifted( [[ - w + 2, - h ], [ w, - h ], [ w, h ], [ - w, h ], [ - w, - h + 2 ]], height / 2 );
+	return shelled( { mouth, width, depth, height, tongue: [ 12, height * 0.34, 1.2 ], contacts: 10, pitch: 1, leads: 20 } );
 
 }
 
