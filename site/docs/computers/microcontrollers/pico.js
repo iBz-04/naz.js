@@ -6,7 +6,7 @@ import { boardFigure, partsFigure } from './shared.js';
 const GREEN = { thickness: 1, colors: { mask: '#125A37', pour: '#1E7B4B', track: '#2A8F5A', via: '#6FB38C', pad: '#E6B75A', substrate: '#CDBB6C' } };
 
 const PARTS = [
-	[ 'usb', 6, 'USB socket', [ 0, - 1, 2.5 ]], [ 'mcu', 12, 'microcontroller', [ 0, 0, 0.9 ]], [ 'flash', 8, 'flash memory', [ 0, 0, 0.6 ]], [ 'crystal', 7, 'crystal', [ 0, 0, 0.75 ]],
+	[ 'usb', 6, 'USB socket', [ 0, - 1, 2.5 ]], [ 'mcu', 12, 'microcontroller', [ 0, 0, 0.9 ], palette().c5 ], [ 'flash', 8, 'flash memory', [ 0, 0, 0.6 ]], [ 'crystal', 7, 'crystal', [ 0, 0, 0.75 ]],
 	[ 'button', 8, 'button', [ 0, 0, 2.4 ]], [ 'LED', 5, 'light', [ 0, 0, 0.6 ]], [ 'regulator', 8, 'voltage regulator', [ 0, 0, 0.75 ]], [ 'inductor', 5, 'coil', [ 0, 0, 1.2 ]], [ 'diode', 4, 'diode', [ 0, 0, 0.95 ]]
 ];
 

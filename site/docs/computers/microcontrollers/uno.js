@@ -9,7 +9,7 @@ import { boardFigure, partsFigure } from './shared.js';
 const PARTS = [
 	[ 'X2', 10, 'USB socket', [ 0, - 4, 10.9 ]], [ 'X1', 6, 'power socket', [ 0, 4, 10.9 ]], [ 'U1', 9, 'voltage regulator', [ 0, 0, 1.6 ]], [ 'F1', 9, 'fuse', [ 0, 0, 0.8 ]],
 	[ 'PC1', 12, null ], [ 'PC2', 12, 'capacitors', [ 0, 0, 5.8 ]], [ 'U3', 10, 'USB chip', [ 0, 0, 0.9 ]], [ 'Y1', 14, 'crystal', [ 0, 0, 3.6 ]], [ 'RESET', 24, 'reset button', [ 0, 0, 4.9 ]],
-	[ 'socket', 7, 'chip socket', [ - 17, - 3.8, 4.2 ]], [ 'mcu', 22, 'microcontroller', [ 6, 0, 8 ]], [ 'IOH', 16, 'pin sockets', [ 8, 0, 8.5 ]], [ 'IOL', 16, null ], [ 'POWER', 7, null ], [ 'AD', 7, null ],
+	[ 'socket', 7, 'chip socket', [ - 17, - 3.8, 4.2 ]], [ 'mcu', 22, 'microcontroller', [ 6, 0, 8 ], palette().c5 ], [ 'IOH', 16, 'pin sockets', [ 8, 0, 8.5 ]], [ 'IOL', 16, null ], [ 'POWER', 7, null ], [ 'AD', 7, null ],
 	[ 'ICSP', 13, 'programming pins', [ 0, 0, 8.5 ]], [ 'ICSP1', 20, null ]
 ];
 
