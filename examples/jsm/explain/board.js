@@ -36,10 +36,12 @@ const PRINTED = new Set( [ 'mark', 'engraving', 'ink', 'gilt', 'hole', 'trace' ]
  *   it or 2 if it is soldered on top, how far up the pad the hole is if the pad ends in a plated notch in the edge of the board ];
  * - `vias`: [ x, y, drill, net ];
  * - `tracks` and `pour`: `{ top, bottom }`, lists of [ net, width, x, y, x, y, ... ] and of [ net, [ x, y, ... ] ];
- * - `bare`: [ x, y, diameter ] of round patches without solder mask, for instance around the holes;
- * - `lines`: printed lines as [ width, x, y, x, y, ... ]; `texts`: [ text, x, y, size, degrees, align ];
+ * - `bare`: [ x, y, diameter, colour ] of round patches without solder mask, for instance around the holes; the colour is that of the board unless given;
+ * - `patches`: [ colour, side (1 top, 2 bottom, 3 both), [ x, y, ... ] ] of areas of one colour, such as the contacts along an edge or a printed field;
+ * - `lines`: printed lines as [ width, x, y, x, y, ... ]; `linesUnder`: the same on the other side; `texts`: [ text, x, y, size, degrees, align ];
  * - `under`: text printed on the other side, turned and aligned as it is read with the board flipped over its long edge;
- * - `parts`: [ name, build, x, y, degrees, options, 'under' for a part on the other side ], where `build( options )` returns one geometry per material.
+ * - `parts`: [ name, build, x, y, degrees, options, 'under' for a part on the other side ], where `build( options )` returns one geometry per material;
+ * - `chips`: [ build, options, [ x, y, quarter turns, ... ], 'under' ] of small parts that come by the hundred; they are built once, share their meshes and get no outline.
  */
 export class BoardModel {
 
@@ -276,14 +278,27 @@ export class BoardModel {
 			this.board.add( this._flat( flats[ 0 ], colors.mask ), this._flat( flat( moats, down ), colors.mask ), this._flat( flats[ 1 ], colors.track ), this._flat( flat( copper, down ), colors.pad ) );
 			if ( trenches.length > 0 ) sheet( trenches, 3, colors.mask );
 			if ( rings.length > 0 ) sheet( rings, 6, colors.pad );
-			for ( const [ x, y, d ] of layout.bare || [] ) {
+			const patches = {};
+			for ( const [ x, y, d, color ] of layout.bare || [] ) {
 
 				const patch = new Shape();
 				patch.absarc( x, y, d / 2, 0, TAU, false );
 				for ( const h of layout.holes ) if ( h[ 0 ] === x && h[ 1 ] === y ) patch.holes.push( circle( x, y, h[ 2 ] / 2 ) );
-				sheet( patch, 6.5, colors.substrate );
+				sheet( patch, 6.5, color || colors.substrate );
 
 			}
+
+			for ( const [ color, sides, points ] of layout.patches || [] ) {
+
+				if ( ! ( sides & bit ) ) continue;
+				const patch = new Shape();
+				for ( let i = 0; i < points.length; i += 2 ) i === 0 ? patch.moveTo( points[ 0 ], points[ 1 ] ) : patch.lineTo( points[ i ], points[ i + 1 ] );
+				patch.closePath();
+				( patches[ color ] = patches[ color ] || [] ).push( patch );
+
+			}
+
+			for ( const color in patches ) sheet( patches[ color ], 5.5, color );
 
 			const vias = layout.vias.map( ( v ) => [ v[ 0 ], v[ 1 ] ] );
 			this.board.add( this._flat( ribbon( vias, layout.vias.map( ( v ) => v[ 2 ] + 0.36 ), { z: level( 5 ), down, round: 16 } ), colors.via ) );
@@ -303,7 +318,7 @@ export class BoardModel {
 
 		}
 
-		const below = [], belowWidths = [];
+		const below = ( layout.linesUnder || [] ).map( ( l ) => l.slice( 1 ) ), belowWidths = ( layout.linesUnder || [] ).map( ( l ) => l[ 0 ] );
 		for ( const [ text, x, y, size, angle = 0, align = 'center' ] of layout.under || [] ) {
 
 			for ( const l of strokes( text, { x, y: - y, size, angle, align } ) ) {
@@ -347,6 +362,26 @@ export class BoardModel {
 
 				const color = ( options && options.colors && options.colors[ key ] ) || colors[ key ], id = `${ key }|${ color }`;
 				( merged[ id ] = merged[ id ] || [] ).push( shift( pieces[ key ], matrix ) );
+
+			}
+
+		}
+
+		for ( const [ build, options, places, side ] of layout.chips || [] ) {
+
+			const pieces = build( options ), under = side === 'under';
+			for ( const key in pieces ) {
+
+				const color = ( options && options.colors && options.colors[ key ] ) || colors[ key ], copies = [];
+				for ( let i = 0; i < places.length; i += 3 ) {
+
+					matrix.makeTranslation( places[ i ], places[ i + 1 ], under ? - this.thickness : 0 ).multiply( turn.makeRotationZ( places[ i + 2 ] * 90 * DEG ) );
+					if ( under ) matrix.multiply( turn.makeRotationX( Math.PI ) );
+					copies.push( shift( pieces[ key ].clone(), matrix ) );
+
+				}
+
+				if ( copies.length > 0 ) this.rest.add( this._flat( fuse( copies ), color ) );
 
 			}
 
