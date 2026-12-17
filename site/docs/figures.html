@@ -198,6 +198,25 @@ wheel.cut( section );</code></pre>
         <dt>sculpt</dt>
         <dd>This namespace shapes what a lathe cannot, with <code>sweep</code> for tubes bent along a path and mitred to fit one another, <code>loft</code> for skins over rings of points, and <code>hullShape</code> and <code>stripShape</code> for outlines to extrude.</dd>
       </dl>
+      <h2>Circuit boards and chips</h2>
+      <p>A <code>BoardModel</code> builds a whole circuit board from a plain layout in millimetres, with its copper, solder mask and printing on both sides and every component standing in its place, and the parts you name can be lifted off the board or lit while the rest are merged so that the board stays quick to draw.</p>
+      <pre><code>import { BoardModel, electronics } from 'naz.js/explain';
+
+const board = new BoardModel( layout, { separate: [ 'mcu', 'LED' ] } );
+scene.add( board.root );
+board.lift( 'mcu', 12 );              // millimetres above the board
+board.light( 'LED', 1, '#63E06A' );   // from 0 for dark to 1 for lit
+board.trace( [ 'D13' ], '#E8743B' );  // follow one signal along its copper</code></pre>
+      <dl>
+        <dt>electronics</dt>
+        <dd>This namespace makes the components, from chip resistors and capacitors to crystals, buttons, pin headers, USB sockets and a radio module with its aerial, and each function returns one geometry for each material so that a board can colour them.</dd>
+        <dt>dip, flatPack, flatNoLead, mouldedBody, dipLead, gullLead</dt>
+        <dd>These make the packages chips come in, with plastic that tapers as it must to leave its mould and leads that are bent from sheet, and all their dimensions can be taken straight from a package drawing.</dd>
+        <dt>bondWire, sheetLead</dt>
+        <dd>These make what is inside a package, which is the looped gold wire from the silicon to a lead and the lead itself.</dd>
+        <dt>lettering</dt>
+        <dd>This namespace lays lines and single-stroke letters on a surface as geometry, so that printing, engraving and copper tracks stay sharp however close the view comes.</dd>
+      </dl>
       <h2>Plots</h2>
       <p>The <code>plot</code> function draws a curve of samples in a box on the 2D context, with a zero line, named divisions such as the four strokes, an optional shaded area and a cursor that reports the value under it, which is how a figure sets a graph beside the mechanism it describes.</p>
       <h2>Machine parts</h2>
