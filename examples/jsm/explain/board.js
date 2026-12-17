@@ -39,7 +39,7 @@ const PRINTED = new Set( [ 'mark', 'engraving', 'ink', 'gilt', 'hole', 'trace' ]
  * - `bare`: [ x, y, diameter ] of round patches without solder mask, for instance around the holes;
  * - `lines`: printed lines as [ width, x, y, x, y, ... ]; `texts`: [ text, x, y, size, degrees, align ];
  * - `under`: text printed on the other side, turned and aligned as it is read with the board flipped over its long edge;
- * - `parts`: [ name, build, x, y, degrees, options ], where `build( options )` returns one geometry per material.
+ * - `parts`: [ name, build, x, y, degrees, options, 'under' for a part on the other side ], where `build( options )` returns one geometry per material.
  */
 export class BoardModel {
 
@@ -323,15 +323,15 @@ export class BoardModel {
 	_placeParts( separate ) {
 
 		const { layout, colors } = this, merged = {}, matrix = new Matrix4(), turn = new Matrix4();
-		for ( const [ name, build, x, y, angle = 0, options ] of layout.parts ) {
+		for ( const [ name, build, x, y, angle = 0, options, side ] of layout.parts ) {
 
 			const pieces = build( options );
 			if ( separate.includes( name ) ) {
 
 				const group = new Group();
 				group.name = name;
-				group.position.set( x, y, 0 );
-				group.rotation.z = angle * DEG;
+				group.position.set( x, y, side === 'under' ? - this.thickness : 0 );
+				group.rotation.set( side === 'under' ? Math.PI : 0, 0, angle * DEG, 'ZXY' );
 				group.userData.home = group.position.clone();
 				group.userData.materials = {};
 				for ( const key in pieces ) group.add( group.userData.materials[ key ] = this._mesh( pieces[ key ], key, ( options && options.colors && options.colors[ key ] ) || colors[ key ] ) );
@@ -341,7 +341,8 @@ export class BoardModel {
 
 			}
 
-			matrix.makeTranslation( x, y, 0 ).multiply( turn.makeRotationZ( angle * DEG ) );
+			matrix.makeTranslation( x, y, side === 'under' ? - this.thickness : 0 ).multiply( turn.makeRotationZ( angle * DEG ) );
+			if ( side === 'under' ) matrix.multiply( turn.makeRotationX( Math.PI ) );
 			for ( const key in pieces ) {
 
 				const color = ( options && options.colors && options.colors[ key ] ) || colors[ key ], id = `${ key }|${ color }`;
