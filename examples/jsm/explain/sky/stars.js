@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Points, ShaderMaterial, Vector2 } from 'naz.js';
+import { BufferAttribute, CustomBlending, OneFactor, OneMinusDstAlphaFactor, ZeroFactor, BufferGeometry, Points, ShaderMaterial, Vector2 } from 'naz.js';
 
 /**
  * A field of stars on the celestial sphere: brightness follows the real distribution of
@@ -7,7 +7,8 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, Points, ShaderMateri
  * It is not a catalogue, so constellations are not real.
  *
  * Rotate the returned object about the celestial pole by the sidereal time to make the
- * sky turn, and fade it with `setVisibility` as the atmosphere brightens.
+ * sky turn, and fade it with `setVisibility` as the atmosphere brightens. Drawn over a sky
+ * from `Atmosphere.createSky`, each star is dimmed by the air and hidden by clouds and land.
  *
  * @param {Object} [o]
  * @param {number} [o.count=4000]
@@ -77,12 +78,17 @@ export function createStarField( { count = 4000, faintest = 6, radius = 1, seed 
 				vec2 p = gl_PointCoord * 2.0 - 1.0;
 				float a = exp( - dot( p, p ) * 3.5 ) * vBrightness;
 				if ( a < 0.004 ) discard;
-				gl_FragColor = vec4( vColor * a, a );
+				gl_FragColor = vec4( vColor * a * a, a );
 				#include <colorspace_fragment>
 			}`,
 		transparent: true,
 		depthWrite: false,
-		blending: AdditiveBlending
+		// added to the picture, scaled by how open the sky is there, which a sky leaves in alpha
+		blending: CustomBlending,
+		blendSrc: OneMinusDstAlphaFactor,
+		blendDst: OneFactor,
+		blendSrcAlpha: ZeroFactor,
+		blendDstAlpha: OneFactor
 	} );
 	material.userData.nazResolution = true;
 
