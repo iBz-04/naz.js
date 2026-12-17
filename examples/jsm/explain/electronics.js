@@ -1261,6 +1261,74 @@ export function radioModule( { width = 18, length = 25.5, side = 14, end = 10, t
 }
 
 /**
+ * A flat metal lead cut from sheet, following a path of [ x, y ] points with rounded bends, centred on z = 0.
+ *
+ * @param {Array<Array<number>>} path
+ * @param {number} width
+ * @param {number} thickness
+ * @param {number} [round=0.4] - Radius of the bends.
+ * @return {BufferGeometry}
+ */
+export function sheetLead( path, width, thickness, round = 0.4 ) {
+
+	return extrude( polygon( strip( bends( path, round, 5 ), width ) ), thickness );
+
+}
+
+/**
+ * A wire that joins a pad on a chip to a lead: a flattened ball on the pad, a loop that rises from it and falls gently,
+ * and a pressed end on the lead.
+ *
+ * @param {Array<number>} from - [ x, y, z ] of the pad.
+ * @param {Array<number>} to - [ x, y, z ] of the lead.
+ * @param {Object} [o]
+ * @param {number} [o.radius=0.0125]
+ * @param {number} [o.rise=0.3] - How far the loop stands above the pad.
+ * @param {number} [o.sides=6]
+ * @return {BufferGeometry}
+ */
+export function bondWire( from, to, { radius = 0.0125, rise = 0.3, sides = 6 } = {} ) {
+
+	const n = 18, dx = to[ 0 ] - from[ 0 ], dy = to[ 1 ] - from[ 1 ], l = Math.hypot( dx, dy ), ux = dx / l, uy = dy / l, rings = [], pos = [];
+	const at = ( t ) => {
+
+		// straight up from the ball, over, and down at a slant
+		const u = 1 - t, along = 3 * u * t * t * 0.45 * l + t * t * t * l, z = u * u * u * from[ 2 ] + 3 * u * u * t * ( from[ 2 ] + rise * 1.7 ) + 3 * u * t * t * ( from[ 2 ] + rise * 0.9 ) + t * t * t * to[ 2 ];
+		return [ along, z ];
+
+	};
+
+	for ( let i = 0; i <= n; i ++ ) {
+
+		const [ s, z ] = at( i / n ), [ s0, z0 ] = at( Math.max( 0, i - 0.5 ) / n ), [ s1, z1 ] = at( Math.min( n, i + 0.5 ) / n ), d = Math.hypot( s1 - s0, z1 - z0 ), ts = ( s1 - s0 ) / d, tz = ( z1 - z0 ) / d, ring = [];
+		const flat = i === n ? 0.35 : 1, wide = i === n ? 2 : 1;
+		for ( let k = 0; k < sides; k ++ ) {
+
+			const a = k / sides * TAU, c = Math.cos( a ) * radius * flat, w = Math.sin( a ) * radius * wide;
+			ring.push( [ from[ 0 ] + ux * ( s - tz * c ) - uy * w, from[ 1 ] + uy * ( s - tz * c ) + ux * w, z + ts * c ] );
+
+		}
+
+		rings.push( ring );
+
+	}
+
+	for ( let i = 0; i < n; i ++ ) for ( let k = 0; k < sides; k ++ ) {
+
+		const j = ( k + 1 ) % sides, a = rings[ i ], b = rings[ i + 1 ];
+		pos.push( ...a[ k ], ...b[ j ], ...a[ j ], ...a[ k ], ...b[ k ], ...b[ j ] );
+
+	}
+
+	for ( let k = 1; k + 1 < sides; k ++ ) pos.push( ...rings[ 0 ][ 0 ], ...rings[ 0 ][ k ], ...rings[ 0 ][ k + 1 ], ...rings[ n ][ 0 ], ...rings[ n ][ k + 1 ], ...rings[ n ][ k ] );
+	const wire = new BufferGeometry();
+	wire.setAttribute( 'position', new Float32BufferAttribute( pos, 3 ) );
+	const r = radius * 2.7, ball = revolve( [[ 0, 0 ], [ r * 0.8, 0 ], [ r, r * 0.3 ], [ r * 0.85, r * 0.65 ], [ r * 0.45, r * 0.8 ], [ 0, r * 0.8 ]], 14 ).rotateX( Math.PI / 2 ).translate( ...from );
+	return fuse( [ finish( wire, 70 ), ball ] );
+
+}
+
+/**
  * A round rod along Z with flat ends, for pins and posts.
  *
  * @param {number} radius

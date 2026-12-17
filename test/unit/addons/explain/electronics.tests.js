@@ -67,6 +67,17 @@ export default QUnit.module( 'Explain', () => {
 
 		} );
 
+		QUnit.test( 'a bond wire joins its two ends with a loop between them', ( assert ) => {
+
+			const g = electronics.bondWire( [ 0, 0, 1 ], [ 3, 4, 0.5 ], { rise: 0.4 } ), b = bounds( g );
+			assert.ok( volume( g ) > 0, 'the wire is not inside out' );
+			close( assert, b.max.x, 3, 0.05, 'it reaches the lead along x' );
+			close( assert, b.max.y, 4, 0.05, 'and along y' );
+			assert.ok( b.max.z > 1.25 && b.max.z < 1.6, 'the loop stands above the pad' );
+			assert.ok( volume( electronics.sheetLead( [[ 0, 0 ], [ 2, 0 ], [ 2, 3 ]], 0.4, 0.25 ) ) > 0.4, 'a lead cut from sheet is solid' );
+
+		} );
+
 		QUnit.test( 'letters are placed by their size and alignment', ( assert ) => {
 
 			const at = ( o ) => bounds( ribbon( strokes( 'HH', o ), 0.1 ) );
