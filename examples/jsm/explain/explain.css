@@ -154,7 +154,7 @@
 .naz-segmented__item:focus-visible { outline: 2px solid var(--naz-c3); outline-offset: -2px; }
 
 @media (max-width: 450px) {
-	.naz-segmented__item { font-size: 16px; }
+	.naz-segmented__item { flex: 1 1 auto; padding: 0 4px; font-size: 15px; white-space: nowrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {
