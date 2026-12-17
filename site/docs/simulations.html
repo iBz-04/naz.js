@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Simulations · naz documentation</title>
-  <meta name="description" content="The naz.js simulation layer: GPU fluid flow, particle gases, N-body gravity, smoothed-particle hydrodynamics, springs, strings and sound.">
+  <meta name="description" content="The naz.js simulation layer: GPU fluid flow, particle gases, N-body gravity, smoothed-particle hydrodynamics, springs, strings, sound, electric circuits and electromagnetic fields.">
   <link rel="canonical" href="https://www.nazjs.site/site/docs/simulations.html">
   <meta property="og:site_name" content="naz">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Simulations · naz documentation">
-  <meta property="og:description" content="The naz.js simulation layer: GPU fluid flow, particle gases, N-body gravity, smoothed-particle hydrodynamics, springs, strings and sound.">
+  <meta property="og:description" content="The naz.js simulation layer: GPU fluid flow, particle gases, N-body gravity, smoothed-particle hydrodynamics, springs, strings, sound, electric circuits and electromagnetic fields.">
   <meta property="og:url" content="https://www.nazjs.site/site/docs/simulations.html">
   <meta property="og:image" content="https://www.nazjs.site/site/images/share.png">
   <meta property="og:image:width" content="1200">
@@ -112,6 +112,12 @@ new Figure( document.getElementById( &#x27;gas2d&#x27; ), {
         <dd>These work out how a bicycle leans and steers from the masses and shapes of its parts, find the speeds at which it stays up by itself and follow its path over the ground, and <code>recordRide</code> keeps a ride so that a slider can show any moment of it.</dd>
         <dt>tyreSink, tyrePatchArea, squashedCasing and elastica</dt>
         <dd>These functions give how far a tyre sinks under a load, the patch it then stands on, the shape of its flattened casing and the exact shape of a thin rod that has buckled.</dd>
+        <dt>Circuit</dt>
+        <dd>This class steps an electric circuit through time by modified nodal analysis, with resistors, capacitors, inductors that can be coupled, sources that are constant, sinusoidal or any function of time, switches that can be thrown at any moment, diodes that follow the Shockley equation, transistors used as switches with their body diodes, transformers with a magnetising inductance and batteries whose voltage falls as they discharge, and after every step it leaves the voltage of each node and the current and power of each element in typed arrays.</dd>
+        <dt>Charges and Currents</dt>
+        <dd>These classes give the potential and field of point and line charges in a plane and the magnetic field of wires, loops, coils and permanent magnets in space, each worked out exactly, together with the force that a field puts on a wire and the torque it puts on a loop.</dd>
+        <dt>traceFieldLine, seedRing and seedLine</dt>
+        <dd>These trace a field line through charges or currents with steps that shorten where the line bends, stopping when it reaches a charge or a wire, leaves the figure or closes on itself, and they place the starting points round a charge or across a loop.</dd>
         <dt>AudioEngine</dt>
         <dd>This class starts sound on the first tap or click, plays tones, custom waveforms and sampled buffers through a limiter, and produces the Doppler shift of a moving source from a changing delay.</dd>
       </dl>
@@ -136,6 +142,29 @@ colorBar( ctx, ROCKET, 20, fig.height - 24, 180, 10, { low: 'slow', high: 'fast'
         <dt>colorBar, colormap, colormapBytes and glslColormap</dt>
         <dd>These give one colour map as a scale bar, a lookup, a table of bytes and a GLSL function, so that a field and its key always agree.</dd>
       </dl>
+      <h2>Circuits and fields</h2>
+      <p>A circuit is built once from nodes and elements and then stepped on simulated time like any other simulation, and because its currents are plain numbers, a figure can let the charge drawn along each wire move as fast as the current in it, while the field of the same current is traced in another figure beside it.</p>
+      <pre><code>import { circuit } from 'naz.js/explain';
+import { Circuit, Currents, traceFieldLine } from 'naz.js/explain/sim';
+
+const c = new Circuit(), top = c.node(), lamp = c.node();
+const cell = c.battery( top, 0, { voltage: [ 0, 3.0, 0.1, 3.5, 0.9, 4.0, 1, 4.2 ], resistance: 0.15, capacity: 2.5 } );
+const button = c.switch( top, lamp );
+const led = c.diode( lamp, 0, { forward: 3.1, at: 0.35, emission: 3, series: 0.5 } );
+let phase = 0;
+
+// in step( f, h )
+c.step( h );
+phase += c.current[ led ] * 400 * h; // the charge moves as fast as the current
+
+// in draw( f, ctx )
+circuit.charge( ctx, wirePoints, phase, P.c1 );
+
+// the field round a straight piece of the same wire
+const field = new Currents(), line = new Float32Array( 3 * 500 );
+field.segment( [ 0, 0, - 1 ], [ 0, 0, 1 ], c.current[ led ] );
+const n = traceFieldLine( field, 0.05, 0, 0, line, { step: 0.005 } );</code></pre>
+      <p>Node 0 is ground, every element counts its current from its first terminal to its second and its power as what it takes in, so a battery that lights a lamp shows a negative current and a negative power. The capacitors and inductors are integrated by the trapezoidal rule, and the step after a switch is thrown is taken by backward Euler so that the jump settles without ringing. A circuit with no diodes or transistors is factorised once and afterwards only back-substituted, while one with them is solved at every step by Newton iteration that limits how far a junction's voltage can move at a time, and neither creates objects while it runs.</p>
       <p class="next"><a href="sky.html">Continue with Sky</a></p>
     </article>
   </div>
