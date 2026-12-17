@@ -28,3 +28,4 @@ import './addons/explain/structures.tests.js';
 import './addons/explain/flowing.tests.js';
 import './addons/explain/geometry.tests.js';
 import './addons/explain/sky.tests.js';
+import './addons/explain/electrical.tests.js';
