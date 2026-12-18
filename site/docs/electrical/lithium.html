@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The lithium-ion battery · naz documentation</title>
+  <meta name="description" content="How a rechargeable lithium-ion battery works, in live figures built with naz.js: the 18650 cell and its parts, the rolled electrodes, lithium moving between graphite and the cathode, voltage, discharge, heat, charging, ageing and what makes a cell fail.">
+  <link rel="canonical" href="https://www.nazjs.site/site/docs/electrical/lithium.html">
+  <meta property="og:site_name" content="naz">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="The lithium-ion battery · naz documentation">
+  <meta property="og:description" content="How a rechargeable lithium-ion battery works, in live figures built with naz.js: the 18650 cell and its parts, the rolled electrodes, lithium moving between graphite and the cathode, voltage, discharge, heat, charging, ageing and what makes a cell fail.">
+  <meta property="og:url" content="https://www.nazjs.site/site/docs/electrical/lithium.html">
+  <meta property="og:image" content="https://www.nazjs.site/site/images/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="../../favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&display=swap">
+  <link rel="stylesheet" href="../../../examples/jsm/explain/explain.css">
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="stylesheet" href="../docs.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "naz.js": "../../../src/Naz.js",
+      "naz.js/addons/": "../../../examples/jsm/",
+      "naz.js/explain": "../../../examples/jsm/explain/index.js",
+      "naz.js/explain/sim": "../../../examples/jsm/explain/sim/index.js",
+      "naz.js/explain/sky": "../../../examples/jsm/explain/sky/index.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header class="running-head">
+    <a class="mark" href="../../index.html">naz</a>
+    <span class="section">Documentation</span>
+  </header>
+  <div class="docs">
+    <nav class="docs-nav" aria-label="Documentation contents">
+      <h2>Contents</h2>
+      <ol>
+        <li><a href="../index.html"><span>I.</span>Overview</a></li>
+        <li><a href="../getting-started.html"><span>II.</span>Getting started</a></li>
+        <li><a href="../figures.html"><span>III.</span>Figures</a></li>
+        <li><a href="../simulations.html"><span>IV.</span>Simulations</a></li>
+        <li><a href="../sky.html"><span>V.</span>Sky</a></li>
+        <li><a href="../examples.html"><span>VI.</span>Examples</a></li>
+        <li><a href="../mechanical.html"><span>VII.</span>Mechanical</a></li>
+        <li><a href="../physics.html"><span>VIII.</span>Physics</a></li>
+        <li><a href="../computers.html"><span>IX.</span>Computers</a></li>
+        <li><a href="../electrical.html" aria-current="page"><span>X.</span>Electrical</a></li>
+      </ol>
+    </nav>
+    <article>
+      <h1><small>Part X · Electrical</small>The lithium-ion battery</h1>
+      <p>This article first shows a whole rechargeable cell, a Panasonic NCR18650B of the kind packed by the dozen into laptops, power tools and electric cars, and takes it apart down to the long ribbon of electrodes rolled up inside it, and then follows the lithium as it moves from one side to the other and back, building up from where the charge is held to the voltage it gives, the current it can deliver and the heat that comes with it, how it is charged, why it slowly wears out and what can make it fail, and set beside the torch's alkaline cell, which uses itself up, to show a cell whose lithium only moves.</p>
+      <p>The cell's size, its curves of charge and discharge and its safety parts come from its maker, and the turns of its winding were measured from published scans of this very cell, while the thickness of each layer and the pressures at which its safety parts open are not published and are assumed, and the text says where.</p>
+      <p>The chapters are plain modules that each export a list of figures, and you can read them in <a href="https://github.com/iBz-04/naz.js/tree/main/site/docs/electrical/lithium">site/docs/electrical/lithium</a> and copy any figure into an article of your own.</p>
+      <ol class="chapters" id="contents"></ol>
+      <div id="figures"></div>
+    </article>
+  </div>
+  <script type="module">
+    import { article } from '../article.js';
+    article( './lithium/', [[ 'whole', 'The cell' ], [ 'charge', 'Where the charge lives' ], [ 'use', 'Using it and charging it' ], [ 'age', 'Wearing out and failing' ]] );
+  </script>
+</body>
+</html>
