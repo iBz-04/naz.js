@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The brain · naz documentation</title>
+  <meta name="description" content="How the brain thinks and fears, in live figures built with naz.js: the measured organ, a neuron firing as Hodgkin and Huxley found, a network holding a thought, a memory recalled from a piece of it, and the circuit that runs when something frightening is seen.">
+  <link rel="canonical" href="https://www.nazjs.site/site/docs/bio/brain.html">
+  <meta property="og:site_name" content="naz">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="The brain · naz documentation">
+  <meta property="og:description" content="How the brain thinks and fears, in live figures built with naz.js: the measured organ, a neuron firing as Hodgkin and Huxley found, a network holding a thought, a memory recalled from a piece of it, and the circuit that runs when something frightening is seen.">
+  <meta property="og:url" content="https://www.nazjs.site/site/docs/bio/brain.html">
+  <meta property="og:image" content="https://www.nazjs.site/site/images/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="../../favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&display=swap">
+  <link rel="stylesheet" href="../../../examples/jsm/explain/explain.css">
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="stylesheet" href="../docs.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "naz.js": "../../../src/Naz.js",
+      "naz.js/addons/": "../../../examples/jsm/",
+      "naz.js/explain": "../../../examples/jsm/explain/index.js",
+      "naz.js/explain/sim": "../../../examples/jsm/explain/sim/index.js",
+      "naz.js/explain/sky": "../../../examples/jsm/explain/sky/index.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header class="running-head">
+    <a class="mark" href="../../index.html">naz</a>
+    <span class="section">Documentation</span>
+  </header>
+  <div class="docs">
+    <nav class="docs-nav" aria-label="Documentation contents">
+      <h2>Contents</h2>
+      <ol>
+        <li><a href="../index.html"><span>I.</span>Overview</a></li>
+        <li><a href="../getting-started.html"><span>II.</span>Getting started</a></li>
+        <li><a href="../figures.html"><span>III.</span>Figures</a></li>
+        <li><a href="../simulations.html"><span>IV.</span>Simulations</a></li>
+        <li><a href="../sky.html"><span>V.</span>Sky</a></li>
+        <li><a href="../examples.html"><span>VI.</span>Examples</a></li>
+        <li><a href="../mechanical.html"><span>VII.</span>Mechanical</a></li>
+        <li><a href="../physics.html"><span>VIII.</span>Physics</a></li>
+        <li><a href="../computers.html"><span>IX.</span>Computers</a></li>
+        <li><a href="../electrical.html"><span>X.</span>Electrical</a></li>
+        <li><a href="../bio.html" aria-current="page"><span>XI.</span>Bio</a></li>
+      </ol>
+    </nav>
+    <article>
+      <h1><small>Part XI · Bio</small>The brain</h1>
+      <p>This article first shows the brain as a whole, the organ as it was measured in a man's head, and then leaves aside what everybody already knows about it, such as how blood reaches it, to show what nobody can see from the outside, which is how a neuron fires, how a handful of neurons hold a thought in mind, how a memory comes back whole from a piece of it and what runs through the brain in the moment something frightens it, so that every figure on the way is a working model that can be played with and every number in it comes from a measurement or is named as an assumption.</p>
+      <p>The shape of every part comes from BodyParts3D, © The Database Center for Life Science, licensed under CC Attribution 4.0 International, and the models of the neurons and networks are the published ones that the text names as it goes.</p>
+      <p>The chapters are plain modules that each export a list of figures, and you can read them in <a href="https://github.com/iBz-04/naz.js/tree/main/site/docs/bio/brain">site/docs/bio/brain</a> and copy any figure into an article of your own.</p>
+      <ol class="chapters" id="contents"></ol>
+      <div id="figures"></div>
+    </article>
+  </div>
+  <script type="module">
+    import { article } from '../article.js';
+    article( './brain/', [[ 'whole', 'The brain' ], [ 'neuron', 'One neuron' ], [ 'thought', 'Holding a thought' ], [ 'fear', 'Being afraid' ]] );
+  </script>
+</body>
+</html>
