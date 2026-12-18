@@ -26,6 +26,8 @@ The source is at https://github.com/iBz-04/naz.js under the MIT licence. Import 
 - [The electric motor](https://www.nazjs.site/site/docs/electrical/motor.html): an article that takes a small brushed motor apart and follows the current, the commutator and its speed, torque and efficiency
 - [The phone charger](https://www.nazjs.site/site/docs/electrical/charger.html): an article that takes a five-volt USB charger board apart and follows the mains, the flyback converter and the feedback that holds five volts
 - [The solar panel](https://www.nazjs.site/site/docs/electrical/solar.html): an article that takes a 300-watt panel apart and follows its cells, its current-voltage curve, its maximum power point and its bypass diodes
+- [The loudspeaker](https://www.nazjs.site/site/docs/electrical/speaker.html): an article that takes a speaker apart and follows its magnet, its cone as a mass on a spring, its impedance, the sound it makes and the same speaker as a microphone
+- [The lithium-ion battery](https://www.nazjs.site/site/docs/electrical/lithium.html): an article that takes an 18650 cell apart and follows lithium moving inside it, discharge, heat, charging, ageing and failure
 
 ## Source
 
