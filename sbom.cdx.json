@@ -91,7 +91,7 @@
       "bom-ref": "bodyparts3d",
       "name": "BodyParts3D",
       "version": "4.0",
-      "description": "Brain meshes in site/docs/bio/brain/brain.bin, reduced from BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.",
+      "description": "Brain and body meshes in site/docs/bio/brain/brain.bin and site/docs/bio/brain/body.bin, reduced from BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.",
       "scope": "required",
       "licenses": [
         {
