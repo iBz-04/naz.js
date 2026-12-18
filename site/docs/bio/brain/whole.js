@@ -46,7 +46,7 @@ export const figures = [
 					m.white.visible = m.callosum.visible = m.striatum.visible = t < 0.02;
 					view.width = f.width;
 					view.height = f.height;
-					s.frame( view, keep( view, 0 ) * 0.92, middle );
+					s.frame( view, keep( view, 0 ), middle );
 					f.renderScene( s.scene, s.camera );
 					outer( view, ctx, s.camera, 1 - Math.min( 1, t * 2.5 ) );
 					inner( view, ctx, s.camera, Math.max( 0, t * 2.5 - 1.5 ) );
