@@ -1,5 +1,5 @@
-// The charger: the whole board as it comes, with the plug on its lead and a USB cable in its socket, beside a photograph of
-// the board inside a charger from a shop, and then the board taken apart in the order the current meets its parts.
+// The charger: the whole board as it comes, with the plug on its lead and a USB cable in its socket,
+// and then the board taken apart in the order the current meets its parts.
 import { Box3, Matrix4, Quaternion, Vector3 } from 'naz.js';
 import { Figure, label, labelSize, line, circle, palette, place, smoothstep, withAlpha } from 'naz.js/explain';
 import { stage } from '../../common.js';
@@ -46,25 +46,6 @@ function tip( group ) {
 
 }
 
-/** Draws a photograph to fit a rectangle without cropping it, with its credit underneath; returns the rectangle it took. */
-function photograph( ctx, image, x, y, w, h, credit, alpha ) {
-
-	const P = palette(), size = labelSize( 12 ), room = h - size * 3.4;
-	if ( ! image.complete || image.naturalWidth === 0 || room <= 0 ) return;
-	const k = Math.min( w / image.naturalWidth, room / image.naturalHeight ), iw = image.naturalWidth * k, ih = image.naturalHeight * k;
-	const ix = x + ( w - iw ) / 2, iy = y + ( room - ih ) / 2;
-	ctx.save();
-	ctx.globalAlpha *= alpha;
-	ctx.drawImage( image, ix, iy, iw, ih );
-	ctx.strokeStyle = withAlpha( P.ink, 0.25 );
-	ctx.lineWidth = 1;
-	ctx.strokeRect( ix + 0.5, iy + 0.5, iw - 1, ih - 1 );
-	ctx.restore();
-	label( ctx, credit[ 0 ], x + w / 2, iy + ih + size * 1.0, { size, color: P.muted, alpha } );
-	label( ctx, credit[ 1 ], x + w / 2, iy + ih + size * 2.2, { size, color: P.muted, alpha } );
-
-}
-
 /**
  * An orientation that shows the board from beyond its left edge, the USB socket to the right, tilted towards you.
  *
@@ -86,16 +67,13 @@ export const figures = [
 	{
 		id: 'charger-board',
 		title: 'The charger',
-		text: 'Inside the white box of a phone charger there is a board like this one, which takes the mains from the plug at one end and gives five volts to a USB socket at the other, and the photograph below it, of the board from a charger bought in a shop, shows the same tall capacitors, the same transformer and the same small four-legged optocoupler, so you can turn this one, switch on its names, and know that it stands for the charger in your drawer.',
+		text: 'Inside the white box of a phone charger there is a board like this one, which takes the mains from the plug at one end and gives five volts to a USB socket at the other, and you can turn it and switch on the names of its parts.',
 		controls: [ 'segmented' ],
 		build( container, segEl ) {
 
 			const P = palette(), s = stage(), model = new ChargerModel();
 			s.control.quaternion.copy( view( 0.62, 0.42 ) );
 			s.root.add( model.root );
-			const image = new Image();
-			image.src = PHOTO;
-			const credit = [ 'Photograph: Suyash Dwivedi,', 'CC BY-SA 4.0, cropped' ];
 			// names on both sides of the board; the parts under it are named only while the underside faces you
 			// on a phone only the parts the current passes through on its main way are named, so that the names leave room for the board
 			const named = Object.keys( NAMES ).filter( ( name ) => window.innerWidth >= 560 || ! FEW.has( name ) ), top = [], under = [];
@@ -108,25 +86,18 @@ export const figures = [
 
 			const plugEnd = [ 'Europlug', model.plug, 92, 40, 2.5 ], cableEnd = [ 'USB cable', model.cable, 23.07, - 4, 36 ];
 			const topNames = columns( [ ...top, plugEnd, cableEnd ] ), underNames = columns( [ ...under, plugEnd, cableEnd ] );
-			const pane = { width: 0, height: 0, left: 0, top: 0 }, photo = { x: 0, y: 0, w: 0, h: 0 }, fade = { value: 0, time: 0 };
-			image.onload = () => fig.invalidate();
+			const pane = { width: 0, height: 0, left: 0, top: 0 }, fade = { value: 0, time: 0 };
 			const fig = new Figure( container, {
-				aspect: window.innerWidth < 600 ? 0.62 : 1.02,
+				aspect: shape( 1.6 ),
 				control: s.control,
-				label: 'The charger board with its plug and USB cable, which can be turned and its parts named, beside a photograph of a shop charger’s board',
+				label: 'The charger board with its plug and USB cable, which can be turned and its parts named',
 				params: { names: 0 },
 				draw( f, ctx, time ) {
 
-					// the model above, the photograph below it
 					pane.width = f.width;
-					pane.height = Math.round( f.width / ( f.width < 560 ? 1.05 : 1.6 ) );
-					photo.x = 0;
-					photo.y = pane.height;
-					photo.w = f.width;
-					photo.h = f.height - pane.height;
+					pane.height = f.height;
 					s.frame( pane, model.extent * 1.03 / Math.min( 1, pane.width / pane.height ), model.centre );
 					f.renderScene( s.scene, s.camera, 0, 0, pane.width, pane.height );
-					photograph( ctx, image, photo.x, photo.y, photo.w, photo.h, credit, 1 );
 					// which face of the board is towards you decides which parts are named
 					_toward.set( 0, 0, 1 ).applyQuaternion( s.root.quaternion );
 					// the names fade in and out over a third of a second
@@ -220,6 +191,3 @@ export const figures = [
 	}
 ];
 
-// A photograph of the board of a five volt charger bought in a shop, by Suyash Dwivedi, licensed CC BY-SA 4.0, cropped to
-// the board and made smaller; it is shown as a photograph only, and none of its parts is modelled.
-const PHOTO = new URL( './retail-board.jpg', import.meta.url ).href;

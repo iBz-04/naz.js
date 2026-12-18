@@ -85,21 +85,6 @@
           }
         }
       ]
-    },
-    {
-      "type": "data",
-      "bom-ref": "SR-5",
-      "name": "SR-5",
-      "version": "cropped photograph",
-      "description": "Photograph of a retail charger board, cropped and reduced, in site/docs/electrical/charger/retail-board.jpg, shown as a photograph with its credit beside it; origin in supplier register entry SR-5",
-      "scope": "optional",
-      "licenses": [
-        {
-          "license": {
-            "id": "CC-BY-SA-4.0"
-          }
-        }
-      ]
     }
   ],
   "dependencies": [
