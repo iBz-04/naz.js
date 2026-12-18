@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The phone charger · naz documentation</title>
+  <meta name="description" content="How a phone charger works, in live figures built with naz.js: the charger board and its parts, mains electricity, rectifying and smoothing, the transformer, the flyback converter switching sixty thousand times a second, feedback across the isolation, losses and safety.">
+  <link rel="canonical" href="https://www.nazjs.site/site/docs/electrical/charger.html">
+  <meta property="og:site_name" content="naz">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="The phone charger · naz documentation">
+  <meta property="og:description" content="How a phone charger works, in live figures built with naz.js: the charger board and its parts, mains electricity, rectifying and smoothing, the transformer, the flyback converter switching sixty thousand times a second, feedback across the isolation, losses and safety.">
+  <meta property="og:url" content="https://www.nazjs.site/site/docs/electrical/charger.html">
+  <meta property="og:image" content="https://www.nazjs.site/site/images/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="../../favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&display=swap">
+  <link rel="stylesheet" href="../../../examples/jsm/explain/explain.css">
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="stylesheet" href="../docs.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "naz.js": "../../../src/Naz.js",
+      "naz.js/addons/": "../../../examples/jsm/",
+      "naz.js/explain": "../../../examples/jsm/explain/index.js",
+      "naz.js/explain/sim": "../../../examples/jsm/explain/sim/index.js",
+      "naz.js/explain/sky": "../../../examples/jsm/explain/sky/index.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header class="running-head">
+    <a class="mark" href="../../index.html">naz</a>
+    <span class="section">Documentation</span>
+  </header>
+  <div class="docs">
+    <nav class="docs-nav" aria-label="Documentation contents">
+      <h2>Contents</h2>
+      <ol>
+        <li><a href="../index.html"><span>I.</span>Overview</a></li>
+        <li><a href="../getting-started.html"><span>II.</span>Getting started</a></li>
+        <li><a href="../figures.html"><span>III.</span>Figures</a></li>
+        <li><a href="../simulations.html"><span>IV.</span>Simulations</a></li>
+        <li><a href="../sky.html"><span>V.</span>Sky</a></li>
+        <li><a href="../examples.html"><span>VI.</span>Examples</a></li>
+        <li><a href="../mechanical.html"><span>VII.</span>Mechanical</a></li>
+        <li><a href="../physics.html"><span>VIII.</span>Physics</a></li>
+        <li><a href="../computers.html"><span>IX.</span>Computers</a></li>
+        <li><a href="../electrical.html" aria-current="page"><span>X.</span>Electrical</a></li>
+      </ol>
+    </nav>
+    <article>
+      <h1><small>Part X · Electrical</small>The phone charger</h1>
+      <p>This article first shows the board that a phone charger is built around, a complete five-volt USB charger designed by the maker of its controller chip, and takes it apart, and then follows the electricity through it from the alternating mains in the wall, through the diodes and capacitors that turn it into a steady high voltage and the transistor that switches it sixty thousand times a second into a small transformer, to the feedback that holds the output at five volts across a gap that must never let the mains through.</p>
+      <p>This board was chosen over a charger from a shop because its makers publish everything inside it, the circuit, every part with its part number, the board drawings and its measured efficiency and waveforms, while a shop charger's insides are not published, and a photograph of one shows the same parts in the same places; only the plug comes from its standard and the inside of the transformer is assumed, and the text says where.</p>
+      <p>The chapters are plain modules that each export a list of figures, and you can read them in <a href="https://github.com/iBz-04/naz.js/tree/main/site/docs/electrical/charger">site/docs/electrical/charger</a> and copy any figure into an article of your own.</p>
+      <ol class="chapters" id="contents"></ol>
+      <div id="figures"></div>
+    </article>
+  </div>
+  <script type="module">
+    import { article } from '../article.js';
+    article( './charger/', [[ 'whole', 'The charger' ], [ 'mains', 'From the wall' ], [ 'transformer', 'The transformer' ], [ 'flyback', 'Switching' ], [ 'feedback', 'Holding five volts' ], [ 'safety', 'Keeping the mains out' ]] );
+  </script>
+</body>
+</html>
