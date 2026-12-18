@@ -24,6 +24,7 @@ The source is at https://github.com/iBz-04/naz.js under the MIT licence. Import 
 - [Electrical](https://www.nazjs.site/site/docs/electrical.html): electrical devices opened up to show the electricity inside them, each as an article of live figures
 - [The torch](https://www.nazjs.site/site/docs/electrical/torch.html): an article that takes a two-cell torch apart and follows the current, the lamp and the battery inside it
 - [The electric motor](https://www.nazjs.site/site/docs/electrical/motor.html): an article that takes a small brushed motor apart and follows the current, the commutator and its speed, torque and efficiency
+- [The phone charger](https://www.nazjs.site/site/docs/electrical/charger.html): an article that takes a five-volt USB charger board apart and follows the mains, the flyback converter and the feedback that holds five volts
 
 ## Source
 
