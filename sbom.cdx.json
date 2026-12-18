@@ -106,6 +106,27 @@
           "url": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html"
         }
       ]
+    },
+    {
+      "type": "data",
+      "bom-ref": "neuromorpho-c060109a2",
+      "name": "NeuroMorpho.Org neuron C060109A2",
+      "version": "NMO_36845",
+      "description": "Rat layer 5 pyramidal neuron from the Markram archive, packed into site/docs/bio/brain/cells/l5.bin. Original paper doi 10.3389/fnana.2011.00005; NeuroMorpho.Org (RRID:SCR_002145); Tecuatl, Ljungquist and Ascoli 2024, FASEB Bioadv 6:207, doi 10.1096/fba.2024-00048.",
+      "scope": "required",
+      "licenses": [
+        {
+          "license": {
+            "id": "CC-BY-4.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://neuromorpho.org/useterm.jsp"
+        }
+      ]
     }
   ],
   "dependencies": [
