@@ -29,6 +29,7 @@ The source is at https://github.com/iBz-04/naz.js under the MIT licence. Import 
 - [The loudspeaker](https://www.nazjs.site/site/docs/electrical/speaker.html): an article that takes a speaker apart and follows its magnet, its cone as a mass on a spring, its impedance, the sound it makes and the same speaker as a microphone
 - [The lithium-ion battery](https://www.nazjs.site/site/docs/electrical/lithium.html): an article that takes an 18650 cell apart and follows lithium moving inside it, discharge, heat, charging, ageing and failure
 - [The hub dynamo](https://www.nazjs.site/site/docs/electrical/dynamo.html): an article that takes a bicycle hub dynamo apart and follows induction, its alternating voltage, its current limit and the rider's drag
+- [The circuit breaker](https://www.nazjs.site/site/docs/electrical/breaker.html): an article that takes a household circuit breaker apart and follows overload, the bimetal and magnetic trips, the arc, the trip curves and the residual current device
 
 ## Source
 
