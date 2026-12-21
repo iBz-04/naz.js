@@ -1,4 +1,4 @@
-export const REVISION = '0.1.1';
+export const REVISION = '0.2.0';
 
 /**
  * Represents mouse buttons and interaction types in context of controls.
